@@ -90,7 +90,7 @@
   }
 
   let S = normalize(null);
-  let sizeCache = null;
+  let scaleCache = null;
 
   // —— Storage: chrome.storage.local (shared by all sites) → localStorage (per site) → memory ——
   const Store = {
@@ -140,13 +140,47 @@
     }
   };
 
-  function validSize(v) {
+  // —— PiP window size ——
+  // Remembered as a "scale" (√(width × height) of the content area), not a shape: every video then gets a window
+  // of its own aspect ratio (no black bars) at about the size the user last chose. Older {w,h} values convert.
+  const DEFAULT_SCALE = Math.round(Math.sqrt(480 * 270));
+  function validScale(v) {
     if (!v || typeof v !== 'object') return null;
-    const w = Number(v.w), h = Number(v.h);
-    if (!Number.isFinite(w) || !Number.isFinite(h)) return null;
-    if (w < 150 || h < 90 || w > 5000 || h > 5000) return null;
+    let s = Number(v.s);
+    if (!Number.isFinite(s)) {
+      const w = Number(v.w), h = Number(v.h);
+      if (Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0) s = Math.sqrt(w * h);
+    }
+    if (!Number.isFinite(s) || s < 110 || s > 3000) return null;
+    return Math.round(s);
+  }
+
+  // The video's aspect ratio, or null while its size is still unknown.
+  function videoAspect(v) {
+    const w = v && v.videoWidth, h = v && v.videoHeight;
+    return w > 0 && h > 0 ? w / h : null;
+  }
+
+  // Content size for aspect `ar` at scale `s`, shrunk (keeping the shape) to fit maxW×maxH, at least ~150×90.
+  function fitSize(ar, s, maxW, maxH) {
+    // A tab in transit (e.g. coming back from the fullscreen window) can report a 0×0 screen.
+    if (!(maxW > 200)) maxW = 10000;
+    if (!(maxH > 120)) maxH = 10000;
+    let w = s * Math.sqrt(ar), h = s / Math.sqrt(ar);
+    const down = Math.min(1, maxW / w, maxH / h);
+    w *= down; h *= down;
+    const up = Math.max(1, Math.min(150 / w, 90 / h));
+    w *= up; h *= up;
     return { w: Math.round(w), h: Math.round(h) };
   }
+
+  const RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+  const fmtRate = (x) => String(Number(x.toFixed(2)));
+  const volumeIcon = (v) => (v.muted || v.volume === 0 ? 'muted' : v.volume < 0.5 ? 'volumeLow' : 'volume');
+
+  // Player preferences that aren't in the settings dialog (elapsed vs remaining time).
+  const UI_KEY = 'vivaldi.fpip.ui';
+  let uiPrefs = {};
 
   // —— Icons (Material icon paths; built with createElementNS — no innerHTML, Trusted-Types safe) ——
   const ICONS = {
@@ -161,7 +195,11 @@
     fullscreen: 'M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z',
     fullscreenExit: 'M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z',
     backToTab: 'M21 3.01H3c-1.1 0-2 .9-2 2V9h2V4.99h18v14.03H3V15H1v4.01c0 1.1.9 1.98 2 1.98h18c1.1 0 2-.88 2-1.98v-14a2 2 0 0 0-2-2zM11 16l4-4-4-4v3H1v2h10v3z',
-    close: 'M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z'
+    close: 'M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
+    replay: 'M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z',
+    volumeLow: 'M18.5 12c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM5 9v6h4l5 5V4L9 9H5z',
+    speed: 'M20.38 8.57l-1.23 1.85a8 8 0 0 1-.22 7.58H5.07A8 8 0 0 1 15.58 6.85l1.85-1.23A10 10 0 0 0 3.35 19a2 2 0 0 0 1.72 1h13.85a2 2 0 0 0 1.74-1 10 10 0 0 0-.27-10.44zm-9.79 6.84a2 2 0 0 0 2.83 0l5.66-8.49-8.49 5.66a2 2 0 0 0 0 2.83z',
+    zoom: 'M3 5v4h2V5h4V3H5c-1.1 0-2 .9-2 2zm2 10H3v4c0 1.1.9 2 2 2h4v-2H5v-4zm14 4h-4v2h4c1.1 0 2-.9 2-2v-4h-2v4zm0-16h-4v2h4v4h2V5c0-1.1-.9-2-2-2z'
   };
 
   function icon(doc, name) {
@@ -482,69 +520,219 @@
   }
 
   // —— Player stylesheet (PiP window document, or the fullscreen-window overlay's shadow root) ——
-  // Everything hangs off .fp-root: the PiP window's <body>, or a <div> inside the overlay.
+  // Everything hangs off .fp-root: the PiP window's <body>, or a <div> inside the overlay. The root is a size
+  // container, so the layout adapts to the window (@container tiers below) — PiP windows can be tiny.
   const PIP_CSS = `
     *{box-sizing:border-box}
     html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}
-    .fp-root{color:#fff;font:13px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;user-select:none}
+    .fp-root{--accent:#ef3939;--glass:rgba(22,22,26,.58);--glass-line:rgba(255,255,255,.09);--ease:cubic-bezier(.2,.8,.2,1);
+      --lift:78px;--p:0;container-type:size;color:#fff;user-select:none;-webkit-font-smoothing:antialiased;
+      font:13px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
     .fp-root:not(.show-ui){cursor:none}
+
+    /* video */
     .stage{position:fixed;inset:0;background:#000}
     .stage video{position:absolute!important;inset:0!important;left:0!important;top:0!important;
       width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
       margin:0!important;padding:0!important;transform:none!important;object-fit:contain!important;
       display:block!important;visibility:visible!important;opacity:1!important;background:#000}
-    video::cue{font-size:calc(var(--cap-scale,1) * clamp(12px,5.2vh,64px));background:rgba(8,8,8,.78)}
-    video::-webkit-media-text-track-container{transition:transform .2s ease}
-    .fp-root.show-ui video::-webkit-media-text-track-container{transform:translateY(-74px)}
-    .ui{position:fixed;inset:0;opacity:0;transition:opacity .2s ease;pointer-events:none}
+    .fp-root.fill .stage video{object-fit:cover!important}
+    .stage::after{content:"";position:absolute;inset:0;background:#000;opacity:0;transition:opacity .3s var(--ease);pointer-events:none}
+    .fp-root.paused .stage::after{opacity:.28}
+    video::cue{font-size:calc(var(--cap-scale,1) * clamp(12px,5.2vh,64px));background:rgba(10,10,12,.72);
+      text-shadow:0 1px 2px rgba(0,0,0,.6)}
+    video::-webkit-media-text-track-container{transition:transform .25s var(--ease)}
+    .fp-root.show-ui video::-webkit-media-text-track-container{transform:translateY(calc(var(--lift) * -1 + 12px))}
+
+    /* controls layer */
+    .ui{position:fixed;inset:0;opacity:0;transition:opacity .22s var(--ease);pointer-events:none}
     .fp-root.show-ui .ui{opacity:1}
-    .fp-root.show-ui .ui button, .fp-root.show-ui .ui input{pointer-events:auto}
-    .shade-top{position:absolute;top:0;left:0;right:0;height:60px;background:linear-gradient(rgba(0,0,0,.55),transparent)}
-    .shade-bottom{position:absolute;bottom:0;left:0;right:0;height:96px;background:linear-gradient(transparent,rgba(0,0,0,.7))}
-    .top{position:absolute;top:6px;right:6px;display:flex;gap:4px}
-    .center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;gap:18px;align-items:center}
-    .bottom{position:absolute;left:8px;right:8px;bottom:6px;display:flex;flex-direction:column;gap:2px}
-    .row{display:flex;align-items:center;gap:4px}
+    .fp-root.show-ui .ui :is(button,input,.seek,.bar){pointer-events:auto}
+    .shade-top{position:absolute;top:0;left:0;right:0;height:72px;
+      background:linear-gradient(rgba(0,0,0,.62),rgba(0,0,0,.22) 55%,transparent)}
+    .shade-bottom{position:absolute;bottom:0;left:0;right:0;height:120px;
+      background:linear-gradient(transparent,rgba(0,0,0,.32) 45%,rgba(0,0,0,.62))}
+    .top{position:absolute;top:6px;left:12px;right:6px;display:flex;align-items:center;gap:6px;
+      transform:translateY(-6px);transition:transform .25s var(--ease)}
+    .title{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600;
+      letter-spacing:.01em;text-shadow:0 1px 3px rgba(0,0,0,.75)}
+    .center{position:absolute;top:50%;left:50%;display:flex;gap:18px;align-items:center;
+      transform:translate(-50%,-50%) scale(.94);transition:transform .25s var(--ease)}
+    .bar{position:absolute;left:8px;right:8px;bottom:8px;padding:3px 6px 4px;border-radius:12px;
+      background:var(--glass);-webkit-backdrop-filter:blur(14px) saturate(150%);backdrop-filter:blur(14px) saturate(150%);
+      border:1px solid var(--glass-line);box-shadow:0 6px 24px rgba(0,0,0,.35);
+      transform:translateY(8px);transition:transform .25s var(--ease)}
+    .fp-root.show-ui .top, .fp-root.show-ui .bar{transform:none}
+    .fp-root.show-ui .center{transform:translate(-50%,-50%)}
+    .row{display:flex;align-items:center;gap:2px}
     .spacer{flex:1}
+
+    /* buttons */
     button{all:unset;position:relative;cursor:pointer;width:32px;height:32px;flex:none;display:inline-flex;
-      align-items:center;justify-content:center;border-radius:50%;color:#fff;transition:background .15s}
-    button:hover{background:rgba(255,255,255,.18)}
-    button:focus-visible{outline:2px solid #ef3939}
-    button svg{width:22px;height:22px;fill:currentColor;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
-    button.big{width:54px;height:54px;background:rgba(0,0,0,.45)}
+      align-items:center;justify-content:center;border-radius:50%;color:#fff;
+      transition:background .15s,transform .15s var(--ease),opacity .15s}
+    button:hover{background:rgba(255,255,255,.14)}
+    button:active{transform:scale(.9)}
+    button:focus-visible, .seek:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+    button svg{width:22px;height:22px;fill:currentColor;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+    .top button:first-of-type{margin-left:auto}
+    .top button{width:30px;height:30px;background:rgba(0,0,0,.3);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+    .top button svg{width:18px;height:18px}
+    .top button:hover{background:rgba(255,255,255,.22)}
+    .top button.close:hover{background:#e5484d}
+    button.big{width:58px;height:58px;background:rgba(20,20,24,.5);border:1px solid var(--glass-line);
+      -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+    button.big:hover{background:rgba(20,20,24,.72);transform:scale(1.06)}
     button.big svg{width:34px;height:34px}
-    button.med{width:42px;height:42px;background:rgba(0,0,0,.35)}
-    button.med svg{width:26px;height:26px}
-    button.cc.on::after{content:"";position:absolute;left:8px;right:8px;bottom:4px;height:2px;border-radius:1px;background:#ef3939}
+    button.big.pulse{animation:fp-pulse .32s var(--ease)}
+    button.med{width:42px;height:42px;background:rgba(20,20,24,.35);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+    button.med svg{width:24px;height:24px}
+    button.cc.on::after{content:"";position:absolute;left:9px;right:9px;bottom:5px;height:2px;border-radius:1px;background:var(--accent)}
     button.unavailable{opacity:.4}
-    input[type=range]{accent-color:#ef3939;margin:0;cursor:pointer;height:16px}
-    .progress{width:100%}
-    .progress[hidden]{display:none}
-    .vol{width:72px}
-    .time{font-variant-numeric:tabular-nums;font-size:12px;opacity:.92;padding:0 6px;white-space:nowrap;
-      text-shadow:0 1px 2px rgba(0,0,0,.8)}
-    .fp-root.compact .vol, .fp-root.compact .center .med{display:none}
-    .fp-root.tiny .time{display:none}
+    .chip{width:auto;height:auto;padding:3px 7px;margin:0 4px;border-radius:999px;background:rgba(255,255,255,.14);
+      font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+    .chip:hover{background:var(--accent)}
+    .chip[hidden]{display:none}
+    .time{width:auto;height:auto;padding:3px 6px;margin-left:2px;border-radius:6px;font-size:12px;
+      font-variant-numeric:tabular-nums;white-space:nowrap}
+    .time:hover{background:rgba(255,255,255,.1)}
+    .time .dur{opacity:.6;margin-left:.35em;white-space:pre}
+    .time.live{font-weight:700;letter-spacing:.04em;font-size:11px}
+    .time.live::before{content:"";width:7px;height:7px;border-radius:50%;background:#e5484d;margin-right:6px;
+      animation:fp-live 2s infinite}
+    .time.live.behind{font-weight:600;letter-spacing:0}
+    .time.live.behind::before{background:#8a8a8a;animation:none}
+
+    /* volume: the slider slides out from the mute button */
+    .vol-group{display:flex;align-items:center}
+    input[type=range].vol{-webkit-appearance:none;appearance:none;width:0;height:16px;margin:0;opacity:0;
+      background:transparent;cursor:pointer;transition:width .2s var(--ease),opacity .2s,margin .2s}
+    .vol-group:hover .vol, .vol-group:focus-within .vol{width:64px;opacity:1;margin:0 6px 0 2px}
+    .vol::-webkit-slider-runnable-track{height:3px;border-radius:2px;
+      background:linear-gradient(to right,#fff calc(var(--v,1) * 100%),rgba(255,255,255,.3) 0)}
+    .vol::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;margin-top:-4px;border-radius:50%;
+      background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.5)}
+
+    /* seek bar: buffered ranges, played part, knob and a time bubble on hover */
+    .seek{position:relative;height:14px;margin:0 6px 1px;display:flex;align-items:center;cursor:pointer;
+      touch-action:none;outline:none;border-radius:4px}
+    .seek[hidden]{display:none}
+    .track{position:relative;width:100%;height:3px;border-radius:3px;background:rgba(255,255,255,.22);
+      transition:height .15s var(--ease)}
+    .seek:hover .track, .seek.drag .track, .seek:focus-visible .track{height:6px}
+    .buf, .played{position:absolute;top:0;bottom:0;left:0;border-radius:inherit}
+    .buf{right:0}
+    .played{width:calc(var(--p) * 100%);background:var(--accent)}
+    .knob{position:absolute;top:50%;left:calc(var(--p) * 100%);width:12px;height:12px;margin:-6px 0 0 -6px;
+      border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5);transform:scale(0);
+      transition:transform .15s var(--ease)}
+    .seek:hover .knob, .seek.drag .knob, .seek:focus-visible .knob{transform:scale(1)}
+    .hovertime{position:absolute;bottom:17px;left:0;transform:translateX(-50%);padding:3px 7px;border-radius:6px;
+      background:rgba(15,15,18,.92);font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;
+      opacity:0;transition:opacity .12s;pointer-events:none}
+    .seek:hover .hovertime, .seek.drag .hovertime{opacity:1}
+    .hovertime:empty{display:none}
+
+    /* the only thing left on screen while the controls are hidden */
+    .mini{position:fixed;left:0;bottom:0;height:2px;width:calc(var(--p) * 100%);background:var(--accent);
+      opacity:0;transition:opacity .3s;pointer-events:none}
+    .fp-root:not(.show-ui):not(.live) .mini{opacity:.85}
+
+    /* states and feedback */
+    .spinner{position:fixed;top:50%;left:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;
+      border:3px solid rgba(255,255,255,.18);border-top-color:#fff;opacity:0;pointer-events:none;
+      transition:opacity .2s;animation:fp-spin .8s linear infinite}
+    .fp-root.buffering .spinner{opacity:1}
+    .fp-root.buffering .center .big{opacity:0}
+    .flash{position:fixed;top:50%;left:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;
+      background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none}
+    .flash svg{width:34px;height:34px;fill:#fff}
+    .flash.go{animation:fp-flash .6s var(--ease)}
+    .ripple{position:fixed;top:0;bottom:0;width:32%;display:flex;flex-direction:column;align-items:center;
+      justify-content:center;gap:4px;opacity:0;pointer-events:none;font-weight:600;font-variant-numeric:tabular-nums;
+      text-shadow:0 1px 3px rgba(0,0,0,.7);background:rgba(255,255,255,.07)}
+    .ripple.left{left:0;border-radius:0 50% 50% 0 / 0 50% 50% 0}
+    .ripple.right{right:0;border-radius:50% 0 0 50% / 50% 0 0 50%}
+    .ripple svg{width:28px;height:28px;fill:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+    .ripple.go{animation:fp-ripple .75s var(--ease)}
+    .osd{position:fixed;top:12px;left:50%;display:flex;align-items:center;gap:8px;padding:6px 12px 6px 10px;
+      border-radius:999px;background:var(--glass);-webkit-backdrop-filter:blur(14px) saturate(150%);
+      backdrop-filter:blur(14px) saturate(150%);border:1px solid var(--glass-line);box-shadow:0 4px 16px rgba(0,0,0,.35);
+      white-space:nowrap;font-weight:500;font-variant-numeric:tabular-nums;pointer-events:none;
+      opacity:0;transform:translate(-50%,-6px);transition:opacity .18s,transform .18s var(--ease),top .2s var(--ease)}
+    .fp-root.show-ui .osd{top:46px}
+    .osd.show{opacity:1;transform:translate(-50%,0)}
+    .osd svg{width:16px;height:16px;fill:currentColor;flex:none}
+    .osd .lvl{width:60px;height:3px;border-radius:2px;background:rgba(255,255,255,.25);overflow:hidden}
+    .osd .lvl i{display:block;height:100%;background:var(--accent)}
+    .osd .lvl[hidden]{display:none}
+    .tip{position:fixed;top:0;left:0;z-index:5;display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:6px;
+      background:rgba(15,15,18,.94);box-shadow:0 2px 10px rgba(0,0,0,.4);font-size:11.5px;white-space:nowrap;
+      pointer-events:none;opacity:0;transform:translateY(3px);transition:opacity .12s,transform .12s var(--ease)}
+    .tip.show{opacity:1;transform:none}
+    .tip kbd{font:600 10px/1 ui-monospace,Consolas,monospace;padding:2px 5px;border-radius:4px;
+      background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.12)}
+
+    /* captions mirrored from the page */
     .captions{position:fixed;left:4%;right:4%;bottom:5%;display:flex;flex-direction:column;align-items:center;gap:.12em;
-      pointer-events:none;text-align:center;line-height:1.25;transition:bottom .2s ease;
+      pointer-events:none;text-align:center;line-height:1.25;transition:bottom .25s var(--ease);
       font-size:calc(var(--cap-scale,1) * clamp(12px,5.2vh,64px))}
-    .fp-root.show-ui .captions{bottom:78px}
-    .captions span{background:rgba(8,8,8,.78);padding:.05em .35em;border-radius:3px;white-space:pre-wrap;
-      -webkit-box-decoration-break:clone;box-decoration-break:clone}
-    .toast{position:fixed;top:10px;left:50%;transform:translateX(-50%);background:rgba(20,20,20,.9);padding:6px 12px;
-      border-radius:4px;border-left:3px solid #ef3939;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
-    .toast.show{opacity:1}
+    .fp-root.show-ui .captions{bottom:var(--lift)}
+    .captions span{background:rgba(10,10,12,.72);padding:.06em .4em;border-radius:.22em;white-space:pre-wrap;
+      text-shadow:0 1px 2px rgba(0,0,0,.5);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+
+    /* small windows */
+    @container (max-width: 400px){
+      .center .med{display:none}
+      .vol-group:hover .vol, .vol-group:focus-within .vol{width:48px}
+    }
+    @container (max-width: 300px){
+      .title, .chip, .vol{display:none}
+      .time .dur{display:none}
+      .bar{left:4px;right:4px;bottom:4px;border-radius:10px;padding:2px 4px 3px}
+      button.big{width:46px;height:46px}
+      button.big svg{width:28px;height:28px}
+      .fp-root.show-ui .captions{bottom:62px}
+    }
+    @container (max-width: 230px){
+      .time, .vol-group, .cc{display:none}
+    }
+    @container (max-height: 260px){
+      /* keep the play button clear of captions lifted above the bar */
+      .center{top:40%}
+      button.big{width:46px;height:46px}
+      button.big svg{width:28px;height:28px}
+      button.med{width:36px;height:36px}
+      .fp-root.show-ui .captions{bottom:70px}
+    }
+    @container (max-height: 150px){
+      .center{display:none}
+      .shade-top{height:44px}
+    }
+    @container (max-height: 110px){
+      .top{display:none}
+    }
+
+    @keyframes fp-spin{to{transform:rotate(360deg)}}
+    @keyframes fp-flash{0%{opacity:.9;transform:scale(.8)}100%{opacity:0;transform:scale(1.5)}}
+    @keyframes fp-ripple{0%{opacity:0}15%{opacity:1}65%{opacity:1}100%{opacity:0}}
+    @keyframes fp-pulse{50%{transform:scale(.86)}}
+    @keyframes fp-live{0%{box-shadow:0 0 0 0 rgba(229,72,77,.6)}70%,100%{box-shadow:0 0 0 6px rgba(229,72,77,0)}}
+    @media (prefers-reduced-motion: reduce){
+      .fp-root *, .fp-root *::before, .fp-root *::after{transition:none!important;animation:none!important}
+      .fp-root .spinner{animation:fp-spin 1.6s linear infinite!important}
+    }
   `;
 
   // Extra rules for the fullscreen-window overlay (shadow root inside the page).
   const WINDOW_CSS = `
     :host{all:initial!important;position:fixed!important;inset:0!important;z-index:${Z_MAX}!important;display:block!important}
-    .fp-root{position:fixed;inset:0;background:#000}
+    .fp-root{position:fixed;inset:0;background:#000;--lift:132px}
     .fp-root .stage{z-index:0}
-    .fp-root .top, .fp-root .center, .fp-root .bottom, .fp-root .toast{zoom:1.4}
-    .fp-root .shade-bottom{height:140px}
-    .fp-root.show-ui .captions{bottom:120px}
-    .fp-root.show-ui video::-webkit-media-text-track-container{transform:translateY(-110px)}
+    .fp-root .top, .fp-root .center, .fp-root .bar, .fp-root .osd, .fp-root .flash, .fp-root .ripple{zoom:1.4}
+    .fp-root .bar{left:16px;right:16px;bottom:14px}
+    .fp-root .shade-bottom{height:180px}
+    .fp-root .shade-top{height:110px}
   `;
 
   // —— Bridge to the Vivaldi UI helper (pip-window-helper.js in window.html) ——
@@ -600,7 +788,10 @@
 
   class PlayerSession {
     static async open(video, auto) {
-      const size = sizeCache || PlayerSession.defaultSize(video);
+      // Size the window to the video's shape (no black bars), at the size the user last left a PiP window.
+      const sc = window.screen;
+      const size = fitSize(videoAspect(video) || 16 / 9, scaleCache || DEFAULT_SCALE,
+        sc.availWidth * 0.9, sc.availHeight * 0.9);
       const win = await window.documentPictureInPicture.requestWindow({ width: size.w, height: size.h });
       const s = new PlayerSession('pip', win, video, auto);
       session = s;
@@ -626,13 +817,6 @@
       return s;
     }
 
-    static defaultSize(video) {
-      const vw = video.videoWidth || 16;
-      const vh = video.videoHeight || 9;
-      const w = 480;
-      return { w, h: clamp(Math.round((w * vh) / vw), 150, 900) };
-    }
-
     constructor(mode, win, video, auto) {
       this.mode = mode;
       this.win = win;
@@ -645,8 +829,19 @@
       this.maximized = false;
       this.prevSize = null;
       this.seeking = false;
+      this.zoomFill = false;
       this.cleanup = [];
       this.captions = new Captions(this, video);
+      // Aspect fitting: resizes we make ourselves must not be "corrected" again.
+      this.placing = false;
+      this.fitting = false;
+      this.selfResizeUntil = 0;
+      this.fitToken = 0;
+      this.lastContent = null;
+      // Repeated seeks add up in the on-screen ripple (+10s, +20s, …).
+      this.seekAcc = 0;
+      this.seekAccDir = 0;
+      this.seekAccAt = 0;
     }
 
     on(target, type, fn, opts) {
@@ -700,51 +895,80 @@
       this.root.classList.add('fp-root');
       this.root.style.setProperty('--cap-scale', String(S.captionScale));
 
-      const btn = (name, title, cls, onClick) =>
-        h(doc, 'button', { class: cls || null, title, 'aria-label': title, onclick: (e) => { e.stopPropagation(); e.currentTarget.blur(); onClick(); } },
-          icon(doc, name));
+      // Buttons carry their tooltip (label + shortcut) in data-tip / data-key; see showTip().
+      const btn = (name, label, key, cls, onClick) =>
+        h(doc, 'button', {
+          class: cls || null, 'aria-label': label, 'data-tip': label, 'data-key': key || null,
+          onclick: (e) => { e.stopPropagation(); e.currentTarget.blur(); this.hideTip(); onClick(); }
+        }, icon(doc, name));
 
       this.stage = h(doc, 'div', { class: 'stage' });
       this.capEl = h(doc, 'div', { class: 'captions', 'aria-live': 'polite' });
-      this.toastEl = h(doc, 'div', { class: 'toast' });
+      this.spinner = h(doc, 'div', { class: 'spinner', 'aria-hidden': 'true' });
+      this.flashEl = h(doc, 'div', { class: 'flash', 'aria-hidden': 'true' }, icon(doc, 'play'));
+      this.rippleL = h(doc, 'div', { class: 'ripple left', 'aria-hidden': 'true' }, icon(doc, 'rewind'), h(doc, 'span'));
+      this.rippleR = h(doc, 'div', { class: 'ripple right', 'aria-hidden': 'true' }, icon(doc, 'forward'), h(doc, 'span'));
+      this.mini = h(doc, 'div', { class: 'mini', 'aria-hidden': 'true' });
+      this.osdFill = h(doc, 'i');
+      this.osdLvl = h(doc, 'span', { class: 'lvl' }, this.osdFill);
+      this.osdText = h(doc, 'span');
+      this.osdEl = h(doc, 'div', { class: 'osd', role: 'status' }, icon(doc, 'volume'), this.osdText, this.osdLvl);
+      this.tipEl = h(doc, 'div', { class: 'tip', 'aria-hidden': 'true' });
+      this.titleEl = h(doc, 'div', { class: 'title' });
 
-      this.btnBigPlay = btn('play', 'Play / pause (Space)', 'big', () => this.togglePlay());
-      this.btnPlay = btn('play', 'Play / pause (Space)', null, () => this.togglePlay());
-      this.btnMute = btn('volume', 'Mute (M)', null, () => this.toggleMute());
-      this.btnCC = btn('cc', 'Captions (C)', 'cc', () => this.toggleCaptions());
-      this.btnFs = btn('fullscreen', 'Fullscreen (F / double-click)', null, () => this.toggleFullscreen());
-      this.progress = h(doc, 'input', { class: 'progress', type: 'range', min: 0, max: 1000, step: 1, value: 0, 'aria-label': 'Seek' });
+      this.btnBigPlay = btn('play', 'Play', 'Space', 'big', () => this.togglePlay());
+      this.btnPlay = btn('play', 'Play', 'K', null, () => this.togglePlay());
+      this.btnMute = btn('volume', 'Mute', 'M', null, () => this.toggleMute());
+      this.btnCC = btn('cc', 'Captions', 'C', 'cc', () => this.toggleCaptions());
+      this.btnFs = btn('fullscreen', 'Fullscreen', 'F', null, () => this.toggleFullscreen());
+      this.chip = h(doc, 'button', {
+        class: 'chip', hidden: true, 'aria-label': 'Playback speed, click to reset', 'data-tip': 'Reset speed',
+        'data-key': '< >', onclick: (e) => { e.stopPropagation(); e.currentTarget.blur(); this.setRate(1); }
+      });
+      this.timeEl = h(doc, 'button', { class: 'time', onclick: (e) => { e.stopPropagation(); e.currentTarget.blur(); this.onTimeClick(); } });
       this.volume = h(doc, 'input', { class: 'vol', type: 'range', min: 0, max: 1, step: 0.05, 'aria-label': 'Volume' });
-      this.timeEl = h(doc, 'span', { class: 'time' });
+      this.bufEl = h(doc, 'div', { class: 'buf' });
+      this.hoverTime = h(doc, 'div', { class: 'hovertime' });
+      this.seekEl = h(doc, 'div', { class: 'seek', role: 'slider', tabindex: 0, 'aria-label': 'Seek', 'aria-valuemin': 0, 'aria-valuemax': 100 },
+        h(doc, 'div', { class: 'track' }, this.bufEl, h(doc, 'div', { class: 'played' }), h(doc, 'div', { class: 'knob' })),
+        this.hoverTime);
 
       const ui = h(doc, 'div', { class: 'ui' },
         h(doc, 'div', { class: 'shade-top' }),
         h(doc, 'div', { class: 'shade-bottom' }),
         h(doc, 'div', { class: 'top' },
-          btn('backToTab', 'Back to tab', null, () => this.close('back')),
-          btn('close', 'Close', null, () => this.close('close'))),
+          this.titleEl,
+          btn('backToTab', 'Back to tab', null, null, () => this.close('back')),
+          btn('close', 'Close', null, 'close', () => this.close('close'))),
         h(doc, 'div', { class: 'center' },
-          btn('rewind', `Back ${S.seekInterval}s (←)`, 'med', () => this.seek(-S.seekInterval)),
+          btn('rewind', `Back ${S.seekInterval}s`, '←', 'med', () => this.seek(-S.seekInterval)),
           this.btnBigPlay,
-          btn('forward', `Forward ${S.seekInterval}s (→)`, 'med', () => this.seek(S.seekInterval))),
-        h(doc, 'div', { class: 'bottom' },
-          h(doc, 'div', { class: 'row' }, this.progress),
+          btn('forward', `Forward ${S.seekInterval}s`, '→', 'med', () => this.seek(S.seekInterval))),
+        h(doc, 'div', { class: 'bar' },
+          this.seekEl,
           h(doc, 'div', { class: 'row' },
-            this.btnPlay, this.timeEl, h(doc, 'span', { class: 'spacer' }),
-            this.btnMute, this.volume, this.btnCC, this.btnFs)));
+            this.btnPlay,
+            h(doc, 'div', { class: 'vol-group' }, this.btnMute, this.volume),
+            this.timeEl,
+            h(doc, 'span', { class: 'spacer' }),
+            this.chip, this.btnCC, this.btnFs)));
 
-      this.root.append(this.stage, this.capEl, ui, this.toastEl);
+      this.root.append(this.stage, this.spinner, this.capEl, this.flashEl, this.rippleL, this.rippleR,
+        ui, this.mini, this.osdEl, this.tipEl);
 
-      // Move the real video element into the player.
+      // Move the real video element into the player. The browser's own video controls (controls attribute)
+      // would show through ours on hover, so they're off while the video is in the player.
+      this.hadControls = video.hasAttribute('controls');
+      if (this.hadControls) video.removeAttribute('controls');
       this.stage.appendChild(video);
       if (wasPlaying && video.paused) video.play().catch(() => {});
 
       this.bindEvents();
       this.updateAll();
-      this.onResize();
       this.captions.set(this.captions.initialState());
       this.showUi();
       if (this.mode === 'pip') {
+        this.lastContent = { w: win.innerWidth, h: win.innerHeight };
         LOG('Document PiP opened', this.auto ? '(auto)' : '');
         this.trackPlacement();
       }
@@ -759,12 +983,29 @@
       } catch (_) { return this.lastScreen || null; }
     }
 
+    frame() {
+      const { win } = this;
+      return { dw: Math.max(0, win.outerWidth - win.innerWidth), dh: Math.max(0, win.outerHeight - win.innerHeight) };
+    }
+
     async trackPlacement() {
       const { win } = this;
       this.lastScreen = this.screenRect();
       this.screenTimer = win.setInterval(() => { this.lastScreen = this.screenRect(); }, 1000);
-      const r = await Helper.ask({ fpip: 'pipOpened', remember: S.rememberPlacement }, 3000);
-      if (!r || !r.moved || this.restored) return;
+      this.placing = true;
+      let r = null;
+      try {
+        r = await Helper.ask({
+          fpip: 'pipOpened', remember: S.rememberPlacement, aspect: videoAspect(this.video), frame: this.frame()
+        }, 3000);
+      } finally {
+        this.placing = false;
+        this.selfResizeUntil = Date.now() + 400;
+      }
+      if (this.restored) return;
+      // Chromium may clamp the size it was given; make sure the window still has the video's shape.
+      win.setTimeout(() => { if (this.canFit() && !this.aspectOk()) this.refitAspect(); }, 450);
+      if (!r || !r.moved) return;
       // If the remembered monitor is gone, the window ends up on some other screen: put it bottom-right there.
       // The window's screen info updates a little after the move, so give it up to ~2 s to arrive.
       const want = r.screen;
@@ -795,24 +1036,64 @@
 
       ['play', 'pause', 'ended'].forEach((t) => this.on(video, t, () => this.updatePlay()));
       ['timeupdate', 'durationchange', 'loadedmetadata', 'seeked'].forEach((t) => this.on(video, t, () => this.updateTime()));
+      ['progress', 'durationchange', 'loadedmetadata'].forEach((t) => this.on(video, t, () => this.updateBuffered()));
       this.on(video, 'volumechange', () => this.updateVolume());
+      this.on(video, 'ratechange', () => this.updateRate());
+      this.on(video, 'loadedmetadata', () => this.updateTitle());
+      // The video's shape can change while it plays (ad → film, quality switch): refit the window.
+      this.on(video, 'resize', () => this.onVideoShape());
+      this.on(video, 'loadedmetadata', () => this.onVideoShape());
+      this.on(video, 'waiting', () => this.setBuffering(true));
+      ['playing', 'canplay', 'pause', 'ended', 'emptied', 'seeked'].forEach((t) =>
+        this.on(video, t, () => { if (t !== 'seeked' || video.readyState >= 3) this.setBuffering(false); }));
       if (video.textTracks) {
         this.on(video.textTracks, 'addtrack', () => this.updateCC());
         this.on(video.textTracks, 'removetrack', () => this.updateCC());
       }
 
-      this.on(this.progress, 'input', () => {
+      // Seek bar: click or drag anywhere on it; a bubble shows the time under the pointer.
+      const seekEnd = (e) => {
+        if (!this.seeking) return;
+        this.seeking = false;
+        this.seekEl.classList.remove('drag');
+        try { this.seekEl.releasePointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+        this.updateTime();
+      };
+      this.on(this.seekEl, 'pointerdown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.hideTip();
         this.seeking = true;
-        const d = video.duration;
-        if (Number.isFinite(d)) video.currentTime = (this.progress.value / 1000) * d;
-        this.timeEl.textContent = `${fmtTime(video.currentTime)} / ${fmtTime(video.duration)}`;
+        this.seekEl.classList.add('drag');
+        try { this.seekEl.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+        this.scrubTo(this.seekFrac(e));
       });
-      this.on(this.progress, 'change', () => { this.seeking = false; this.progress.blur(); });
+      this.on(this.seekEl, 'pointermove', (e) => {
+        const f = this.seekFrac(e);
+        this.showHoverTime(f);
+        if (this.seeking) this.scrubTo(f);
+      });
+      this.on(this.seekEl, 'pointerup', seekEnd);
+      this.on(this.seekEl, 'pointercancel', seekEnd);
+      this.on(this.seekEl, 'click', (e) => e.stopPropagation());
+
       this.on(this.volume, 'input', () => {
         video.volume = Number(this.volume.value);
         video.muted = video.volume === 0;
       });
       this.on(this.volume, 'change', () => this.volume.blur());
+
+      // Tooltips for the buttons (delegated).
+      this.on(this.root, 'mouseover', (e) => {
+        const b = e.target && e.target.closest && e.target.closest('[data-tip]');
+        if (b && b !== this.tipFor) this.scheduleTip(b);
+      });
+      this.on(this.root, 'mouseout', (e) => {
+        const b = e.target && e.target.closest && e.target.closest('[data-tip]');
+        if (b && !b.contains(e.relatedTarget)) this.hideTip();
+      });
+      this.on(this.root, 'pointerdown', () => this.hideTip(), true);
 
       // Single click = play/pause, double click = fullscreen/maximize.
       this.clickTimer = 0;
@@ -829,13 +1110,19 @@
       this.on(doc, 'mousemove', () => this.showUi(), true);
       this.on(doc.documentElement, 'mouseleave', () => {
         win.clearTimeout(this.hideTimer);
+        this.hideTip();
         this.hideTimer = win.setTimeout(() => this.hideUi(), 400);
       });
       this.on(doc, 'fullscreenchange', () => this.updateFs());
       // In the page overlay, catch keys before the site's own player shortcuts do.
       this.on(isPip ? doc : win, 'keydown', (e) => this.onKey(e), !isPip);
+      // Wheel: seek over the seek bar, volume anywhere else.
       this.on(isPip ? doc : this.root, 'wheel', (e) => {
         e.preventDefault();
+        if (e.composedPath().includes(this.seekEl) && !this.seekEl.hidden) {
+          this.seek(e.deltaY < 0 ? 5 : -5);
+          return;
+        }
         this.setVolume(video.volume + (e.deltaY < 0 ? 0.05 : -0.05));
       }, { passive: false });
     }
@@ -849,43 +1136,92 @@
         this.close('pip');
         return;
       }
+      let showUi = true;
       switch (e.key) {
-        case ' ': case 'k': case 'K': this.togglePlay(); break;
-        case 'ArrowLeft': this.seek(-S.seekInterval); break;
-        case 'ArrowRight': this.seek(S.seekInterval); break;
-        case 'ArrowUp': this.setVolume(v.volume + 0.1); break;
-        case 'ArrowDown': this.setVolume(v.volume - 0.1); break;
-        case 'm': case 'M': this.toggleMute(); break;
+        case ' ': case 'k': case 'K': this.togglePlay(); showUi = false; break;
+        case 'ArrowLeft': this.seek(-S.seekInterval); showUi = false; break;
+        case 'ArrowRight': this.seek(S.seekInterval); showUi = false; break;
+        case 'ArrowUp': this.setVolume(v.volume + 0.1); showUi = false; break;
+        case 'ArrowDown': this.setVolume(v.volume - 0.1); showUi = false; break;
+        case 'm': case 'M': this.toggleMute(); showUi = false; break;
         case 'c': case 'C': this.toggleCaptions(); break;
         case 'f': case 'F': this.toggleFullscreen(); break;
-        default: return;
+        case 'z': case 'Z': this.toggleZoom(); showUi = false; break;
+        case '<': this.changeRate(-1); showUi = false; break;
+        case '>': this.changeRate(1); showUi = false; break;
+        case ',': this.frameStep(-1); break;
+        case '.': this.frameStep(1); break;
+        case 'Home': this.jumpTo(0); break;
+        case 'End': this.jumpTo(1); break;
+        default:
+          if (/^[0-9]$/.test(e.key) && !e.shiftKey) { this.jumpTo(Number(e.key) / 10); break; }
+          return;
       }
       e.preventDefault();
       e.stopPropagation();
-      this.showUi();
+      if (showUi) this.showUi();
     }
 
     // —— Actions ——
     togglePlay() {
       const v = this.video;
-      if (v.paused || v.ended) v.play().catch(() => {});
-      else v.pause();
+      if (v.paused || v.ended) {
+        v.play().catch(() => {});
+        this.flash('play');
+      } else {
+        v.pause();
+        this.flash('pause');
+      }
+    }
+
+    // Seekable range [start, end] of the video (live streams have no finite duration).
+    range() {
+      const v = this.video;
+      if (Number.isFinite(v.duration)) return [0, v.duration];
+      if (v.seekable && v.seekable.length) return [v.seekable.start(0), v.seekable.end(v.seekable.length - 1)];
+      return null;
     }
 
     seek(delta) {
       const v = this.video;
+      const r = this.range();
       let t = v.currentTime + delta;
-      if (Number.isFinite(v.duration)) t = clamp(t, 0, v.duration);
-      else if (v.seekable && v.seekable.length) t = clamp(t, v.seekable.start(0), v.seekable.end(v.seekable.length - 1));
+      if (r) t = clamp(t, r[0], r[1]);
       v.currentTime = Math.max(0, t);
-      this.toast(`${delta > 0 ? '+' : '−'}${Math.abs(delta)}s`);
+      // Seeks in the same direction within a second add up: +10s, +20s, +30s…
+      const now = Date.now();
+      const dir = Math.sign(delta);
+      this.seekAcc = dir === this.seekAccDir && now - this.seekAccAt < 1000 ? this.seekAcc + delta : delta;
+      this.seekAccDir = dir;
+      this.seekAccAt = now;
+      const el = dir > 0 ? this.rippleR : this.rippleL;
+      el.querySelector('span').textContent = `${dir > 0 ? '+' : '−'}${Math.abs(this.seekAcc)}s`;
+      this.restartAnim(el, 'go');
+    }
+
+    jumpTo(frac) {
+      const r = this.range();
+      if (!r) return;
+      this.video.currentTime = frac >= 1 ? Math.max(r[0], r[1] - 0.5) : r[0] + frac * (r[1] - r[0]);
+      this.toast(frac >= 1 ? 'End' : `${Math.round(frac * 100)}%`, { icon: frac >= 0.5 ? 'forward' : 'rewind' });
+    }
+
+    // Frame-by-frame while paused (≈ one frame at 30 fps).
+    frameStep(dir) {
+      const v = this.video;
+      if (!v.paused) { this.toast('Pause to step frames', { icon: 'pause' }); return; }
+      const r = this.range();
+      let t = v.currentTime + dir / 30;
+      if (r) t = clamp(t, r[0], r[1]);
+      v.currentTime = Math.max(0, t);
+      this.toast(dir > 0 ? 'Next frame' : 'Previous frame', { icon: dir > 0 ? 'forward' : 'rewind' });
     }
 
     setVolume(val) {
       const v = this.video;
       v.volume = clamp(Math.round(val * 100) / 100, 0, 1);
       v.muted = v.volume === 0;
-      this.toast(`Volume ${Math.round(v.volume * 100)}%`);
+      this.toast(`${Math.round(v.volume * 100)}%`, { icon: volumeIcon(v), level: v.volume });
     }
 
     toggleMute() {
@@ -896,11 +1232,45 @@
       } else {
         v.muted = true;
       }
+      this.toast(v.muted ? 'Muted' : `${Math.round(v.volume * 100)}%`, { icon: volumeIcon(v), level: v.muted ? null : v.volume });
+    }
+
+    changeRate(dir) {
+      const r = this.video.playbackRate;
+      const next = dir > 0 ? RATES.find((x) => x > r + 1e-3) : RATES.slice().reverse().find((x) => x < r - 1e-3);
+      if (next === undefined) { this.toast(`${fmtRate(r)}× (${dir > 0 ? 'max' : 'min'})`, { icon: 'speed' }); return; }
+      this.setRate(next);
+    }
+
+    setRate(x) {
+      this.video.playbackRate = x;
+      const lo = RATES[0], hi = RATES[RATES.length - 1];
+      this.toast(`Speed ${fmtRate(x)}×`, { icon: 'speed', level: (x - lo) / (hi - lo) });
+    }
+
+    // Zoom to fill: crop away bars that are part of the picture itself (e.g. a 21:9 film in a 16:9 file).
+    toggleZoom() {
+      this.zoomFill = !this.zoomFill;
+      this.root.classList.toggle('fill', this.zoomFill);
+      this.toast(this.zoomFill ? 'Zoom: fill' : 'Zoom: fit', { icon: 'zoom' });
+      if (!this.zoomFill && this.canFit() && !this.aspectOk()) this.refitAspect();
     }
 
     toggleCaptions() {
       this.captions.set(!this.captions.on);
-      this.toast(this.captions.on ? 'Captions on' : 'Captions off');
+      this.toast(this.captions.on ? 'Captions on' : 'Captions off', { icon: 'cc' });
+    }
+
+    onTimeClick() {
+      const v = this.video;
+      if (!Number.isFinite(v.duration)) {
+        const r = this.range();
+        if (r && this.liveBehind()) { v.currentTime = Math.max(r[0], r[1] - 1); this.toast('Live', { icon: 'forward' }); }
+        return;
+      }
+      uiPrefs.remaining = !uiPrefs.remaining;
+      Store.set(UI_KEY, uiPrefs);
+      this.updateTime();
     }
 
     // Chromium refuses fullscreen inside a document PiP window ("Fullscreen is not supported"), even via
@@ -931,10 +1301,10 @@
       try {
         win.resizeTo(win.screen.availWidth, win.screen.availHeight);
         this.maximized = true;
-        this.toast('Maximized — install the UI helper for real fullscreen');
+        this.toast('Maximized — install the UI helper for real fullscreen', { icon: 'fullscreen' });
       } catch (e) {
         this.prevSize = null;
-        this.toast('Could not resize the PiP window');
+        this.toast('Could not resize the PiP window', { icon: 'fullscreen' });
         LOG('resizeTo failed:', e && e.message);
       }
       this.updateFs();
@@ -949,6 +1319,80 @@
       this.updateFs();
     }
 
+    // —— Aspect fitting (PiP window only) ——
+    canFit() {
+      return this.mode === 'pip' && !this.restored && !this.maximized && !this.zoomFill && !this.doc.fullscreenElement &&
+        !!videoAspect(this.video);
+    }
+
+    // Does a w×h content area match the video's shape (within 1%, or 2 px for small windows)?
+    aspectOk(w = this.win.innerWidth, h = this.win.innerHeight) {
+      const ar = videoAspect(this.video);
+      if (!ar || !w || !h) return true;
+      return Math.abs(w / h - ar) / ar <= 0.01 || Math.abs(w - h * ar) <= 2 || Math.abs(h - w / ar) <= 2;
+    }
+
+    // Resize the PiP window's content area. The UI helper does it without a user gesture (and keeps the window
+    // in its corner); window.resizeTo is the fallback.
+    async resizeContent(w, h) {
+      const { win } = this;
+      const f = this.frame();
+      const width = Math.round(w + f.dw), height = Math.round(h + f.dh);
+      this.selfResizeUntil = Date.now() + 1500;
+      let ok = false;
+      if (Helper.present !== false || await Helper.available()) {
+        const r = await Helper.ask({ fpip: 'pipResize', width, height, screen: this.screenRect() }, 2000);
+        ok = !!(r && r.ok);
+      }
+      if (!ok) { try { win.resizeTo(width, height); ok = true; } catch (_) { /* needs a user gesture */ } }
+      this.selfResizeUntil = Date.now() + 700;
+      return ok;
+    }
+
+    // Give the window the video's shape at about the area of `target` (content px). If Chromium clamps the size
+    // (it caps PiP windows), shrink into what it allowed — at most twice, so it can never loop.
+    async fitAspect(target) {
+      if (!this.canFit()) return;
+      const { win } = this;
+      const token = ++this.fitToken;
+      const ar = videoAspect(this.video);
+      const sc = win.screen;
+      let want = fitSize(ar, Math.sqrt(target.w * target.h), sc.availWidth * 0.9, sc.availHeight * 0.9);
+      this.fitting = true;
+      try {
+        for (let i = 0; i < 3; i++) {
+          if (Math.abs(win.innerWidth - want.w) <= 1 && Math.abs(win.innerHeight - want.h) <= 1) break;
+          if (!(await this.resizeContent(want.w, want.h))) break;
+          await new Promise((r) => win.setTimeout(r, 250));
+          if (token !== this.fitToken || !this.canFit()) return;
+          const w = win.innerWidth, h = win.innerHeight;
+          if (this.aspectOk(w, h)) break;
+          want = { w: Math.round(Math.min(w, h * ar)), h: Math.round(Math.min(h, w / ar)) };
+        }
+      } finally {
+        if (token === this.fitToken) this.fitting = false;
+      }
+      this.lastContent = { w: win.innerWidth, h: win.innerHeight };
+      this.saveScale();
+    }
+
+    refitAspect() {
+      this.fitAspect({ w: this.win.innerWidth, h: this.win.innerHeight });
+    }
+
+    onVideoShape() {
+      if (this.mode !== 'pip') return;
+      this.win.clearTimeout(this.shapeTimer);
+      this.shapeTimer = this.win.setTimeout(() => {
+        if (this.canFit() && !this.placing && !this.aspectOk()) this.refitAspect();
+      }, 200);
+    }
+
+    saveScale(w = this.win.innerWidth, h = this.win.innerHeight) {
+      const s = validScale({ w, h });
+      if (s) { scaleCache = s; Store.set(SIZE_KEY, { s }); }
+    }
+
     // —— UI state ——
     showUi() {
       const { win } = this;
@@ -958,57 +1402,213 @@
     }
 
     hideUi() {
-      if (this.video.paused) return;
-      if (this.scope.querySelector('.top:hover, .bottom:hover, .center button:hover')) {
+      if (this.video.paused || this.seeking) return;
+      if (this.scope.querySelector('.top button:hover, .bar:hover, .center button:hover')) {
         this.hideTimer = this.win.setTimeout(() => this.hideUi(), CONTROLS_HIDE_MS);
         return;
       }
+      this.hideTip();
       this.root.classList.remove('show-ui');
     }
 
-    toast(text) {
-      if (!this.toastEl) return;
-      this.toastEl.textContent = text;
-      this.toastEl.classList.add('show');
+    // On-screen display: a frosted pill at the top with an icon, text and an optional level bar.
+    toast(text, { icon: name = 'cc', level = null } = {}) { // without an icon: the caption messages (Captions class)
+      if (!this.osdEl) return;
+      setIcon(this.osdEl, ICONS[name] ? name : 'pip');
+      this.osdText.textContent = text;
+      const showLevel = typeof level === 'number' && Number.isFinite(level);
+      this.osdLvl.hidden = !showLevel;
+      if (showLevel) this.osdFill.style.width = `${Math.round(clamp(level, 0, 1) * 100)}%`;
+      this.osdEl.classList.add('show');
       this.win.clearTimeout(this.toastTimer);
-      this.toastTimer = this.win.setTimeout(() => this.toastEl.classList.remove('show'), 1300);
+      this.toastTimer = this.win.setTimeout(() => this.osdEl.classList.remove('show'), 1300);
+    }
+
+    // Play/pause feedback: a big icon that grows and fades in the middle (or a press on the visible button).
+    flash(name) {
+      if (this.root.classList.contains('show-ui')) {
+        this.restartAnim(this.btnBigPlay, 'pulse');
+        return;
+      }
+      setIcon(this.flashEl, name);
+      this.restartAnim(this.flashEl, 'go');
+    }
+
+    restartAnim(el, cls) {
+      el.classList.remove(cls);
+      void el.offsetWidth; // restart the CSS animation
+      el.classList.add(cls);
+    }
+
+    setBuffering(on) {
+      this.win.clearTimeout(this.bufTimer);
+      if (on) this.bufTimer = this.win.setTimeout(() => this.root.classList.add('buffering'), 300);
+      else this.root.classList.remove('buffering');
+    }
+
+    scheduleTip(b) {
+      this.hideTip();
+      this.tipFor = b;
+      this.tipTimer = this.win.setTimeout(() => this.showTip(b), 450);
+    }
+
+    showTip(b) {
+      if (!b.isConnected || !this.root.classList.contains('show-ui')) return;
+      const { doc, win } = this;
+      const key = b.getAttribute('data-key');
+      this.tipEl.replaceChildren(h(doc, 'span', { text: b.getAttribute('data-tip') }), key ? h(doc, 'kbd', { text: key }) : null);
+      const r = b.getBoundingClientRect();
+      const t = this.tipEl;
+      const tw = t.offsetWidth, th = t.offsetHeight;
+      const below = r.top + r.height / 2 < win.innerHeight / 2;
+      t.style.left = `${Math.round(clamp(r.left + r.width / 2 - tw / 2, 4, Math.max(4, win.innerWidth - tw - 4)))}px`;
+      t.style.top = `${Math.round(below ? r.bottom + 6 : r.top - th - 6)}px`;
+      t.classList.add('show');
+    }
+
+    hideTip() {
+      this.win.clearTimeout(this.tipTimer);
+      this.tipFor = null;
+      if (this.tipEl) this.tipEl.classList.remove('show');
+    }
+
+    seekFrac(e) {
+      const r = this.seekEl.getBoundingClientRect();
+      return r.width ? clamp((e.clientX - r.left) / r.width, 0, 1) : 0;
+    }
+
+    scrubTo(f) {
+      const v = this.video;
+      if (!Number.isFinite(v.duration)) return;
+      v.currentTime = f * v.duration;
+      this.setP(f);
+      this.renderTime(f * v.duration);
+      this.showHoverTime(f);
+    }
+
+    showHoverTime(f) {
+      const d = this.video.duration;
+      if (!Number.isFinite(d)) return;
+      this.hoverTime.textContent = fmtTime(f * d);
+      const w = this.seekEl.clientWidth;
+      const hw = this.hoverTime.offsetWidth;
+      this.hoverTime.style.left = `${Math.round(clamp(f * w, hw / 2, Math.max(hw / 2, w - hw / 2)))}px`;
+    }
+
+    setP(f) {
+      this.root.style.setProperty('--p', String(clamp(f, 0, 1)));
+      this.seekEl.setAttribute('aria-valuenow', String(Math.round(f * 100)));
+    }
+
+    setTip(el, label, key) {
+      el.setAttribute('data-tip', label);
+      el.setAttribute('aria-label', label);
+      if (key) el.setAttribute('data-key', key); else el.removeAttribute('data-key');
+      if (this.tipFor === el && this.tipEl.classList.contains('show')) this.showTip(el);
     }
 
     updateAll() {
       this.updatePlay();
       this.updateTime();
+      this.updateBuffered();
       this.updateVolume();
+      this.updateRate();
       this.updateCC();
       this.updateFs();
+      this.updateTitle();
     }
 
     updatePlay() {
-      const paused = this.video.paused || this.video.ended;
-      setIcon(this.btnPlay, paused ? 'play' : 'pause');
-      setIcon(this.btnBigPlay, paused ? 'play' : 'pause');
+      const v = this.video;
+      const paused = v.paused || v.ended;
+      const name = v.ended ? 'replay' : paused ? 'play' : 'pause';
+      const label = v.ended ? 'Replay' : paused ? 'Play' : 'Pause';
+      setIcon(this.btnPlay, name);
+      setIcon(this.btnBigPlay, name);
+      this.setTip(this.btnBigPlay, label, 'Space');
+      this.setTip(this.btnPlay, label, 'K');
+      this.root.classList.toggle('paused', paused);
       if (paused) {
         this.root.classList.add('show-ui');
         this.win.clearTimeout(this.hideTimer);
-      } else {
-        this.showUi();
+      } else if (this.root.classList.contains('show-ui')) {
+        // Resumed: let the controls fade out as usual rather than popping them up.
+        this.win.clearTimeout(this.hideTimer);
+        this.hideTimer = this.win.setTimeout(() => this.hideUi(), CONTROLS_HIDE_MS);
       }
+    }
+
+    liveBehind() {
+      const v = this.video;
+      const s = v.seekable;
+      return !!(s && s.length && s.end(s.length - 1) - v.currentTime > 10);
     }
 
     updateTime() {
       const v = this.video;
       const live = !Number.isFinite(v.duration);
-      this.progress.hidden = live;
-      if (!live && !this.seeking) {
-        this.progress.value = v.duration ? String(Math.round((v.currentTime / v.duration) * 1000)) : '0';
+      this.root.classList.toggle('live', live);
+      this.seekEl.hidden = live;
+      if (live) {
+        const behind = this.liveBehind();
+        this.timeEl.className = `time live${behind ? ' behind' : ''}`;
+        this.timeEl.textContent = behind ? 'Go live' : 'LIVE';
+        this.setTip(this.timeEl, behind ? 'Jump to live' : 'Live stream', null);
+        return;
       }
-      this.timeEl.textContent = live ? 'LIVE' : `${fmtTime(v.currentTime)} / ${fmtTime(v.duration)}`;
+      if (!this.seeking) {
+        this.setP(v.duration ? v.currentTime / v.duration : 0);
+        this.renderTime(v.currentTime);
+      }
+    }
+
+    renderTime(t) {
+      const d = this.video.duration;
+      this.timeEl.className = 'time';
+      this.timeEl.replaceChildren(
+        uiPrefs.remaining ? `-${fmtTime(d - t)}` : fmtTime(t),
+        h(this.doc, 'span', { class: 'dur', text: `/ ${fmtTime(d)}` }));
+      const label = uiPrefs.remaining ? 'Show elapsed time' : 'Show remaining time';
+      if (this.timeEl.getAttribute('data-tip') !== label) this.setTip(this.timeEl, label, null);
+    }
+
+    updateBuffered() {
+      const v = this.video;
+      const d = v.duration;
+      if (!Number.isFinite(d) || !d || !v.buffered) { this.bufEl.style.background = 'none'; return; }
+      const fill = 'rgba(255,255,255,.38)';
+      const stops = [];
+      for (let i = 0; i < v.buffered.length; i++) {
+        const a = ((v.buffered.start(i) / d) * 100).toFixed(2);
+        const b = ((v.buffered.end(i) / d) * 100).toFixed(2);
+        stops.push(`transparent ${a}%, ${fill} ${a}%, ${fill} ${b}%, transparent ${b}%`);
+      }
+      this.bufEl.style.background = stops.length ? `linear-gradient(to right, ${stops.join(', ')})` : 'none';
     }
 
     updateVolume() {
       const v = this.video;
       const silent = v.muted || v.volume === 0;
-      setIcon(this.btnMute, silent ? 'muted' : 'volume');
+      setIcon(this.btnMute, volumeIcon(v));
+      this.setTip(this.btnMute, silent ? 'Unmute' : 'Mute', 'M');
       this.volume.value = String(silent ? 0 : v.volume);
+      this.volume.style.setProperty('--v', String(silent ? 0 : v.volume));
+    }
+
+    updateRate() {
+      const r = this.video.playbackRate;
+      this.chip.hidden = Math.abs(r - 1) < 1e-3;
+      this.chip.textContent = `${fmtRate(r)}×`;
+    }
+
+    updateTitle() {
+      let t = '';
+      try {
+        const md = navigator.mediaSession && navigator.mediaSession.metadata;
+        t = (md && md.title) || '';
+      } catch (_) { /* ignore */ }
+      t = t || this.video.getAttribute('title') || document.title || location.hostname;
+      this.titleEl.textContent = t.trim();
     }
 
     updateCC() {
@@ -1016,27 +1616,41 @@
       const avail = this.captions.available();
       this.btnCC.classList.toggle('on', this.captions.on);
       this.btnCC.classList.toggle('unavailable', !avail);
-      this.btnCC.title = avail ? `Captions ${this.captions.on ? 'on' : 'off'} (C)` : 'No captions found (C)';
+      this.setTip(this.btnCC, avail ? `Captions ${this.captions.on ? 'on' : 'off'}` : 'No captions found', 'C');
     }
 
     updateFs() {
       const active = this.mode === 'window' || !!this.doc.fullscreenElement || this.maximized;
       setIcon(this.btnFs, active ? 'fullscreenExit' : 'fullscreen');
-      this.btnFs.title = this.mode === 'window' ? 'Back to picture-in-picture (F / Esc / double-click)'
-        : active ? 'Restore size (F / double-click)' : 'Fullscreen on this monitor (F / double-click)';
+      this.setTip(this.btnFs, this.mode === 'window' ? 'Back to picture-in-picture'
+        : active ? 'Restore size' : 'Fullscreen on this monitor', this.mode === 'window' ? 'F / Esc' : 'F');
     }
 
+    // Manual resize: once it settles, snap the window back to the video's shape, keeping the side the user
+    // dragged most. Resizes we make ourselves are skipped, so this never fights itself.
     onResize() {
-      const { win, doc } = this;
-      this.root.classList.toggle('compact', win.innerWidth < 340);
-      this.root.classList.toggle('tiny', win.innerWidth < 240);
       if (this.mode !== 'pip') return;
-      win.clearTimeout(this.sizeTimer);
-      this.sizeTimer = win.setTimeout(() => {
-        if (this.restored || this.maximized || doc.fullscreenElement) return;
-        const sz = validSize({ w: win.innerWidth, h: win.innerHeight });
-        if (sz) { sizeCache = sz; Store.set(SIZE_KEY, sz); }
-      }, 500);
+      this.hideTip();
+      this.win.clearTimeout(this.sizeTimer);
+      this.sizeTimer = this.win.setTimeout(() => this.settleResize(), 350);
+    }
+
+    settleResize() {
+      const { win, doc } = this;
+      if (this.restored || this.maximized || doc.fullscreenElement) return;
+      const w = win.innerWidth, h = win.innerHeight;
+      if (!w || !h) return;
+      const prev = this.lastContent;
+      const ours = this.placing || this.fitting || Date.now() < this.selfResizeUntil;
+      this.lastContent = { w, h };
+      if (ours) return;
+      const ar = videoAspect(this.video);
+      if (ar && this.canFit() && !this.aspectOk(w, h)) {
+        const keepW = !prev || Math.abs(w - prev.w) >= Math.abs(h - prev.h);
+        this.fitAspect(keepW ? { w, h: w / ar } : { w: h * ar, h });
+        return;
+      }
+      this.saveScale(w, h);
     }
 
     // —— Closing ——
@@ -1071,13 +1685,16 @@
         if (this.screenTimer) { try { this.win.clearInterval(this.screenTimer); } catch (_) { /* window gone */ } }
         const cur = this.screenRect();
         const scr = cur && cur.width > 100 ? cur : this.lastScreen;
-        Helper.ask({ fpip: 'pipClosed', remember: S.rememberPlacement, screen: scr }, 3000);
+        Helper.ask({ fpip: 'pipClosed', remember: S.rememberPlacement, screen: scr, content: this.lastContent }, 3000);
       }
+      try { [this.tipTimer, this.bufTimer, this.shapeTimer, this.sizeTimer, this.toastTimer].forEach((t) => this.win.clearTimeout(t)); } catch (_) { /* window gone */ }
+      this.fitToken++;
 
       this.captions.teardown();
       this.cleanup.forEach((fn) => { try { fn(); } catch (_) { /* ignore */ } });
       this.cleanup = [];
 
+      if (this.hadControls) v.setAttribute('controls', '');
       if (this.placeholder.isConnected) {
         this.placeholder.replaceWith(v);
       } else if (this.parent && this.parent.isConnected) {
@@ -1548,7 +2165,9 @@
   // —— Init ——
   async function init() {
     S = normalize(await Store.get(SETTINGS_KEY));
-    sizeCache = validSize(await Store.get(SIZE_KEY));
+    scaleCache = validScale(await Store.get(SIZE_KEY));
+    const prefs = await Store.get(UI_KEY);
+    uiPrefs = prefs && typeof prefs === 'object' ? { remaining: !!prefs.remaining } : {};
 
     let lastMove = 0;
     document.addEventListener('mousemove', (e) => {

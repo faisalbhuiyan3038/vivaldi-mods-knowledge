@@ -47,6 +47,12 @@
   const savePlacement = async (p) => {
     try { await chrome.storage.local.set({ [PLACEMENT_KEY]: p }); } catch (e) { LOG('could not save placement:', e && e.message); }
   };
+  // Content size of aspect `ar` at scale `s` (√ of the area), shrunk to fit maxW×maxH.
+  const fitAspectSize = (ar, s, maxW, maxH) => {
+    const w = s * Math.sqrt(ar), h = s / Math.sqrt(ar);
+    const k = Math.min(1, maxW / w, maxH / h);
+    return { w: Math.round(w * k), h: Math.round(h * k) };
+  };
   const validRect = (r) => !!r && [r.left, r.top, r.width, r.height].every(Number.isFinite) && r.width > 100 && r.height > 100;
 
   // The PiP window is a one-tab about:blank window that appeared just now and isn't the opener's window.
@@ -222,7 +228,19 @@
         // Chromium ignores the position when moving and resizing a PiP window in one call (it clamps the size to
         // the current monitor and stays put), so: move to the monitor, resize there, then re-place at the corner
         // using the size Chromium actually allowed (resizing re-centres the window).
-        const t = targetBounds(p, pip.width, pip.height);
+        // Size: the remembered scale (√ of the content area) in the video's own shape, so there are no black bars.
+        // Older placements without a scale use their saved bounds.
+        const f = msg.frame && Number.isFinite(msg.frame.dw) && Number.isFinite(msg.frame.dh) ? msg.frame : null;
+        const ar = Number(msg.aspect);
+        let t;
+        if (p.keepSize && f && ar > 0.1 && ar < 10) {
+          const scale = Number.isFinite(p.scale) ? p.scale
+            : Math.sqrt(Math.max(1, p.bounds.width - f.dw) * Math.max(1, p.bounds.height - f.dh));
+          const c = fitAspectSize(ar, scale, p.screen.width * 0.9 - f.dw, p.screen.height * 0.9 - f.dh);
+          t = targetBounds({ ...p, keepSize: false }, c.w + f.dw, c.h + f.dh);
+        } else {
+          t = targetBounds(p, pip.width, pip.height);
+        }
         await chrome.windows.update(pip.id, { left: t.left, top: t.top });
         const sized = await chrome.windows.update(pip.id, { width: t.width, height: t.height });
         const final = targetBounds({ ...p, keepSize: false }, sized.width, sized.height);
@@ -231,6 +249,24 @@
         applied.set(pip.id, { placement: p, bounds: { left: placed.left, top: placed.top, width: placed.width, height: placed.height } });
         LOG('PiP', pip.id, 'placed at', JSON.stringify(applied.get(pip.id).bounds));
         return { ok: true, moved: true, screen: p.screen };
+      }
+
+      // Resize the PiP window (to fit the video's shape). Web pages can't resize a PiP window without a user gesture;
+      // Chromium also re-centres a resized PiP window, so put it back in the corner it was nearest to.
+      case 'pipResize': {
+        const id = pipByTab.get(tab.id);
+        if (!id) return { ok: false, error: 'no PiP window for this tab' };
+        const width = Math.round(msg.width), height = Math.round(msg.height);
+        if (!(width > 100 && height > 60)) return { ok: false, error: 'bad size' };
+        const before = bounds.get(id) || (await chrome.windows.get(id));
+        const sized = await chrome.windows.update(id, { width, height });
+        let placed = sized;
+        if (validRect(msg.screen)) {
+          const t = targetBounds({ screen: msg.screen, bounds: before, keepSize: false }, sized.width, sized.height);
+          placed = await chrome.windows.update(id, { left: t.left, top: t.top });
+        }
+        rememberBounds(placed);
+        return { ok: true, width: placed.width, height: placed.height };
       }
 
       // The placement's monitor is gone (the window landed on another screen): use that screen's bottom-right.
@@ -258,7 +294,9 @@
             Math.abs(a.width - b.width) <= 12 && Math.abs(a.height - b.height) <= 12;
           if (near) return { ok: true, saved: false, unchanged: true };
         }
-        await savePlacement({ screen: msg.screen, bounds: b, keepSize: true, at: Date.now() });
+        const c = msg.content;
+        const scale = c && Number.isFinite(c.w) && Number.isFinite(c.h) && c.w > 50 && c.h > 50 ? Math.round(Math.sqrt(c.w * c.h)) : undefined;
+        await savePlacement({ screen: msg.screen, bounds: b, keepSize: true, scale, at: Date.now() });
         LOG('remembered PiP placement', JSON.stringify(b), 'on', JSON.stringify(msg.screen));
         return { ok: true, saved: true };
       }
