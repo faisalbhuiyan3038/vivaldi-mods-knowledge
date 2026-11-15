@@ -13,7 +13,29 @@ Firefox / Yandex-style picture-in-picture for Vivaldi:
   - **Back to tab** returns the tab and switches to it. **X** returns it and pauses the video.
   - Without the helper, F only maximizes the PiP window, which Chromium caps at about half the screen.
 - **Opens where you last left it, on any monitor**, like Firefox. Drag a PiP window to your second monitor once, and every later PiP opens there, on every site. This includes automatic ones on tab switch and the one that comes back after fullscreen. The helper remembers the monitor, the nearest corner and the size. If that monitor isn't connected, PiP stays on a screen that is. Chromium itself always opens PiP bottom-right on the primary monitor, so the window shows up there for a moment and then jumps to its place. Needs the UI helper; it can be turned off in the settings.
-- Its own controls: play/pause, ±seek, progress bar, volume, back to tab and close. The controls hide automatically.
+- **No black bars.** The PiP window takes the video's own shape: 16:9, 4:3, 21:9 or vertical 9:16. Its size is the size you last left a PiP window at, measured by area, so a vertical video gets a tall window of about the same size instead of a huge one.
+  - If the video changes shape while playing (an ad, then the film), the window follows.
+  - Resize the window to another shape and it snaps back a moment after you let go, keeping the side you dragged most. The window stays in its corner.
+  - Bars that are part of the picture itself (a 21:9 film inside a 16:9 file) can be cropped with **Z** (zoom to fill).
+- **A modern player UI**:
+  - Frosted-glass floating control bar.
+  - Seek bar that grows on hover, with buffered ranges, a knob and a time bubble under the pointer. Drag it, or scroll the wheel over it to seek ±5 s.
+  - Title at the top, shown only with the controls.
+  - Tooltips with their keyboard shortcut.
+  - Volume slider that slides out of the mute button.
+  - Feedback:
+    - On-screen readout for volume, speed, zoom and captions.
+    - Play/pause flash.
+    - ±seek ripples that add up (+10s, +20s…).
+    - Buffering spinner.
+    - Replay button at the end.
+    - Slight dim while paused.
+  - A thin progress line along the bottom edge is the only thing left on screen while the controls are hidden.
+  - Click the time to switch between elapsed and remaining.
+  - Live streams show a pulsing LIVE badge. When you're behind the live edge it turns into "Go live".
+  - The layout adapts to tiny windows.
+  - The browser's own video controls are switched off while the video is in the player, so they don't show through.
+- Its own controls: play/pause, ±seek, progress bar, volume, playback speed, back to tab and close. The controls hide automatically.
 - A hover button on videos, like stock Vivaldi. **Right-click it for settings.** `Alt+P` toggles PiP for the best video on the page.
 - **Works in extension pages too.** Some extensions play video in their own tab (a `chrome-extension://` page). Vivaldi never injects its PiP component there, so those videos normally get no PiP at all. The UI helper injects the mod into those pages itself, once a page has a video, so you get the same button, auto-PiP on tab switch, captions and fullscreen. Needs the UI helper.
 
@@ -56,9 +78,14 @@ The page's DevTools console, with Verbose shown, logs which route was used: `bro
 | --- | --- |
 | Space / K / click | Play / pause |
 | ← / → | Seek back / forward (step set in settings) |
-| ↑ / ↓ / mouse wheel | Volume |
+| ↑ / ↓ / mouse wheel | Volume (the wheel over the seek bar seeks ±5 s) |
 | M | Mute |
 | C | Captions on/off |
+| < / > (Shift+, / Shift+.) | Slower / faster (0.25×–3×); click the speed chip to reset |
+| , / . (while paused) | Previous / next frame |
+| 0–9 | Jump to 0 %–90 % |
+| Home / End | Start / end |
+| Z | Zoom to fill / fit |
 | F / double-click | Fullscreen on the monitor the PiP window is on; press again to go back to PiP |
 | Esc (in fullscreen) | Back to PiP |
 
@@ -87,6 +114,8 @@ Tested on Vivaldi 8.3.4191.35 (Chromium 156), November 2026:
 | Dailymotion | not tested: the player is behind a sign-up wall in a fresh profile | | | |
 
 Remembered position, tested on two monitors with different scaling: after the PiP was dragged to monitor 2 (a real OS-level window move), it opened there again when reopened manually, from auto-PiP on tab switch, on a different site, and when coming back from fullscreen. Four open/close cycles in a row didn't shift it. A saved position on a monitor that doesn't exist left the PiP on a visible screen.
+
+Player UI and window shape, tested in an extension page with generated 16:9, 4:3, 21:9 and 9:16 videos and one that switches from 4:3 to 16:9 mid-play. The window matched each video's shape within 1 % when opened, followed the switch, and snapped back after being resized to another shape. Screenshots checked the controls shown and hidden, paused, ended, small and vertical windows, tooltips, seek bubble, volume, speed, zoom, captions and the fullscreen overlay.
 
 Extension pages, tested with an unpacked extension that plays a video in its own tab: the mod is injected once the video appears; auto-PiP on tab switch, close on return, Alt+P, remembered position, and fullscreen with Esc back to PiP all work. In the test, Chromium didn't offer auto-PiP by itself (in that fresh profile it didn't for web pages either), so PiP opened through the tab-flip route described above.
 
