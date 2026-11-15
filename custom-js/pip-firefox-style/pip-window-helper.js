@@ -8,6 +8,7 @@
 //   exitFullscreen  → move the tab back to its original window and position;
 //   pipOpened/pipClosed → remember where you leave PiP windows (monitor, corner, size — for all sites) and open
 //                     new ones there, like Firefox.
+// It also injects the PiP mod into extensions' own pages (chrome-extension://), which Vivaldi skips.
 //
 // Install: copy this file into resources\vivaldi\custom-js\ (or wherever your other window.html mods live)
 // and add  <script src="custom-js/pip-window-helper.js"></script>  before </body> in window.html.
@@ -74,8 +75,89 @@
     return { left, top, width, height };
   }
 
+  // —— Extension pages ——
+  // Vivaldi injects the PiP component only into web pages, never into chrome-extension:// pages, so videos played
+  // by extensions (in their own tab) get no PiP button and no auto-PiP. Vivaldi's UI may script those pages, so we
+  // inject the same script ourselves. It then runs in the UI's content-script world: its chrome.runtime is the UI's,
+  // so its requests arrive here over a runtime port instead of onMessageExternal. To stay as light as Vivaldi (which
+  // only injects once a page creates a <video>), a tiny probe goes in first and asks for the full script when it
+  // sees a video.
+  const PIP_SCRIPT = 'components/picture-in-picture/picture-in-picture.js';
+  const EXT_URL = /^chrome-extension:\/\/([a-p]{32})\//;
+  const isForeignExtUrl = (url) => {
+    const m = EXT_URL.exec(url || '');
+    return !!m && m[1] !== chrome.runtime.id && m[1] !== PIP_COMPONENT_ID;
+  };
+
+  function videoProbe(skipIds) {
+    // Injected into all frames: only other extensions' pages (web frames already get Vivaldi's own copy).
+    if (location.protocol !== 'chrome-extension:' || skipIds.includes(location.host)) return;
+    if (window.__vivaldiFpipProbe) return;
+    window.__vivaldiFpipProbe = true;
+    let asked = false;
+    const ask = () => {
+      if (asked) return;
+      asked = true;
+      cleanup();
+      try { chrome.runtime.sendMessage({ fpip: 'injectPip' }, () => void chrome.runtime.lastError); } catch (_) { /* ignore */ }
+    };
+    const onMedia = (e) => { if (e.target && e.target.tagName === 'VIDEO') ask(); };
+    const mo = new MutationObserver(() => { if (document.querySelector('video')) ask(); });
+    const cleanup = () => {
+      mo.disconnect();
+      document.removeEventListener('play', onMedia, true);
+      document.removeEventListener('loadedmetadata', onMedia, true);
+    };
+    // Media events don't bubble, but capture listeners on document still see them.
+    document.addEventListener('play', onMedia, true);
+    document.addEventListener('loadedmetadata', onMedia, true);
+    mo.observe(document.documentElement || document, { childList: true, subtree: true });
+    if (document.querySelector('video')) ask();
+  }
+
+  // Probe the frames of an extension tab. Vivaldi's tabs are webviews: chrome.webNavigation reports no frames or
+  // load events for them, so go by tabs.onUpdated and let the probe skip frames that aren't extension pages.
+  async function probeTab(tabId) {
+    try {
+      await chrome.scripting.executeScript({
+        target: { tabId, allFrames: true }, func: videoProbe, args: [[chrome.runtime.id, PIP_COMPONENT_ID]]
+      });
+    } catch (e) { LOG('could not probe tab', tabId, e && e.message); }
+  }
+
+  // Only the helper of the window holding the tab probes it.
+  chrome.tabs.onUpdated.addListener(async (tabId, change, tab) => {
+    if (change.status !== 'complete' || !isForeignExtUrl(tab.url)) return;
+    if (tab.windowId === (await myWindowId)) probeTab(tabId);
+  });
+  // Extension tabs already open when this window (re)loads; a tab moved here keeps its probe (guarded anyway).
+  myWindowId.then(async (id) => {
+    const tabs = await chrome.tabs.query({ windowId: id, url: 'chrome-extension://*/*' });
+    for (const t of tabs) if (isForeignExtUrl(t.url) && t.status === 'complete') probeTab(t.id);
+  }).catch(() => {});
+
+  // Requests from our scripts inside other extensions' pages (never Vivaldi's own pages). The probe sends a plain
+  // message (no reply needed); the PiP mod uses a "fpip" port, because Vivaldi's own onMessage listeners would
+  // answer a plain message before us.
+  const fromExtPage = (sender) => sender && sender.id === chrome.runtime.id && sender.tab && isForeignExtUrl(sender.url);
+  chrome.runtime.onMessage.addListener((msg, sender) => {
+    if (msg && msg.fpip === 'injectPip' && fromExtPage(sender)) route(msg, sender, () => {});
+    return false;
+  });
+  chrome.runtime.onConnect.addListener((port) => {
+    if (port.name !== 'fpip' || !fromExtPage(port.sender)) return;
+    port.onMessage.addListener((msg) => {
+      if (!msg || !msg.fpip) return;
+      route(msg, port.sender, (reply) => { try { port.postMessage(reply); } catch (_) { /* caller gave up */ } });
+    });
+  });
+
   chrome.runtime.onMessageExternal.addListener((msg, sender, reply) => {
     if (sender.id !== PIP_COMPONENT_ID || !msg || !msg.fpip || !sender.tab) return false;
+    return route(msg, sender, reply);
+  });
+
+  function route(msg, sender, reply) {
     myWindowId.then((id) => {
       if (sender.tab.windowId !== id) return;
       if (msg.fpip === 'exitFullscreen') {
@@ -84,16 +166,24 @@
         handle(msg, sender.tab).catch((e) => LOG('exitFullscreen failed:', e && e.message));
         return;
       }
-      handle(msg, sender.tab)
+      handle(msg, sender.tab, sender)
         .then(reply, (e) => reply({ ok: false, error: String((e && e.message) || e) }));
     });
     return true; // async reply
-  });
+  }
 
-  async function handle(msg, tab) {
+  async function handle(msg, tab, sender) {
     switch (msg.fpip) {
       case 'ping':
         return { ok: true, version: VERSION };
+
+      // The probe in an extension page saw a video: inject the PiP mod into that frame.
+      case 'injectPip': {
+        if (sender.id !== chrome.runtime.id) return { ok: false };
+        await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [sender.frameId || 0] }, files: [PIP_SCRIPT] });
+        LOG('PiP mod injected into', sender.url);
+        return { ok: true };
+      }
 
       case 'enterFullscreen': {
         const s = msg.screen || {};

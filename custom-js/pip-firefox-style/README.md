@@ -15,6 +15,7 @@ Firefox / Yandex-style picture-in-picture for Vivaldi:
 - **Opens where you last left it, on any monitor**, like Firefox. Drag a PiP window to your second monitor once, and every later PiP opens there, on every site. This includes automatic ones on tab switch and the one that comes back after fullscreen. The helper remembers the monitor, the nearest corner and the size. If that monitor isn't connected, PiP stays on a screen that is. Chromium itself always opens PiP bottom-right on the primary monitor, so the window shows up there for a moment and then jumps to its place. Needs the UI helper; it can be turned off in the settings.
 - Its own controls: play/pause, ±seek, progress bar, volume, back to tab and close. The controls hide automatically.
 - A hover button on videos, like stock Vivaldi. **Right-click it for settings.** `Alt+P` toggles PiP for the best video on the page.
+- **Works in extension pages too.** Some extensions play video in their own tab (a `chrome-extension://` page). Vivaldi never injects its PiP component there, so those videos normally get no PiP at all. The UI helper injects the mod into those pages itself, once a page has a video, so you get the same button, auto-PiP on tab switch, captions and fullscreen. Needs the UI helper.
 
 ## Install
 
@@ -71,7 +72,7 @@ The page's DevTools console, with Verbose shown, logs which route was used: `bro
 - Button position (grid), opacity and toggle shortcut
 - Blacklist: one entry per line, matched against the domain and path, e.g. `youtube.com/shorts`
 
-Settings are stored in `chrome.storage` when this script can use it, which shares them across all sites. Otherwise they go in each site's `localStorage`, so they are per site. The settings dialog tells you which one is in use.
+Settings are stored in `chrome.storage` when this script can use it, which shares them across all sites. Otherwise they go in each site's `localStorage`, so they are per site. The settings dialog tells you which one is in use. In extension pages the mod runs as part of Vivaldi's UI, so those pages share one set of settings of their own, separate from the websites' settings.
 
 ## Tested
 
@@ -86,6 +87,8 @@ Tested on Vivaldi 8.3.4191.35 (Chromium 156), November 2026:
 | Dailymotion | not tested: the player is behind a sign-up wall in a fresh profile | | | |
 
 Remembered position, tested on two monitors with different scaling: after the PiP was dragged to monitor 2 (a real OS-level window move), it opened there again when reopened manually, from auto-PiP on tab switch, on a different site, and when coming back from fullscreen. Four open/close cycles in a row didn't shift it. A saved position on a monitor that doesn't exist left the PiP on a visible screen.
+
+Extension pages, tested with an unpacked extension that plays a video in its own tab: the mod is injected once the video appears; auto-PiP on tab switch, close on return, Alt+P, remembered position, and fullscreen with Esc back to PiP all work. In the test, Chromium didn't offer auto-PiP by itself (in that fresh profile it didn't for web pages either), so PiP opened through the tab-flip route described above.
 
 Vivaldi only injects this script into a page once the page creates a `<video>`. On sites like archive.org, which create the player after you click play, the hover button and Alt+P appear after playback starts.
 
