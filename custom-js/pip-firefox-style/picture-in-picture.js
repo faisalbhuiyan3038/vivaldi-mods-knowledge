@@ -550,14 +550,33 @@
   // —— Bridge to the Vivaldi UI helper (pip-window-helper.js in window.html) ——
   // The PiP component is its own internal extension; Vivaldi's UI is another one. Cross-extension messaging
   // (sendMessage(UI id) → onMessageExternal) reaches the helper, which can move tabs/windows between monitors.
+  // In extension pages (chrome-extension://) Vivaldi doesn't inject this component; the helper injects this
+  // script itself, so it runs as a content script of Vivaldi's UI. Plain messages to the UI's own id would be
+  // answered first by Vivaldi's other listeners, so talk to the helper over a dedicated port there.
   const UI_EXT_ID = 'mpognobbkildjkofajifpdfhcoklimli';
+  const IN_UI_WORLD = (() => { try { return chrome.runtime.id === UI_EXT_ID; } catch (_) { return false; } })();
   const Helper = {
     present: null,
     ask(msg, timeout = 4000) {
       return new Promise((resolve) => {
         let done = false;
-        const finish = (v) => { if (!done) { done = true; clearTimeout(t); resolve(v); } };
+        let port = null;
+        const finish = (v) => {
+          if (done) return;
+          done = true;
+          clearTimeout(t);
+          try { if (port) port.disconnect(); } catch (_) { /* ignore */ }
+          resolve(v);
+        };
         const t = setTimeout(() => finish(null), timeout);
+        if (IN_UI_WORLD) {
+          try {
+            port = chrome.runtime.connect({ name: 'fpip' });
+            port.onMessage.addListener((reply) => finish(reply || null));
+            port.postMessage(msg);
+          } catch (_) { finish(null); }
+          return;
+        }
         try {
           chrome.runtime.sendMessage(UI_EXT_ID, msg, (reply) => {
             void (chrome.runtime && chrome.runtime.lastError);
