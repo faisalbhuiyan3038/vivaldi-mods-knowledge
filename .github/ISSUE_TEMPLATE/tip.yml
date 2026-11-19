@@ -1,0 +1,22 @@
+name: Tip or fix
+description: Share a trick or a solved problem without opening a PR. A maintainer will turn it into a docs page.
+labels: [docs]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options: [Tip, Troubleshooting (problem + fix), Reference / internals, Setup guide]
+    validations:
+      required: true
+  - type: textarea
+    id: content
+    attributes:
+      label: The tip
+      description: For a fix, write Symptom → Cause → Fix.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Checked on version

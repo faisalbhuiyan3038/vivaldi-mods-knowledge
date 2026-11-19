@@ -1,0 +1,43 @@
+name: Bug / broken mod
+description: A mod or guide doesn't work (often after a browser update)
+labels: [bug]
+body:
+  - type: input
+    id: mod
+    attributes:
+      label: Mod or page
+      description: Folder or doc path, e.g. mods/js/tidy-tabs
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Browser version
+      description: From the About dialog, e.g. 8.2.4133.47 (Stable channel) (64-bit)
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: OS
+      options: [Windows, macOS, Linux, Android, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: errors
+    attributes:
+      label: Console errors
+      description: UI DevTools console output, if any (see docs/tips/inspect-vivaldi-ui.md)
+      render: text
+  - type: checkboxes
+    id: clean
+    attributes:
+      label: Checks
+      options:
+        - label: I tried it in a fresh profile with no other mods
