@@ -1,0 +1,16 @@
+name: Mod request
+description: Ask for a mod or tweak that doesn't exist yet
+labels: [request]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What should change?
+      description: Describe the behaviour or look you want. Screenshots or mockups help.
+    validations:
+      required: true
+  - type: textarea
+    id: prior
+    attributes:
+      label: Prior art
+      description: Another browser that does it, an existing mod elsewhere, a forum thread…

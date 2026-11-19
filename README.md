@@ -1,0 +1,86 @@
+# Vivaldi Mods & Knowledge
+
+JavaScript mods, CSS modifications, bundle.js patches, command chains, plus the workarounds and tricks for keeping them alive across Vivaldi updates. Each mod lives in its own folder with its own install steps.
+
+**New here?** Start with [Use CSS mods](docs/getting-started/css-mods.md) (easy) or [Use JS mods](docs/getting-started/js-mods.md) (more powerful).
+**Want to add something?** Read [CONTRIBUTING.md](CONTRIBUTING.md). Small tips are as welcome as big mods.
+
+## Layout
+
+```
+mods/
+  css/<mod>/             CSS for Settings → Appearance → Custom UI Modifications
+  js/<mod>/              JS (+ its CSS) injected into window.html
+  bundle-patches/<mod>/  scripts that patch bundle.js
+  command-chains/<name>/ exported Command Chains
+tools/patcher/           one-time patcher: bundles your chosen mods into Vivaldi, fully reversible
+docs/                    getting started, tips, troubleshooting, reference
+_template/               copy this to start a new mod
+```
+
+## Catalog
+
+### JS mods
+
+| Mod | What it does |
+|---|---|
+| [ai-tab-stack](mods/js/ai-tab-stack/README.md) | AI groups tabs into stacks (OpenAI-compatible or Ollama) |
+| [tidy-tabs](mods/js/tidy-tabs/README.md) | AI tab grouping and cleanup |
+| [tidy-titles](mods/js/tidy-titles/README.md) | AI-generated tab titles |
+| [tidy-downloads](mods/js/tidy-downloads/README.md) | AI renames downloads |
+| [ask-on-page](mods/js/ask-on-page/README.md) | Ctrl+F asks the page with AI, with citations |
+| [diabar](mods/js/diabar/README.md) | AI chat sidebar: page Q&A, summaries, rewrites |
+| [vivid-peek](mods/js/vivid-peek/README.md) | Arc-style link peek panel |
+| [fav-dock](mods/js/fav-dock/README.md) | Arc-like favorites dock |
+| [tab-manager](mods/js/tab-manager/README.md) | Tab board across all workspaces |
+| [workspace-theme-switcher](mods/js/workspace-theme-switcher/README.md) | A theme per workspace |
+| [auto-hide-panel](mods/js/auto-hide-panel/README.md) | Panels open on hover |
+| [interaction-feedback](mods/js/interaction-feedback/README.md) | Gesture trails, tiled-tab indicators |
+| [vivid-player](mods/js/vivid-player/README.md) | Media controller in the sidebar |
+| [quick-capture](mods/js/quick-capture/README.md) | Capture the hovered element |
+| [easy-files](mods/js/easy-files/README.md) | Recent downloads and clipboard in the file picker |
+| [search-engine-selector](mods/js/search-engine-selector/README.md) | Quick search-engine picker |
+| [yandex-address-bar](mods/js/yandex-address-bar/README.md) | Domain + title address bar, Yandex style |
+| [firefox-status-panel](mods/js/firefox-status-panel/README.md) | Firefox-style link status panel |
+| [colorful-loading-bar](mods/js/colorful-loading-bar/README.md) | Animated page-load bar |
+| [monochrome-icons](mods/js/monochrome-icons/README.md) | Monochrome web panel icons |
+| [custom-lock](mods/js/custom-lock/README.md) | Password lock overlay |
+| [pip-firefox-style](mods/js/pip-firefox-style/README.md) | Firefox/Yandex-style PiP: keeps playing on tab switch, captions, fullscreen on any monitor |
+| [advanced-pip](mods/js/advanced-pip/README.md) | PiP button, auto-PiP, boss key, seek controls |
+| [markdown-editor-for-notes](mods/js/markdown-editor-for-notes/README.md) | Markdown editor for Notes |
+| [import-export-command-chains](mods/js/import-export-command-chains/README.md) | Import/export Command Chains |
+| [vivid-ai](mods/js/vivid-ai/README.md) · [vivid-markdown](mods/js/vivid-markdown/README.md) · [vivid-toast](mods/js/vivid-toast/README.md) · [mod-config](mods/js/mod-config/README.md) | Shared libraries and settings for the mods above |
+
+### CSS mods
+
+| Mod | What it does |
+|---|---|
+| [vertical-extension-menu](mods/css/vertical-extension-menu/README.md) | Extensions dropdown as a vertical list |
+| [remove-clutter](mods/css/remove-clutter/README.md) | Hides scrollbars and clutter |
+| [line-break](mods/css/line-break/README.md) | Toolbars can wrap |
+| [download-panel](mods/css/download-panel/README.md) | Restyled downloads panel |
+| [better-animation](mods/css/better-animation/README.md) | Smoother auto-hide animations |
+| [btn-hover-anime](mods/css/btn-hover-anime/README.md) | Button highlight animation |
+| [interactive-mainbar-icons](mods/css/interactive-mainbar-icons/README.md) | Animated main bar icons |
+| [tab-hover-effects](mods/css/tab-hover-effects/README.md) | Tab hover effects |
+| [tab-switch-transition](mods/css/tab-switch-transition/README.md) | Tab switch animation |
+
+### bundle.js patches & command chains
+
+| Mod | What it does |
+|---|---|
+| [tab-width](mods/bundle-patches/tab-width/README.md) | Wider max tab width (full-width tabs) |
+| [web-panel-enhancements](mods/bundle-patches/web-panel-enhancements/README.md) | Edge-like web panels: wider, real close, shortcuts reach web apps |
+| [command-chains](mods/command-chains/README.md) | Ready-made Command Chains (restart browser, …) |
+
+## Compatibility
+
+JS mods use private Vivaldi APIs that can change between versions. Every mod README has a **Tested on** line. If a mod breaks, [open an issue](../../issues/new/choose) or send a fix.
+
+## Credits
+
+Many mods here come from the Vivaldi modding community, especially **Tam710562** and **PaRr0tBoY**'s [Awesome-Vivaldi](https://github.com/PaRr0tBoY/Awesome-Vivaldi). Each mod's README names its authors.
+
+## License
+
+Original work is [MIT](LICENSE). Mods by other authors keep their authors' terms (e.g. [markdown-editor-for-notes](mods/js/markdown-editor-for-notes/README.md) is GPL-3.0); see each mod's README.
