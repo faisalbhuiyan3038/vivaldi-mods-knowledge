@@ -32,6 +32,7 @@ _template/               copy this to start a new mod
 | [diabar](mods/js/diabar/README.md) | AI chat sidebar: page Q&A, summaries, rewrites |
 | [vivid-peek](mods/js/vivid-peek/README.md) | Arc-style link peek panel |
 | [fav-dock](mods/js/fav-dock/README.md) | Arc-like favorites dock |
+| [halo](mods/js/halo/README.md) | Full UI theme: chrome folds into a floating island, page edge glows in the page's color, restyled Settings |
 | [tab-manager](mods/js/tab-manager/README.md) | Tab board across all workspaces |
 | [workspace-theme-switcher](mods/js/workspace-theme-switcher/README.md) | A theme per workspace |
 | [auto-hide-panel](mods/js/auto-hide-panel/README.md) | Panels open on hover |
