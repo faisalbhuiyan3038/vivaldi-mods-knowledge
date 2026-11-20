@@ -22,7 +22,7 @@
   if (window.__vivaldiFirefoxPip) return;
   window.__vivaldiFirefoxPip = true;
 
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
   const LOG = (...a) => console.debug('[FPiP]', ...a);
 
   // —— Constants ——
@@ -41,6 +41,18 @@
     'bot-left', 'bot-center', 'bot-right'
   ];
 
+  // Choices offered by the gear panel (same as PiP Plus's settings.sys.mjs).
+  const ACCENTS = ['#8b7cff', '#3fb6ff', '#2ed3a0', '#ffb020', '#ff5c7a', '#ffffff'];
+  const SUB_COLORS = ['#ffffff', '#ffe45c', '#7df9ff', '#b8ff7a'];
+  const FONTS = [
+    ['system-ui', 'System'],
+    ['Georgia, serif', 'Serif'],
+    ["'Segoe UI Rounded', 'Arial Rounded MT Bold', system-ui", 'Rounded'],
+    ['ui-monospace, Consolas, monospace', 'Mono']
+  ];
+  const SKIPS = [5, 10, 15, 30];
+  const SIZE_PRESETS = [['S', 0.25], ['M', 0.35], ['L', 0.45], ['XL', 0.6]];
+
   // —— Settings schema (defaults + validation) ——
   const SCHEMA = {
     autoPip:             { type: 'bool', def: true },
@@ -51,8 +63,26 @@
     rememberPlacement:   { type: 'bool', def: true },
     pauseOnClose:        { type: 'bool', def: true },
     captionsOnByDefault: { type: 'bool', def: false },
-    captionScale:        { type: 'num', min: 0.5, max: 3, step: 0.1, def: 1, range: true },
     seekInterval:        { type: 'num', min: 1, max: 120, step: 1, def: 10 },
+    // Player options from PiP Plus (firefox-pip-fix); edited in the PiP window's gear panel.
+    // Colors and fonts are enums, so nothing user-typed ever reaches the player's CSS.
+    accent:              { type: 'enum', values: ACCENTS, def: ACCENTS[0] },
+    compact:             { type: 'bool', def: false },
+    showTitle:           { type: 'bool', def: true },
+    wheel:               { type: 'bool', def: true },
+    dblSeek:             { type: 'bool', def: true },
+    speedBtn:            { type: 'bool', def: true },
+    loopBtn:             { type: 'bool', def: true },
+    snapshotBtn:         { type: 'bool', def: true },
+    fit:                 { type: 'enum', values: ['contain', 'cover', 'fill'], def: 'contain' },
+    zoom:                { type: 'num', min: 100, max: 200, step: 5, def: 100 },
+    subsBridge:          { type: 'bool', def: true },
+    subSize:             { type: 'num', min: 50, max: 250, step: 5, def: 100 },
+    subBg:               { type: 'num', min: 0, max: 100, step: 5, def: 65 },
+    subLift:             { type: 'num', min: 0, max: 60, step: 1, def: 0 },
+    subOffset:           { type: 'num', min: -30000, max: 30000, step: 100, def: 0 },
+    subFont:             { type: 'enum', values: FONTS.map((f) => f[0]), def: FONTS[0][0] },
+    subColor:            { type: 'enum', values: SUB_COLORS, def: SUB_COLORS[0] },
     minDuration:         { type: 'num', min: 0, max: 86400, step: 1, def: 10 },
     minWidth:            { type: 'num', min: 50, max: 2000, step: 10, def: 200 },
     minHeight:           { type: 'num', min: 50, max: 2000, step: 10, def: 150 },
@@ -64,7 +94,9 @@
 
   function normalize(raw) {
     const out = {};
-    const src = raw && typeof raw === 'object' ? raw : {};
+    const src = raw && typeof raw === 'object' ? { ...raw } : {};
+    // v1.0 stored the caption size as a factor (1 = 100 %).
+    if (src.subSize === undefined && Number.isFinite(Number(src.captionScale))) src.subSize = Number(src.captionScale) * 100;
     for (const [k, s] of Object.entries(SCHEMA)) {
       const has = Object.prototype.hasOwnProperty.call(src, k);
       const v = has ? src[k] : undefined;
@@ -199,7 +231,10 @@
     replay: 'M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z',
     volumeLow: 'M18.5 12c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM5 9v6h4l5 5V4L9 9H5z',
     speed: 'M20.38 8.57l-1.23 1.85a8 8 0 0 1-.22 7.58H5.07A8 8 0 0 1 15.58 6.85l1.85-1.23A10 10 0 0 0 3.35 19a2 2 0 0 0 1.72 1h13.85a2 2 0 0 0 1.74-1 10 10 0 0 0-.27-10.44zm-9.79 6.84a2 2 0 0 0 2.83 0l5.66-8.49-8.49 5.66a2 2 0 0 0 0 2.83z',
-    zoom: 'M3 5v4h2V5h4V3H5c-1.1 0-2 .9-2 2zm2 10H3v4c0 1.1.9 2 2 2h4v-2H5v-4zm14 4h-4v2h4c1.1 0 2-.9 2-2v-4h-2v4zm0-16h-4v2h4v4h2V5c0-1.1-.9-2-2-2z'
+    zoom: 'M3 5v4h2V5h4V3H5c-1.1 0-2 .9-2 2zm2 10H3v4c0 1.1.9 2 2 2h4v-2H5v-4zm14 4h-4v2h4c1.1 0 2-.9 2-2v-4h-2v4zm0-16h-4v2h4v4h2V5c0-1.1-.9-2-2-2z',
+    loop: 'M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z',
+    camera: 'M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z',
+    gear: 'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z'
   };
 
   function icon(doc, name) {
@@ -351,6 +386,608 @@
     }
   ];
 
+  // >>> synced from firefox-pip-fix profile/chrome/pipplus/content/subtitle-core.js (+ anchor patch)
+  /* This Source Code Form is subject to the terms of the Mozilla Public
+   * License, v. 2.0. */
+
+  /**
+   * PiP Plus subtitle core. Finds the subtitles a web player shows for a
+   * <video> and reports the current line of text, however the site renders it.
+   *
+   * It is plain web JavaScript with no privileges, so the same file runs:
+   *   - inside PiP Plus (loaded into a sandbox whose prototype is the page's
+   *     window, from the PiP player frame script), and
+   *   - inside the standalone userscript (userscript/pipplus-subtitles.user.js).
+   *
+   * Sources, best first:
+   *   1. "track": a <track>/TextTrack in mode "hidden" that the player renders
+   *      itself (Video.js, Plyr, Shaka, ...). Exact timing.
+   *   2. "dom":   the HTML element the player draws captions into (Playerjs,
+   *      Kodik, Alloha, JW, custom players). Found by known selectors and by
+   *      watching which element near the video changes its text while it plays.
+   *   3. "file":  .vtt/.srt/.ass files the page downloaded (seen through the
+   *      Resource Timing API), parsed and timed against video.currentTime.
+   *      Used when there is no DOM caption box, or when a sync offset is set.
+   *
+   * API: PipPlusSubtitleCore.create(video, { onText(text), onLog(msg), offsetMs })
+   *      -> { setOffset(ms), stop(), state() }
+   * onText receives the full current text ("" when nothing is shown), only
+   * when it changes.
+   */
+  var PipPlusSubtitleCore = (function () {
+    "use strict";
+
+    // Named players: an element matching one of these is trusted at once.
+    const KNOWN_SELECTORS = [
+      ".vjs-text-track-display",
+      ".jw-captions",
+      ".jw-text-track-container",
+      ".plyr__captions",
+      ".shaka-text-container",
+      ".fp-captions",
+      ".mejs__captions-text",
+      ".mejs-captions-text",
+      ".player-timedtext",
+      ".dplayer-subtitle",
+      ".art-subtitle",
+      ".xgplayer-subtitles",
+      ".media-captions",
+      "[id$='_subtitle']",
+      "[id$='_subtitles']",
+    ];
+    // Generic names: trusted after the element shows two different lines.
+    const GENERIC_RE = /(subtitle|caption|texttrack|text-track|\bsubs?\b|[-_]subs?\b|\bcue)/i;
+
+    const FILE_RE = /\.(vtt|srt|ass|ssa|webvtt)(?:$|[?#&])/i;
+    const FILE_HINT_RE = /(subtitle|caption|\/subs?\/|[?&](sub|subs|caption)=)/i;
+    const TIME_ONLY_RE = /^[\s\d:.,/%+\-–|]*$/;
+    const MAX_TEXT = 420;
+    const MAX_FILES = 16;
+
+    function cssPath(el) {
+      const parts = [];
+      for (let n = el, i = 0; n && n.nodeType === 1 && i < 6; n = n.parentElement, i++) {
+        let p = n.localName;
+        if (n.id) {
+          p += "#" + n.id;
+          parts.unshift(p);
+          break;
+        }
+        const cls = (typeof n.className === "string" ? n.className : "").trim().split(/\s+/).filter(Boolean).slice(0, 3);
+        if (cls.length) p += "." + cls.join(".");
+        parts.unshift(p);
+      }
+      return parts.join(" > ");
+    }
+
+    function textOf(el) {
+      // innerText respects display:none and <br>; fall back to textContent.
+      let t = "";
+      try {
+        t = el.innerText;
+      } catch (e) {}
+      if (typeof t !== "string") t = el.textContent || "";
+      return t.replace(/\r/g, "").replace(/[ \t ]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{2,}/g, "\n").trim();
+    }
+
+    function isShown(el, win) {
+      if (!el || !el.isConnected) return false;
+      try {
+        if (typeof el.checkVisibility === "function" && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+        const cs = win.getComputedStyle(el);
+        if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity) === 0) return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      } catch (e) {
+        return true;
+      }
+    }
+
+    function intersects(a, b, pad) {
+      return a.left < b.right + pad && a.right > b.left - pad && a.top < b.bottom + pad && a.bottom > b.top - pad;
+    }
+
+    // ---------- Subtitle file parsing ----------
+
+    function parseTime(s) {
+      s = s.trim().replace(",", ".");
+      const p = s.split(":").map(Number);
+      if (p.some(isNaN)) return NaN;
+      if (p.length === 3) return p[0] * 3600 + p[1] * 60 + p[2];
+      if (p.length === 2) return p[0] * 60 + p[1];
+      return p[0];
+    }
+
+    function stripTags(t) {
+      return t
+        .replace(/<br\s*\/?>/gi, "\n")
+        .replace(/<[^>]+>/g, "")
+        .replace(/\{\\[^}]*\}/g, "")
+        .replace(/&amp;/g, "&")
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/&nbsp;/g, " ")
+        .trim();
+    }
+
+    function parseVttSrt(text) {
+      const cues = [];
+      const blocks = text.replace(/\r/g, "").replace(/^﻿/, "").split(/\n{2,}/);
+      for (const block of blocks) {
+        const lines = block.split("\n");
+        const i = lines.findIndex(l => l.includes("-->"));
+        if (i < 0) continue;
+        const [a, b] = lines[i].split("-->");
+        const start = parseTime(a);
+        const end = parseTime(b.trim().split(/\s+/)[0]);
+        const body = stripTags(lines.slice(i + 1).join("\n"));
+        if (!isNaN(start) && !isNaN(end) && body) cues.push({ start, end, text: body });
+      }
+      return cues;
+    }
+
+    function parseAss(text) {
+      const cues = [];
+      let format = null;
+      for (const raw of text.replace(/\r/g, "").split("\n")) {
+        const line = raw.trim();
+        if (/^Format:/i.test(line) && !format) {
+          format = line.slice(7).split(",").map(s => s.trim().toLowerCase());
+        } else if (/^Dialogue:/i.test(line)) {
+          const f = format || ["layer", "start", "end", "style", "name", "marginl", "marginr", "marginv", "effect", "text"];
+          const parts = line.slice(9).split(",");
+          const fields = parts.slice(0, f.length - 1).concat(parts.slice(f.length - 1).join(","));
+          const get = k => fields[f.indexOf(k)] || "";
+          const body = stripTags(get("text").replace(/\\N/gi, "\n").replace(/\\h/g, " "));
+          const start = parseTime(get("start"));
+          const end = parseTime(get("end"));
+          if (!isNaN(start) && !isNaN(end) && body) cues.push({ start, end, text: body });
+        }
+      }
+      return cues;
+    }
+
+    function parseSubtitleFile(text) {
+      if (/^\s*\[Script Info\]/i.test(text) || /^Dialogue:/im.test(text)) return { format: "ass", cues: parseAss(text) };
+      return { format: /^\s*(﻿)?WEBVTT/.test(text) ? "vtt" : "srt", cues: parseVttSrt(text) };
+    }
+
+    function cueTextAt(cues, t) {
+      // Cues are few thousand at most; binary search on start then scan overlap.
+      let lo = 0, hi = cues.length - 1, idx = -1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (cues[mid].start <= t) {
+          idx = mid;
+          lo = mid + 1;
+        } else hi = mid - 1;
+      }
+      const out = [];
+      for (let i = idx; i >= 0 && i > idx - 8; i--) {
+        if (cues[i].start <= t && cues[i].end > t) out.unshift(cues[i].text);
+      }
+      return out.join("\n");
+    }
+
+    const norm = s => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+
+    // ---------- The bridge ----------
+
+    function create(video, opts) {
+      opts = opts || {};
+      // Vivaldi copy: opts.anchor marks the video's place in the page (the PiP placeholder) once the video
+      // itself has moved into the PiP window. Without it, the video is its own anchor (upstream behaviour).
+      const anchor = opts.anchor || video;
+      const doc = anchor.ownerDocument;
+      const win = doc.defaultView;
+      let offsetMs = Number(opts.offsetMs) || 0;
+      let stopped = false;
+      let lastText = null;
+      const history = [];
+      const timers = [];
+      const cleanups = [];
+
+      const log = msg => {
+        try {
+          opts.onLog && opts.onLog(String(msg));
+        } catch (e) {}
+      };
+
+      const st = {
+        mode: "none",
+        track: null,
+        box: null,
+        boxPath: "",
+        boxHow: "",
+        candidates: new Map(), // element -> { changes, texts:Set, last }
+        files: [], // { url, format, cues, at }
+        fileUrls: new Set(),
+        matchedFile: null,
+      };
+
+      function emit(text, source) {
+        text = text || "";
+        if (text.length > MAX_TEXT) text = text.slice(0, MAX_TEXT);
+        if (text === lastText) return;
+        lastText = text;
+        history.push({ t: Math.round(video.currentTime * 10) / 10, source, text: text.slice(0, 120) });
+        if (history.length > 40) history.shift();
+        try {
+          opts.onText && opts.onText(text);
+        } catch (e) {
+          log("onText failed: " + e);
+        }
+      }
+
+      // ----- 1. hidden text tracks rendered by the player itself -----
+      function pickTrack() {
+        const list = video.textTracks;
+        if (!list) return null;
+        let best = null;
+        for (let i = 0; i < list.length; i++) {
+          const tr = list[i];
+          if (!tr || tr.label === "PiP Plus") continue;
+          if (tr.kind !== "subtitles" && tr.kind !== "captions") continue;
+          if (tr.mode === "showing") return null; // Firefox PiP shows these natively
+          if (tr.mode === "hidden" && tr.cues && tr.cues.length) best = tr;
+        }
+        return best;
+      }
+
+      function readTrack() {
+        const tr = st.track;
+        if (!tr) return;
+        const cues = tr.activeCues ? Array.from(tr.activeCues) : [];
+        emit(cues.map(c => stripTags(c.text || "")).filter(Boolean).join("\n"), "track");
+      }
+
+      // ----- 2. DOM caption box -----
+      function playerRoot() {
+        // Highest ancestor that is still roughly the video's size: the player box.
+        const vr = anchor.getBoundingClientRect();
+        let root = anchor.parentElement || doc.body;
+        for (let n = anchor.parentElement, i = 0; n && n !== doc.documentElement && i < 12; n = n.parentElement, i++) {
+          const r = n.getBoundingClientRect();
+          if (r.width > vr.width * 1.6 + 40 || r.height > vr.height * 1.6 + 40) break;
+          root = n;
+        }
+        return root || doc.body;
+      }
+
+      function badElement(el) {
+        if (!el || el.nodeType !== 1) return true;
+        if (el === video || el.contains(video) || el === anchor || el.contains(anchor)) return true;
+        const tag = el.localName;
+        if (tag === "script" || tag === "style" || tag === "noscript" || tag === "svg" || tag === "button" || tag === "input" || tag === "select" || tag === "option" || tag === "textarea" || tag === "video" || tag === "audio" || tag === "canvas" || tag === "img") return true;
+        if (el.closest && el.closest("button, input, select, textarea, [role='slider'], [role='menu'], [role='menuitem'], [role='button'], [role='tooltip'], [contenteditable='true']")) return true;
+        return false;
+      }
+
+      function boxFor(el) {
+        // Climb to the element that wraps all caption lines, without swallowing
+        // unrelated UI (stop when the parent has much more text or holds the video).
+        let box = el;
+        for (let i = 0; i < 4; i++) {
+          const p = box.parentElement;
+          if (!p || p === doc.body || p.contains(video) || p.contains(anchor)) break;
+          const pt = (p.textContent || "").trim().length;
+          const bt = (box.textContent || "").trim().length;
+          if (pt > Math.max(MAX_TEXT, bt * 1.6 + 8)) break;
+          if (p.querySelector("button, input, select, [role='slider']")) break;
+          box = p;
+        }
+        return box;
+      }
+
+      function plausibleText(t) {
+        if (!t || t.length > MAX_TEXT) return false;
+        if (TIME_ONLY_RE.test(t)) return false;
+        return /\p{L}/u.test(t);
+      }
+
+      function nearVideo(el) {
+        try {
+          const vr = anchor.getBoundingClientRect();
+          const r = el.getBoundingClientRect();
+          if (!r.width || !r.height) return true; // empty right now, judge by later text
+          return intersects(r, vr, 24);
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function looksLikeCaption(el) {
+        for (let n = el, i = 0; n && i < 3; n = n.parentElement, i++) {
+          const id = n.id || "";
+          const cls = typeof n.className === "string" ? n.className : "";
+          if (GENERIC_RE.test(id) || GENERIC_RE.test(cls)) return true;
+        }
+        return false;
+      }
+
+      function lockBox(el, how) {
+        if (st.box === el) return;
+        st.box = el;
+        st.boxPath = cssPath(el);
+        st.boxHow = how;
+        log(`caption box locked (${how}): ${st.boxPath}`);
+        if (st.mode !== "track") st.mode = "dom";
+      }
+
+      function considerMutation(node) {
+        let el = node && (node.nodeType === 3 ? node.parentElement : node);
+        if (!el || badElement(el)) return;
+        const box = boxFor(el);
+        if (badElement(box)) return;
+        const text = textOf(box);
+        let c = st.candidates.get(box);
+        if (!c) {
+          if (st.candidates.size > 60) st.candidates.clear();
+          c = { changes: 0, texts: new Set(), last: "", path: "" };
+          st.candidates.set(box, c);
+        }
+        if (text === c.last) return;
+        c.last = text;
+        if (!text) {
+          c.changes++;
+          return;
+        }
+        if (!plausibleText(text)) return;
+        c.changes++;
+        c.texts.add(text.slice(0, 80));
+        // Locks when the element showed several different lines near the video
+        // while it played (fewer needed when its class/id says "subtitle").
+        if (st.box || !nearVideo(box)) return;
+        // Text equal to the current cue of a captured subtitle file: certain.
+        if (st.files.length && textMatchesFile(text)) return lockBox(box, "file-match");
+        const generic = looksLikeCaption(box);
+        if (generic && c.texts.size >= 2) lockBox(box, "name+watch");
+        else if (!video.paused && c.texts.size >= 3) lockBox(box, "watch");
+      }
+
+      function scanKnown() {
+        const root = playerRoot();
+        const scopes = root === doc.body ? [doc] : [root, doc];
+        for (const scope of scopes) {
+          for (const sel of KNOWN_SELECTORS) {
+            let list;
+            try {
+              list = scope.querySelectorAll(sel);
+            } catch (e) {
+              continue;
+            }
+            for (const el of list) {
+              if (badElement(el)) continue;
+              if (el.querySelector("video, button, input")) continue;
+              if (!nearVideo(el)) continue;
+              const t = textOf(el);
+              if (t && plausibleText(t) && isShown(el, win)) {
+                lockBox(boxFor(el), "selector " + sel);
+                return true;
+              }
+            }
+          }
+        }
+        return false;
+      }
+
+      function readBox() {
+        const box = st.box;
+        if (!box) return;
+        if (!box.isConnected) {
+          log("caption box removed from the page; searching again");
+          st.box = null;
+          st.boxPath = "";
+          return;
+        }
+        emit(isShown(box, win) ? textOf(box) : "", "dom");
+      }
+
+      // ----- 3. subtitle files -----
+      function collectFileUrls() {
+        const urls = [];
+        try {
+          for (const e of win.performance.getEntriesByType("resource")) {
+            const n = e.name;
+            if (FILE_RE.test(n) || (FILE_HINT_RE.test(n) && (e.initiatorType === "xmlhttprequest" || e.initiatorType === "fetch") && !/\.(m3u8|mpd|ts|m4s|mp4|js|css|png|jpe?g|webp|gif|json)(\?|$)/i.test(n))) {
+              urls.push({ url: n, at: e.startTime });
+            }
+          }
+        } catch (e) {}
+        try {
+          for (const t of doc.querySelectorAll("track[src]")) urls.push({ url: t.src, at: 0 });
+        } catch (e) {}
+        return urls;
+      }
+
+      async function loadFiles() {
+        for (const { url, at } of collectFileUrls()) {
+          if (st.fileUrls.has(url) || st.fileUrls.size >= MAX_FILES) continue;
+          st.fileUrls.add(url);
+          try {
+            const res = await win.fetch(url, { credentials: "include" });
+            const text = await res.text();
+            if (!/-->|Dialogue:/.test(text)) continue;
+            const parsed = parseSubtitleFile(text);
+            if (parsed.cues.length) {
+              parsed.cues.sort((a, b) => a.start - b.start);
+              st.files.push({ url, at, format: parsed.format, cues: parsed.cues });
+              st.files.sort((a, b) => b.at - a.at); // most recently requested first
+              log(`subtitle file: ${parsed.format}, ${parsed.cues.length} cues, ${url.slice(0, 160)}`);
+            }
+          } catch (e) {
+            log(`could not read subtitle file ${url.slice(0, 160)}: ${e}`);
+          }
+        }
+      }
+
+      function matchFileToDom(domText) {
+        // Which captured file is the one the page shows? Compare current lines.
+        if (!domText || !st.files.length) return;
+        const n = norm(domText);
+        if (!n) return;
+        const t = video.currentTime;
+        for (const f of st.files) {
+          for (const dt of [0, -0.5, 0.5, -1.5, 1.5]) {
+            const ft = norm(cueTextAt(f.cues, t + dt));
+            if (ft && (ft === n || ft.includes(n) || n.includes(ft))) {
+              if (st.matchedFile !== f) {
+                st.matchedFile = f;
+                log("page captions match file " + f.url.slice(0, 160));
+              }
+              return;
+            }
+          }
+        }
+      }
+
+      function textMatchesFile(text) {
+        const n = norm(text);
+        if (n.length < 2) return false;
+        const t = video.currentTime;
+        for (const f of st.files) {
+          for (const dt of [0, -0.7, 0.7]) {
+            const ft = norm(cueTextAt(f.cues, t + dt));
+            if (ft && (ft === n || (n.length > 8 && (ft.includes(n) || n.includes(ft))))) return true;
+          }
+        }
+        return false;
+      }
+
+      function fileText() {
+        const f = st.matchedFile || st.files[0];
+        if (!f) return "";
+        return cueTextAt(f.cues, video.currentTime + offsetMs / 1000);
+      }
+
+      // ----- main loop -----
+      let domSince = 0;
+      function tick() {
+        if (stopped) return;
+        if (!st.track) {
+          const tr = pickTrack();
+          if (tr) {
+            st.track = tr;
+            st.mode = "track";
+            tr.addEventListener("cuechange", readTrack);
+            cleanups.push(() => tr.removeEventListener("cuechange", readTrack));
+            log(`using hidden text track "${tr.label || tr.language || "?"}" (${tr.cues.length} cues)`);
+            readTrack();
+          }
+        } else if (st.track.mode === "disabled") {
+          emit("", "track");
+        }
+        if (st.mode === "track") return;
+
+        if (!st.box) scanKnown();
+        if (st.box) {
+          readBox();
+          if (lastText) matchFileToDom(lastText);
+        }
+
+        // File mode: when a sync offset is set and we know the file, or when
+        // there is no caption box at all after a few seconds of playback.
+        const haveBox = !!st.box;
+        if (!haveBox && !video.paused) domSince = domSince || Date.now();
+        const useFile = st.files.length && ((offsetMs !== 0 && st.matchedFile) || (!haveBox && domSince && Date.now() - domSince > 4000));
+        if (useFile) {
+          if (st.mode !== "file") log("timing subtitles from file" + (offsetMs ? ` (offset ${offsetMs} ms)` : ""));
+          st.mode = "file";
+          emit(fileText(), "file");
+        } else if (haveBox) {
+          st.mode = "dom";
+        } else if (st.mode === "file") {
+          st.mode = "none";
+        }
+      }
+
+      // DOM watching: one observer on the document (players often render the
+      // caption box outside the video's immediate parent).
+      const MO = win.MutationObserver;
+      const mo = new MO(records => {
+        if (stopped) return;
+        for (const r of records) {
+          if (r.type === "characterData") considerMutation(r.target);
+          else {
+            considerMutation(r.target);
+            for (const n of r.addedNodes) if (n.nodeType === 3 || n.nodeType === 1) considerMutation(n);
+          }
+          if (st.box && (st.box === r.target || st.box.contains(r.target))) readBox();
+        }
+      });
+      mo.observe(doc.documentElement, { subtree: true, childList: true, characterData: true });
+      cleanups.push(() => mo.disconnect());
+
+      const onTime = () => {
+        if (st.mode === "file") emit(fileText(), "file");
+      };
+      video.addEventListener("timeupdate", onTime);
+      video.addEventListener("seeked", onTime);
+      cleanups.push(() => {
+        video.removeEventListener("timeupdate", onTime);
+        video.removeEventListener("seeked", onTime);
+      });
+
+      timers.push(win.setInterval(tick, 250));
+      timers.push(win.setInterval(() => loadFiles(), 3000));
+      loadFiles();
+      tick();
+      log("subtitle bridge started on " + (doc.location && doc.location.host));
+
+      return {
+        setOffset(ms) {
+          offsetMs = Number(ms) || 0;
+          tick();
+        },
+        stop() {
+          if (stopped) return;
+          stopped = true;
+          for (const id of timers) win.clearInterval(id);
+          for (const fn of cleanups) {
+            try {
+              fn();
+            } catch (e) {}
+          }
+          emit("", "stop");
+        },
+        state() {
+          const cands = [...st.candidates.entries()]
+            .sort((a, b) => b[1].changes - a[1].changes)
+            .slice(0, 6)
+            .map(([el, c]) => ({ path: cssPath(el), changes: c.changes, distinct: c.texts.size, sample: [...c.texts].slice(-3) }));
+          let sample = "";
+          try {
+            sample = st.box ? st.box.outerHTML.slice(0, 1500) : "";
+          } catch (e) {}
+          const tracks = [];
+          try {
+            for (let i = 0; i < video.textTracks.length; i++) {
+              const t = video.textTracks[i];
+              tracks.push({ kind: t.kind, label: t.label, lang: t.language, mode: t.mode, cues: t.cues ? t.cues.length : null });
+            }
+          } catch (e) {}
+          return JSON.stringify({
+            page: String(doc.location && doc.location.href),
+            mode: st.mode,
+            offsetMs,
+            box: st.boxPath,
+            boxHow: st.boxHow,
+            boxHTML: sample,
+            candidates: cands,
+            tracks,
+            files: st.files.map(f => ({ url: f.url, format: f.format, cues: f.cues.length, matched: f === st.matchedFile })),
+            fileUrlsSeen: [...st.fileUrls],
+            current: lastText,
+            history,
+          });
+        },
+      };
+    }
+
+    return { create, parseSubtitleFile, cueTextAt };
+  })();
+  // <<< subtitle-core.js
+
   class Captions {
     constructor(session, video) {
       this.s = session;
@@ -394,24 +1031,67 @@
     }
 
     available() {
-      return !!this.rule || this.nativeTracks().length > 0;
+      return !!this.rule || this.nativeTracks().length > 0 || !!this.bridgeSeen;
     }
 
     // 'site'  → copy the site's own caption text (YouTube has a CC button we can press; Netflix & co. have no
     //           native tracks at all).
     // 'native'→ show the video's own text tracks (Vimeo, Twitch, kisskh and generic players keep their subtitles
     //           as native tracks, often in "hidden" mode while the site draws them itself).
+    // 'bridge'→ PiP Plus's subtitle core: captions the player draws in HTML (JW Player, Playerjs, Kodik…) or
+    //           loads from .vtt/.srt/.ass files, when there's no site rule and no usable native track.
     source() {
       const hasTracks = this.nativeTracks().length > 0;
       if (this.rule && (this.rule.toggle || !hasTracks)) return 'site';
+      // Native tracks always win: hls.js tracks only get cues once enabled, so "no cues yet" proves nothing.
       if (hasTracks) return 'native';
-      return this.rule ? 'site' : 'none';
+      if (this.rule) return 'site';
+      return S.subsBridge ? 'bridge' : 'none';
     }
 
     initialState() {
       if (this.rule && (this.sitePressed() || this.readLines().length)) return true;
       if (this.nativeTracks().some((t) => t.mode === 'showing')) return true;
+      // The bridge only shows what the page itself is showing, like PiP Plus.
+      if (this.source() === 'bridge') return true;
       return S.captionsOnByDefault;
+    }
+
+    startBridge() {
+      if (this.core || this.s.restored) return;
+      this.core = PipPlusSubtitleCore.create(this.video, {
+        anchor: this.s.placeholder,
+        offsetMs: S.subOffset,
+        onLog: (m) => LOG('subs:', m),
+        onText: (text) => {
+          if (text && !this.bridgeSeen) { this.bridgeSeen = true; this.s.updateCC(); }
+          this.showLines(text ? text.split('\n') : []);
+        }
+      });
+    }
+
+    stopBridge() {
+      if (!this.core) return;
+      const core = this.core;
+      this.core = null; // before stop(): its final "" mustn't re-render
+      core.stop();
+      this.showLines([]);
+    }
+
+    setOffset(ms) {
+      if (this.core) this.core.setOffset(ms);
+    }
+
+    // Settings changed (gear panel): pick up a switched bridge.
+    refresh() {
+      if (this.on) this.set(true);
+      else if (this.core) this.stopBridge();
+    }
+
+    showLines(lines) {
+      if (!this.s.capEl) return;
+      const d = this.s.doc;
+      this.s.capEl.replaceChildren(...lines.map((l) => h(d, 'div', null, h(d, 'span', { text: l }))));
     }
 
     // Prefer a track that actually has cues, then one backed by a <track> element (its VTT loads once the
@@ -434,10 +1114,21 @@
       return tracks[0];
     }
 
-    set(on) {
+    set(on, { user = false } = {}) {
       this.on = on;
       const source = this.source();
-      if (source === 'native') {
+      if (source !== 'bridge') this.stopBridge();
+      if (source === 'bridge') {
+        if (on) {
+          this.startBridge();
+          // Silent when switched on automatically: most videos simply have no captions.
+          if (user) this.s.win.setTimeout(() => {
+            if (this.on && this.core && !this.bridgeSeen) this.s.toast('No captions found yet — waiting for the page to show some');
+          }, 5000);
+        } else {
+          this.stopBridge();
+        }
+      } else if (source === 'native') {
         const tracks = this.nativeTracks();
         if (!this.savedModes) this.savedModes = new Map(tracks.map((t) => [t, t.mode]));
         if (on) {
@@ -499,12 +1190,12 @@
       const key = lines.join('\n');
       if (key === this.lastKey) return;
       this.lastKey = key;
-      const d = this.s.doc;
-      this.s.capEl.replaceChildren(...lines.map((l) => h(d, 'div', null, h(d, 'span', { text: l }))));
+      this.showLines(lines);
     }
 
     teardown() {
       this.stopMirror();
+      this.stopBridge();
       // Put the site's own caption setting back the way the user had it.
       if (this.weEnabledSite && this.sitePressed()) {
         try { this.siteToggle().click(); } catch (_) { /* ignore */ }
@@ -525,8 +1216,9 @@
   const PIP_CSS = `
     *{box-sizing:border-box}
     html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}
-    .fp-root{--accent:#ef3939;--glass:rgba(22,22,26,.58);--glass-line:rgba(255,255,255,.09);--ease:cubic-bezier(.2,.8,.2,1);
-      --lift:78px;--p:0;container-type:size;color:#fff;user-select:none;-webkit-font-smoothing:antialiased;
+    .fp-root{--accent:#8b7cff;--glass:rgba(16,16,22,.58);--glass-strong:rgba(20,20,28,.92);--glass-line:rgba(255,255,255,.12);
+      --ease:cubic-bezier(.2,.8,.2,1);--btn:clamp(24px,8.5vmin,34px);
+      --lift:calc(var(--btn) * 1.2 + 46px);--p:0;container-type:size;color:#fff;user-select:none;-webkit-font-smoothing:antialiased;
       font:13px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
     .fp-root:not(.show-ui){cursor:none}
 
@@ -534,24 +1226,26 @@
     .stage{position:fixed;inset:0;background:#000}
     .stage video{position:absolute!important;inset:0!important;left:0!important;top:0!important;
       width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
-      margin:0!important;padding:0!important;transform:none!important;object-fit:contain!important;
+      margin:0!important;padding:0!important;transform:scale(var(--zoom,1))!important;object-fit:var(--fit,contain)!important;
       display:block!important;visibility:visible!important;opacity:1!important;background:#000}
-    .fp-root.fill .stage video{object-fit:cover!important}
     .stage::after{content:"";position:absolute;inset:0;background:#000;opacity:0;transition:opacity .3s var(--ease);pointer-events:none}
     .fp-root.paused .stage::after{opacity:.28}
-    video::cue{font-size:calc(var(--cap-scale,1) * clamp(12px,5.2vh,64px));background:rgba(10,10,12,.72);
-      text-shadow:0 1px 2px rgba(0,0,0,.6)}
-    video::-webkit-media-text-track-container{transition:transform .25s var(--ease)}
-    .fp-root.show-ui video::-webkit-media-text-track-container{transform:translateY(calc(var(--lift) * -1 + 12px))}
+    video::cue{font-size:calc(var(--sub-size,1) * clamp(12px,5.2vh,64px));background:rgba(0,0,0,var(--sub-bg,.65));
+      color:var(--sub-color,#fff);font-family:var(--sub-font,system-ui),sans-serif;
+      text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 6px rgba(0,0,0,.5)}
+    video::-webkit-media-text-track-container{transition:transform .25s var(--ease);transform:translateY(calc(var(--sub-lift,0) * -1vh))}
+    .fp-root.show-ui video::-webkit-media-text-track-container{transform:translateY(calc(var(--lift) * -1 + 12px - var(--sub-lift,0) * 1vh))}
 
     /* controls layer */
     .ui{position:fixed;inset:0;opacity:0;transition:opacity .22s var(--ease);pointer-events:none}
     .fp-root.show-ui .ui{opacity:1}
     .fp-root.show-ui .ui :is(button,input,.seek,.bar){pointer-events:auto}
-    .shade-top{position:absolute;top:0;left:0;right:0;height:72px;
-      background:linear-gradient(rgba(0,0,0,.62),rgba(0,0,0,.22) 55%,transparent)}
-    .shade-bottom{position:absolute;bottom:0;left:0;right:0;height:120px;
-      background:linear-gradient(transparent,rgba(0,0,0,.32) 45%,rgba(0,0,0,.62))}
+    .shade-top{position:absolute;top:0;left:0;right:0;height:min(90px,30vh);
+      background:linear-gradient(180deg,rgba(0,0,0,.55),transparent)}
+    .shade-bottom{position:absolute;bottom:0;left:0;right:0;height:min(160px,55vh);
+      background:linear-gradient(0deg,rgba(0,0,0,.75),rgba(0,0,0,.35) 45%,transparent)}
+    .fp-root.notitle .title{visibility:hidden}
+    .fp-root.compact{--btn:clamp(22px,7vmin,28px)}
     .top{position:absolute;top:6px;left:12px;right:6px;display:flex;align-items:center;gap:6px;
       transform:translateY(-6px);transition:transform .25s var(--ease)}
     .title{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600;
@@ -568,18 +1262,27 @@
     .spacer{flex:1}
 
     /* buttons */
-    button{all:unset;position:relative;cursor:pointer;width:32px;height:32px;flex:none;display:inline-flex;
+    button{all:unset;position:relative;cursor:pointer;width:var(--btn);height:var(--btn);flex:none;display:inline-flex;
       align-items:center;justify-content:center;border-radius:50%;color:#fff;
       transition:background .15s,transform .15s var(--ease),opacity .15s}
     button:hover{background:rgba(255,255,255,.14)}
     button:active{transform:scale(.9)}
     button:focus-visible, .seek:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-    button svg{width:22px;height:22px;fill:currentColor;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+    button svg{width:calc(var(--btn) * .66);height:calc(var(--btn) * .66);fill:currentColor;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
     .top button:first-of-type{margin-left:auto}
-    .top button{width:30px;height:30px;background:rgba(0,0,0,.3);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-    .top button svg{width:18px;height:18px}
-    .top button:hover{background:rgba(255,255,255,.22)}
-    .top button.close:hover{background:#e5484d}
+    .top button{background:var(--glass);border:1px solid var(--glass-line);box-sizing:border-box;
+      -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+    .top button svg{width:52%;height:52%}
+    .top button:hover{background:rgba(255,255,255,.24)}
+    .top button.close:hover{background:rgba(232,60,80,.85)}
+    .top button.open{background:var(--accent)}
+    button.play{width:calc(var(--btn) * 1.2);height:calc(var(--btn) * 1.2);margin-right:4px;background:var(--accent);
+      box-shadow:0 2px 10px rgba(0,0,0,.35)}
+    button.play:hover{background:var(--accent);filter:brightness(1.12)}
+    button.loopbtn.a{color:var(--accent);opacity:.75}
+    button.loopbtn.on{color:var(--accent)}
+    button[hidden]{display:none}
+    button:disabled{opacity:.35;cursor:default}
     button.big{width:58px;height:58px;background:rgba(20,20,24,.5);border:1px solid var(--glass-line);
       -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
     button.big:hover{background:rgba(20,20,24,.72);transform:scale(1.06)}
@@ -591,7 +1294,7 @@
     button.unavailable{opacity:.4}
     .chip{width:auto;height:auto;padding:3px 7px;margin:0 4px;border-radius:999px;background:rgba(255,255,255,.14);
       font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
-    .chip:hover{background:var(--accent)}
+    .chip:hover, .chip.changed, .chip.open{background:var(--accent)}
     .chip[hidden]{display:none}
     .time{width:auto;height:auto;padding:3px 6px;margin-left:2px;border-radius:6px;font-size:12px;
       font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -622,6 +1325,9 @@
     .seek:hover .track, .seek.drag .track, .seek:focus-visible .track{height:6px}
     .buf, .played{position:absolute;top:0;bottom:0;left:0;border-radius:inherit}
     .buf{right:0}
+    .loop{position:absolute;top:-2px;bottom:-2px;min-width:2px;border-radius:2px;
+      background:color-mix(in srgb,var(--accent) 45%,transparent);box-shadow:inset 0 0 0 1px var(--accent)}
+    .loop[hidden]{display:none}
     .played{width:calc(var(--p) * 100%);background:var(--accent)}
     .knob{position:absolute;top:50%;left:calc(var(--p) * 100%);width:12px;height:12px;margin:-6px 0 0 -6px;
       border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5);transform:scale(0);
@@ -675,15 +1381,54 @@
 
     /* captions mirrored from the page */
     .captions{position:fixed;left:4%;right:4%;bottom:5%;display:flex;flex-direction:column;align-items:center;gap:.12em;
-      pointer-events:none;text-align:center;line-height:1.25;transition:bottom .25s var(--ease);
-      font-size:calc(var(--cap-scale,1) * clamp(12px,5.2vh,64px))}
+      pointer-events:none;text-align:center;line-height:1.3;transition:bottom .25s var(--ease);
+      font-size:calc(var(--sub-size,1) * clamp(12px,5.2vh,64px));color:var(--sub-color,#fff);
+      font-family:var(--sub-font,system-ui),sans-serif;transform:translateY(calc(var(--sub-lift,0) * -1vh))}
     .fp-root.show-ui .captions{bottom:var(--lift)}
-    .captions span{background:rgba(10,10,12,.72);padding:.06em .4em;border-radius:.22em;white-space:pre-wrap;
-      text-shadow:0 1px 2px rgba(0,0,0,.5);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+    .captions span{background:rgba(0,0,0,var(--sub-bg,.65));padding:.2em .6em;border-radius:.35em;white-space:pre-wrap;
+      text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 6px rgba(0,0,0,.5);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+
+    /* panels: speed and settings (PiP Plus) */
+    .panel{position:absolute;z-index:4;color:#fff;background:var(--glass-strong);border:1px solid var(--glass-line);
+      border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.5);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+      padding:10px 12px;font-size:12px;pointer-events:auto}
+    .panel[hidden]{display:none}
+    .panel button{width:auto;height:auto;border-radius:6px}
+    .speed-panel{right:8px;bottom:calc(var(--lift) + 4px);width:min(236px,calc(100% - 16px))}
+    .settings-panel{top:calc(var(--btn) + 14px);right:8px;width:min(300px,calc(100% - 16px));
+      max-height:calc(100% - var(--btn) - 22px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+    .panel .head{display:flex;justify-content:space-between;font-weight:600;margin-bottom:6px}
+    .panel .acc{color:var(--accent);font-variant-numeric:tabular-nums}
+    .panel section{padding:6px 0;border-top:1px solid var(--glass-line)}
+    .panel section:first-child{border-top:0;padding-top:0}
+    .panel h4{margin:2px 0 6px;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.6}
+    .prow{display:flex;align-items:center;gap:8px;min-height:26px}
+    .prow > .lbl{flex:1;min-width:0}
+    .prow > .val{min-width:42px;text-align:right;opacity:.8;font-variant-numeric:tabular-nums}
+    .panel input[type=range]{flex:1.4;min-width:70px;accent-color:var(--accent);margin:0}
+    .panel input[type=checkbox]{width:15px;height:15px;margin:0;accent-color:var(--accent);flex:none}
+    .seg{display:inline-flex;padding:2px;border-radius:8px;background:rgba(255,255,255,.08)}
+    .seg button, .chips button{padding:3px 8px;font-size:11.5px;font-weight:600}
+    .seg button:hover, .chips button:hover{background:rgba(255,255,255,.14)}
+    .seg button.on, .chips button.on{background:var(--accent);color:#fff}
+    .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+    .chips button{background:rgba(255,255,255,.08)}
+    .swatches{display:flex;gap:6px}
+    .swatches button{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+    .swatches button.on{outline:2px solid #fff;outline-offset:2px}
+    .snapgrid{display:grid;grid-template-columns:repeat(2,26px);gap:4px}
+    .snapgrid button{height:18px;background:rgba(255,255,255,.12)}
+    .snapgrid button:hover{background:var(--accent)}
+    .panel select{flex:1.4;background:rgba(255,255,255,.08);color:#fff;border:1px solid var(--glass-line);border-radius:6px;
+      padding:3px 6px;font:inherit}
+    .panel select option{background:#1c1c24}
+    .panel .note{display:block;opacity:.6;font-size:10.5px;margin-top:4px;line-height:1.35}
+    .panel .foot{display:flex;gap:6px;justify-content:flex-end;padding-top:8px;border-top:1px solid var(--glass-line)}
+    .panel .foot button{padding:4px 10px;background:rgba(255,255,255,.1)}
 
     /* small windows */
     @container (max-width: 400px){
-      .center .med{display:none}
+      .center .med, .loopbtn, .shot{display:none}
       .vol-group:hover .vol, .vol-group:focus-within .vol{width:48px}
     }
     @container (max-width: 300px){
@@ -782,6 +1527,30 @@
     }
   };
 
+  // —— Keep the moved video "in" the page for the page's own scripts ——
+  // Players such as JW Player treat their video as background media once their container no longer
+  // contains() it, and then stop their time events and caption rendering (goplay.su's subtitles froze, so the
+  // subtitle bridge had nothing to copy). Firefox's PiP never moves the video, so it never hits this. A page-world
+  // patch makes contains() answer for a moved video (marked data-fpip-moved) as for its placeholder.
+  // shortcut: an inline <script>, so a page CSP without 'unsafe-inline' blocks it (players then behave as before).
+  let pagePatched = false;
+  function patchPageContains() {
+    if (pagePatched) return;
+    pagePatched = true;
+    const s = document.createElement('script');
+    s.textContent = `(() => {
+      const contains = Node.prototype.contains;
+      Node.prototype.contains = function (n) {
+        if (contains.call(this, n)) return true;
+        if (!n || n.localName !== 'video' || !n.hasAttribute('data-fpip-moved')) return false;
+        const ph = document.querySelector('.vivaldi-fpip-placeholder');
+        return !!ph && contains.call(this, ph);
+      };
+    })();`;
+    (document.head || document.documentElement).appendChild(s);
+    s.remove();
+  }
+
   // —— Player session: the PiP window ('pip') or the fullscreen browser window ('window') ——
   let session = null;
   let opening = false;
@@ -829,7 +1598,8 @@
       this.maximized = false;
       this.prevSize = null;
       this.seeking = false;
-      this.zoomFill = false;
+      this.loop = null;   // { a, b } while an A-B loop runs
+      this.loopA = null;  // A set, waiting for B
       this.cleanup = [];
       this.captions = new Captions(this, video);
       // Aspect fitting: resizes we make ourselves must not be "corrected" again.
@@ -893,7 +1663,6 @@
         doc.documentElement.style.setProperty('overflow', 'hidden', 'important');
       }
       this.root.classList.add('fp-root');
-      this.root.style.setProperty('--cap-scale', String(S.captionScale));
 
       // Buttons carry their tooltip (label + shortcut) in data-tip / data-key; see showTip().
       const btn = (name, label, key, cls, onClick) =>
@@ -917,20 +1686,24 @@
       this.titleEl = h(doc, 'div', { class: 'title' });
 
       this.btnBigPlay = btn('play', 'Play', 'Space', 'big', () => this.togglePlay());
-      this.btnPlay = btn('play', 'Play', 'K', null, () => this.togglePlay());
+      this.btnPlay = btn('play', 'Play', 'K', 'play', () => this.togglePlay());
+      this.btnGear = btn('gear', 'Player settings', null, null, () => this.togglePanel(this.settingsPanel));
+      this.btnLoop = btn('loop', 'A-B loop', 'L', 'loopbtn', () => this.cycleLoop());
+      this.btnShot = btn('camera', 'Snapshot', 'S', 'shot', () => this.snapshot());
       this.btnMute = btn('volume', 'Mute', 'M', null, () => this.toggleMute());
       this.btnCC = btn('cc', 'Captions', 'C', 'cc', () => this.toggleCaptions());
       this.btnFs = btn('fullscreen', 'Fullscreen', 'F', null, () => this.toggleFullscreen());
       this.chip = h(doc, 'button', {
-        class: 'chip', hidden: true, 'aria-label': 'Playback speed, click to reset', 'data-tip': 'Reset speed',
-        'data-key': '< >', onclick: (e) => { e.stopPropagation(); e.currentTarget.blur(); this.setRate(1); }
+        class: 'chip', 'aria-label': 'Playback speed', 'data-tip': 'Playback speed', 'data-key': '[ ]',
+        onclick: (e) => { e.stopPropagation(); e.currentTarget.blur(); this.hideTip(); this.togglePanel(this.speedPanel); }
       });
+      this.loopEl = h(doc, 'div', { class: 'loop', hidden: true });
       this.timeEl = h(doc, 'button', { class: 'time', onclick: (e) => { e.stopPropagation(); e.currentTarget.blur(); this.onTimeClick(); } });
       this.volume = h(doc, 'input', { class: 'vol', type: 'range', min: 0, max: 1, step: 0.05, 'aria-label': 'Volume' });
       this.bufEl = h(doc, 'div', { class: 'buf' });
       this.hoverTime = h(doc, 'div', { class: 'hovertime' });
       this.seekEl = h(doc, 'div', { class: 'seek', role: 'slider', tabindex: 0, 'aria-label': 'Seek', 'aria-valuemin': 0, 'aria-valuemax': 100 },
-        h(doc, 'div', { class: 'track' }, this.bufEl, h(doc, 'div', { class: 'played' }), h(doc, 'div', { class: 'knob' })),
+        h(doc, 'div', { class: 'track' }, this.bufEl, this.loopEl, h(doc, 'div', { class: 'played' }), h(doc, 'div', { class: 'knob' })),
         this.hoverTime);
 
       const ui = h(doc, 'div', { class: 'ui' },
@@ -938,6 +1711,7 @@
         h(doc, 'div', { class: 'shade-bottom' }),
         h(doc, 'div', { class: 'top' },
           this.titleEl,
+          this.btnGear,
           btn('backToTab', 'Back to tab', null, null, () => this.close('back')),
           btn('close', 'Close', null, 'close', () => this.close('close'))),
         h(doc, 'div', { class: 'center' },
@@ -951,15 +1725,22 @@
             h(doc, 'div', { class: 'vol-group' }, this.btnMute, this.volume),
             this.timeEl,
             h(doc, 'span', { class: 'spacer' }),
-            this.chip, this.btnCC, this.btnFs)));
+            this.chip, this.btnLoop, this.btnShot, this.btnCC, this.btnFs)));
+
+      this.speedPanel = this.buildSpeedPanel();
+      this.settingsPanel = h(doc, 'div', { class: 'panel settings-panel', hidden: true, role: 'dialog', 'aria-label': 'Player settings' });
+      this.renderSettings();
 
       this.root.append(this.stage, this.spinner, this.capEl, this.flashEl, this.rippleL, this.rippleR,
-        ui, this.mini, this.osdEl, this.tipEl);
+        ui, this.speedPanel, this.settingsPanel, this.mini, this.osdEl, this.tipEl);
+      this.applyLook();
 
       // Move the real video element into the player. The browser's own video controls (controls attribute)
       // would show through ours on hover, so they're off while the video is in the player.
       this.hadControls = video.hasAttribute('controls');
       if (this.hadControls) video.removeAttribute('controls');
+      patchPageContains();
+      video.setAttribute('data-fpip-moved', '');
       this.stage.appendChild(video);
       if (wasPlaying && video.paused) video.play().catch(() => {});
 
@@ -1047,9 +1828,25 @@
       ['playing', 'canplay', 'pause', 'ended', 'emptied', 'seeked'].forEach((t) =>
         this.on(video, t, () => { if (t !== 'seeked' || video.readyState >= 3) this.setBuffering(false); }));
       if (video.textTracks) {
-        this.on(video.textTracks, 'addtrack', () => this.updateCC());
+        // A native track showing up later replaces the subtitle bridge.
+        this.on(video.textTracks, 'addtrack', () => { if (this.captions.core) this.captions.refresh(); this.updateCC(); });
         this.on(video.textTracks, 'removetrack', () => this.updateCC());
       }
+      // A-B loop.
+      this.on(video, 'timeupdate', () => {
+        const l = this.loop;
+        if (l && (video.currentTime >= l.b || video.currentTime < l.a - 1)) video.currentTime = l.a;
+      });
+
+      // Clicking anywhere outside an open panel (or its button) closes it.
+      this.on(this.root, 'pointerdown', (e) => {
+        this.swallowClick = false;
+        if (!this.panelOpen()) return;
+        const path = e.composedPath();
+        if ([this.speedPanel, this.settingsPanel, this.chip, this.btnGear].some((n) => path.includes(n))) return;
+        this.closePanels();
+        this.swallowClick = true; // the click that follows only closed the panel
+      }, true);
 
       // Seek bar: click or drag anywhere on it; a bubble shows the time under the pointer.
       const seekEnd = (e) => {
@@ -1095,13 +1892,16 @@
       });
       this.on(this.root, 'pointerdown', () => this.hideTip(), true);
 
-      // Single click = play/pause, double click = fullscreen/maximize.
+      // Single click = play/pause, double click = fullscreen/maximize (or skip, on the left/right 30 %).
       this.clickTimer = 0;
-      this.on(this.stage, 'click', () => {
+      this.on(this.stage, 'click', (e) => {
+        if (this.swallowClick) { this.swallowClick = false; return; }
         if (this.clickTimer) {
           win.clearTimeout(this.clickTimer);
           this.clickTimer = 0;
-          this.toggleFullscreen();
+          const x = e.clientX / (this.root.clientWidth || win.innerWidth);
+          if (S.dblSeek && (x < 0.3 || x > 0.7)) this.seek((x > 0.7 ? 1 : -1) * S.seekInterval);
+          else this.toggleFullscreen();
           return;
         }
         this.clickTimer = win.setTimeout(() => { this.clickTimer = 0; this.togglePlay(); }, 230);
@@ -1116,28 +1916,55 @@
       this.on(doc, 'fullscreenchange', () => this.updateFs());
       // In the page overlay, catch keys before the site's own player shortcuts do.
       this.on(isPip ? doc : win, 'keydown', (e) => this.onKey(e), !isPip);
-      // Wheel: seek over the seek bar, volume anywhere else.
+      // Wheel: seek over the seek bar or with Shift, volume anywhere else (if enabled). Panels scroll normally.
       this.on(isPip ? doc : this.root, 'wheel', (e) => {
-        e.preventDefault();
-        if (e.composedPath().includes(this.seekEl) && !this.seekEl.hidden) {
-          this.seek(e.deltaY < 0 ? 5 : -5);
+        const path = e.composedPath();
+        if (path.includes(this.settingsPanel) || path.includes(this.speedPanel)) return;
+        const up = (e.deltaY || e.deltaX) < 0;
+        if ((path.includes(this.seekEl) || (e.shiftKey && S.wheel)) && !this.seekEl.hidden) {
+          e.preventDefault();
+          this.seek(up ? 5 : -5);
           return;
         }
-        this.setVolume(video.volume + (e.deltaY < 0 ? 0.05 : -0.05));
+        if (!S.wheel) return;
+        e.preventDefault();
+        this.setVolume(video.volume + (up ? 0.05 : -0.05));
       }, { passive: false });
     }
 
     onKey(e) {
-      if (e.ctrlKey || e.altKey || e.metaKey) return;
       const v = this.video;
+      const consume = () => { e.preventDefault(); e.stopPropagation(); };
+      if (e.key === 'Escape' && this.panelOpen()) { consume(); this.closePanels(); return; }
+      // Keys typed into a panel control (sliders, selects) stay there.
+      const t = e.composedPath()[0];
+      if (t && t.closest && t.closest('.panel') && /^(INPUT|SELECT)$/.test(t.tagName)) return;
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.startsWith('Arrow')) {
+        consume();
+        const [h0, v0] = this.currentCorner();
+        this.snapCorner(e.key === 'ArrowLeft' ? 'l' : e.key === 'ArrowRight' ? 'r' : h0,
+          e.key === 'ArrowUp' ? 't' : e.key === 'ArrowDown' ? 'b' : v0);
+        return;
+      }
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
       if (this.mode === 'window' && e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
+        consume();
         this.close('pip');
+        return;
+      }
+      if (e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        consume();
+        this.setOption('subLift', S.subLift + (e.key === 'ArrowUp' ? 2 : -2));
+        this.toast(`Subtitle position ${S.subLift}`, { icon: 'cc' });
         return;
       }
       let showUi = true;
       switch (e.key) {
+        case '[': this.changeRate(-1); showUi = false; break;
+        case ']': this.changeRate(1); showUi = false; break;
+        case '\\': this.setRate(1); showUi = false; break;
+        case 'l': case 'L': this.cycleLoop(); break;
+        case 's': case 'S': this.snapshot(); showUi = false; break;
         case ' ': case 'k': case 'K': this.togglePlay(); showUi = false; break;
         case 'ArrowLeft': this.seek(-S.seekInterval); showUi = false; break;
         case 'ArrowRight': this.seek(S.seekInterval); showUi = false; break;
@@ -1250,14 +2077,261 @@
 
     // Zoom to fill: crop away bars that are part of the picture itself (e.g. a 21:9 film in a 16:9 file).
     toggleZoom() {
-      this.zoomFill = !this.zoomFill;
-      this.root.classList.toggle('fill', this.zoomFill);
-      this.toast(this.zoomFill ? 'Zoom: fill' : 'Zoom: fit', { icon: 'zoom' });
-      if (!this.zoomFill && this.canFit() && !this.aspectOk()) this.refitAspect();
+      this.setOption('fit', S.fit === 'contain' ? 'cover' : 'contain');
+      this.toast(S.fit === 'contain' ? 'Zoom: fit' : 'Zoom: fill', { icon: 'zoom' });
+    }
+
+    // While the picture is cropped, stretched or zoomed, the user may give the window any shape.
+    get zoomFill() {
+      return S.fit !== 'contain' || S.zoom !== 100;
+    }
+
+    // —— PiP Plus additions: A-B loop, snapshot, window snapping and size presets ——
+    cycleLoop() {
+      const v = this.video;
+      if (!Number.isFinite(v.duration)) { this.toast('A-B loop needs a seekable video', { icon: 'loop' }); return; }
+      if (this.loop) {
+        this.loop = null;
+        this.toast('Loop off', { icon: 'loop' });
+      } else if (this.loopA === null) {
+        this.loopA = v.currentTime;
+        this.toast(`Loop start A = ${fmtTime(v.currentTime)}`, { icon: 'loop' });
+      } else {
+        let a = this.loopA, b = v.currentTime;
+        if (b < a) [a, b] = [b, a];
+        if (b - a < 0.5) b = a + 0.5;
+        this.loop = { a, b };
+        this.loopA = null;
+        this.toast(`Looping ${fmtTime(a)} – ${fmtTime(b)}`, { icon: 'loop' });
+      }
+      this.updateLoop();
+    }
+
+    updateLoop() {
+      const d = this.video.duration;
+      const l = this.loop || (this.loopA !== null ? { a: this.loopA, b: this.loopA } : null);
+      this.loopEl.hidden = !(l && Number.isFinite(d) && d > 0);
+      if (!this.loopEl.hidden) {
+        this.loopEl.style.left = `${(l.a / d) * 100}%`;
+        this.loopEl.style.width = `${((l.b - l.a) / d) * 100}%`;
+      }
+      this.btnLoop.classList.toggle('on', !!this.loop);
+      this.btnLoop.classList.toggle('a', !this.loop && this.loopA !== null);
+      this.setTip(this.btnLoop, this.loop ? 'Loop off' : this.loopA !== null ? 'Set loop end B' : 'Set loop start A', 'L');
+    }
+
+    // Copy the current frame to the clipboard and save it as a PNG (Downloads). Cross-origin and DRM video
+    // taint the canvas, so there's nothing to read there.
+    async snapshot() {
+      const v = this.video;
+      if (!(v.videoWidth > 0)) { this.toast('No picture to capture yet', { icon: 'camera' }); return; }
+      const c = this.doc.createElement('canvas');
+      c.width = v.videoWidth;
+      c.height = v.videoHeight;
+      let blob = null;
+      try {
+        c.getContext('2d').drawImage(v, 0, 0);
+        blob = await new Promise((res, rej) => { try { c.toBlob(res, 'image/png'); } catch (e) { rej(e); } });
+      } catch (e) { LOG('snapshot:', e && e.message); }
+      if (!blob) { this.toast('Snapshot unavailable for this video', { icon: 'camera' }); return; }
+      const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
+      const name = `PiP ${location.hostname.replace(/[^\w.-]+/g, '_') || 'video'} ${stamp} @${fmtTime(v.currentTime).replace(/:/g, '-')}.png`;
+      let copied = false;
+      try {
+        await this.win.navigator.clipboard.write([new this.win.ClipboardItem({ 'image/png': blob })]);
+        copied = true;
+      } catch (e) { LOG('snapshot clipboard:', e && e.message); }
+      const url = URL.createObjectURL(blob);
+      const a = h(this.doc, 'a', { href: url, download: name });
+      this.root.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      this.toast(copied ? 'Snapshot copied + saved' : 'Snapshot saved', { icon: 'camera' });
+    }
+
+    currentCorner() {
+      const { win } = this;
+      const s = win.screen;
+      const cx = win.screenX + win.outerWidth / 2, cy = win.screenY + win.outerHeight / 2;
+      return [cx < s.availLeft + s.availWidth / 2 ? 'l' : 'r', cy < s.availTop + s.availHeight / 2 ? 't' : 'b'];
+    }
+
+    // Pages can't move a PiP window themselves; the UI helper does it.
+    async snapCorner(hc, vc) {
+      if (this.mode !== 'pip') return;
+      const r = await Helper.ask({ fpip: 'pipMove', h: hc, v: vc, screen: this.screenRect() }, 2000);
+      if (!r || !r.ok) this.toast('Snapping needs the UI helper', { icon: 'pip' });
+    }
+
+    // Window width as a share of the screen, in the video's shape; the helper keeps it in its corner.
+    async sizePreset(frac) {
+      if (this.mode !== 'pip') return;
+      const { win } = this;
+      const ar = videoAspect(this.video) || win.innerWidth / win.innerHeight;
+      const sc = win.screen;
+      const size = fitSize(ar, Math.sqrt((sc.availWidth * frac) ** 2 / ar), sc.availWidth * 0.9, sc.availHeight * 0.9);
+      if (await this.resizeContent(size.w, size.h)) {
+        win.setTimeout(() => { this.lastContent = { w: win.innerWidth, h: win.innerHeight }; this.saveScale(); }, 300);
+      }
+    }
+
+    // —— Panels ——
+    panelOpen() {
+      return !!(this.speedPanel && (!this.speedPanel.hidden || !this.settingsPanel.hidden));
+    }
+
+    togglePanel(panel, force) {
+      const show = force ?? panel.hidden;
+      this.speedPanel.hidden = this.settingsPanel.hidden = true;
+      panel.hidden = !show;
+      this.chip.classList.toggle('open', !this.speedPanel.hidden);
+      this.btnGear.classList.toggle('open', !this.settingsPanel.hidden);
+      this.hideTip();
+      if (show) {
+        if (panel === this.settingsPanel) this.renderSettings();
+        this.updateRate();
+        this.showUi();
+      } else {
+        this.showUi();
+      }
+    }
+
+    closePanels() {
+      if (!this.panelOpen()) return;
+      this.togglePanel(this.speedPanel, false);
+    }
+
+    buildSpeedPanel() {
+      const d = this.doc;
+      this.speedVal = h(d, 'span', { class: 'acc' });
+      this.speedRange = h(d, 'input', { type: 'range', min: 0.25, max: 3, step: 0.05, 'aria-label': 'Playback speed' });
+      this.speedRange.addEventListener('input', () => { this.video.playbackRate = Number(this.speedRange.value); });
+      this.speedChips = RATES.map((r) => h(d, 'button', { text: `${fmtRate(r)}×`, onclick: () => this.setRate(r) }));
+      return h(d, 'div', { class: 'panel speed-panel', hidden: true, role: 'dialog', 'aria-label': 'Playback speed' },
+        h(d, 'div', { class: 'head' }, h(d, 'span', { text: 'Speed' }), this.speedVal),
+        h(d, 'div', { class: 'prow' }, this.speedRange),
+        h(d, 'div', { class: 'chips' }, this.speedChips),
+        h(d, 'span', { class: 'note', text: '[ ] step · \\ resets' }));
+    }
+
+    // Store one option, apply it to this player and save it (other tabs follow via chrome.storage.onChanged).
+    setOption(key, value) {
+      S = normalize({ ...S, [key]: value });
+      Store.set(SETTINGS_KEY, S);
+      this.applyLook(key);
+      if (!this.settingsPanel.hidden) this.renderSettings();
+    }
+
+    // Settings → this player (look, buttons, subtitles, fit).
+    applyLook(key) {
+      const r = this.root;
+      r.style.setProperty('--accent', S.accent);
+      r.style.setProperty('--fit', S.fit);
+      r.style.setProperty('--zoom', String(S.zoom / 100));
+      r.style.setProperty('--sub-size', String(S.subSize / 100));
+      r.style.setProperty('--sub-bg', String(S.subBg / 100));
+      r.style.setProperty('--sub-lift', String(S.subLift));
+      r.style.setProperty('--sub-color', S.subColor);
+      r.style.setProperty('--sub-font', S.subFont);
+      r.classList.toggle('compact', S.compact);
+      r.classList.toggle('notitle', !S.showTitle);
+      this.chip.hidden = !S.speedBtn;
+      this.btnLoop.hidden = !S.loopBtn;
+      this.btnShot.hidden = !S.snapshotBtn;
+      if (!S.loopBtn && (this.loop || this.loopA !== null)) { this.loop = null; this.loopA = null; this.updateLoop(); }
+      this.scope.querySelectorAll('.center .med').forEach((b, i) =>
+        this.setTip(b, `${i ? 'Forward' : 'Back'} ${S.seekInterval}s`, i ? '→' : '←'));
+      if (key === 'subOffset') this.captions.setOffset(S.subOffset);
+      if (key === 'subsBridge') this.captions.refresh();
+      if ((key === 'fit' || key === 'zoom') && this.canFit() && !this.aspectOk()) this.refitAspect();
+    }
+
+    // The gear panel (port of PiP Plus's settings.sys.mjs). Rebuilt on open and after each change.
+    renderSettings() {
+      const d = this.doc;
+      const p = this.settingsPanel;
+      const keepScroll = p.scrollTop;
+      const sec = (title, ...rows) => h(d, 'section', null, h(d, 'h4', { text: title }), ...rows);
+      // Only checkbox rows are <label>s: a label would forward clicks on its text to the first button inside.
+      const row = (label, ...kids) => h(d, 'div', { class: 'prow' }, h(d, 'span', { class: 'lbl', text: label }), ...kids);
+      const toggle = (label, key) => {
+        const inp = h(d, 'input', { type: 'checkbox' });
+        inp.checked = S[key];
+        inp.addEventListener('change', () => this.setOption(key, inp.checked));
+        return h(d, 'label', { class: 'prow' }, h(d, 'span', { class: 'lbl', text: label }), inp);
+      };
+      const slider = (label, key, unit = '') => {
+        const s = SCHEMA[key];
+        const inp = h(d, 'input', { type: 'range', min: s.min, max: s.max, step: s.step });
+        inp.value = String(S[key]);
+        const val = h(d, 'span', { class: 'val', text: `${S[key]}${unit}` });
+        inp.addEventListener('input', () => { val.textContent = `${inp.value}${unit}`; });
+        inp.addEventListener('change', () => this.setOption(key, Number(inp.value)));
+        return row(label, inp, val);
+      };
+      const segmented = (label, key, options) => row(label, h(d, 'span', { class: 'seg' }, options.map(([v, text]) =>
+        h(d, 'button', { class: S[key] === v ? 'on' : null, text, onclick: (e) => { e.preventDefault(); this.setOption(key, v); } }))));
+      const swatches = (label, key, colors) => row(label, h(d, 'span', { class: 'swatches' }, colors.map((c) =>
+        h(d, 'button', { class: S[key] === c ? 'on' : null, 'aria-label': c, style: `background:${c}`,
+          onclick: (e) => { e.preventDefault(); this.setOption(key, c); } }))));
+      const font = h(d, 'select', { 'aria-label': 'Subtitle font' }, FONTS.map(([v, text]) => h(d, 'option', { value: v, text })));
+      font.value = S.subFont;
+      font.addEventListener('change', () => this.setOption('subFont', font.value));
+      const offset = slider('Sync offset (ms)', 'subOffset');
+      const pip = this.mode === 'pip';
+
+      p.replaceChildren(
+        sec('Subtitles',
+          toggle('Page subtitles in PiP', 'subsBridge'),
+          slider('Size', 'subSize', '%'),
+          slider('Background', 'subBg', '%'),
+          slider('Raise', 'subLift'),
+          offset,
+          h(d, 'span', { class: 'note', text: 'Offset applies when the subtitle file could be read.' }),
+          row('Font', font),
+          swatches('Color', 'subColor', SUB_COLORS)),
+        sec('Video',
+          segmented('Fit', 'fit', [['contain', 'Fit'], ['cover', 'Fill'], ['fill', 'Stretch']]),
+          slider('Zoom', 'zoom', '%')),
+        sec('Controls',
+          segmented('Skip', 'seekInterval', SKIPS.map((s) => [s, `${s}s`])),
+          toggle('Wheel = volume', 'wheel'),
+          h(d, 'span', { class: 'note', text: 'Shift+wheel seeks 5 s.' }),
+          toggle('Double-click sides to skip', 'dblSeek'),
+          toggle('Compact controls', 'compact'),
+          toggle('Show page title', 'showTitle'),
+          toggle('Speed button', 'speedBtn'),
+          toggle('A-B loop button', 'loopBtn'),
+          toggle('Snapshot button', 'snapshotBtn')),
+        pip ? sec('Window',
+          row('Snap', h(d, 'span', { class: 'snapgrid' }, [['t', 'l'], ['t', 'r'], ['b', 'l'], ['b', 'r']].map(([vc, hc]) =>
+            h(d, 'button', { 'aria-label': `Snap ${vc === 't' ? 'top' : 'bottom'} ${hc === 'l' ? 'left' : 'right'}`,
+              onclick: (e) => { e.preventDefault(); this.snapCorner(hc, vc); } })))),
+          row('Size', h(d, 'span', { class: 'seg' }, SIZE_PRESETS.map(([text, f]) =>
+            h(d, 'button', { text, onclick: (e) => { e.preventDefault(); this.sizePreset(f); } })))),
+          h(d, 'span', { class: 'note', text: 'Ctrl+Arrows snap to edges. Needs the UI helper.' })) : null,
+        sec('Look', swatches('Accent', 'accent', ACCENTS)),
+        h(d, 'div', { class: 'foot' },
+          h(d, 'button', { text: 'Reset', onclick: () => {
+            const keep = {};
+            for (const k of ['autoPip', 'exitOnReturn', 'requireAudio', 'autoDelay', 'preferDocumentPip', 'rememberPlacement',
+              'pauseOnClose', 'captionsOnByDefault', 'minDuration', 'minWidth', 'minHeight', 'position', 'opacity',
+              'shortcut', 'blacklist']) keep[k] = S[k];
+            S = normalize(keep);
+            Store.set(SETTINGS_KEY, S);
+            this.applyLook('subOffset');
+            this.captions.refresh();
+            this.renderSettings();
+          } })),
+        h(d, 'span', { class: 'note', text: 'Keys: ←/→ skip · [ ] speed · \\ 1× · L loop · S snapshot · C subtitles · ' +
+          'Z fill · F fullscreen · Shift+↑/↓ raise subtitles. Auto-PiP, blacklist and the hover button: right-click the ' +
+          'PiP button on the page.' }));
+      p.scrollTop = keepScroll;
     }
 
     toggleCaptions() {
-      this.captions.set(!this.captions.on);
+      this.captions.set(!this.captions.on, { user: true });
       this.toast(this.captions.on ? 'Captions on' : 'Captions off', { icon: 'cc' });
     }
 
@@ -1402,7 +2476,7 @@
     }
 
     hideUi() {
-      if (this.video.paused || this.seeking) return;
+      if (this.video.paused || this.seeking || this.panelOpen()) return;
       if (this.scope.querySelector('.top button:hover, .bar:hover, .center button:hover')) {
         this.hideTimer = this.win.setTimeout(() => this.hideUi(), CONTROLS_HIDE_MS);
         return;
@@ -1597,8 +2671,12 @@
 
     updateRate() {
       const r = this.video.playbackRate;
-      this.chip.hidden = Math.abs(r - 1) < 1e-3;
+      this.chip.classList.toggle('changed', Math.abs(r - 1) > 1e-3);
       this.chip.textContent = `${fmtRate(r)}×`;
+      if (!this.speedPanel) return;
+      this.speedVal.textContent = `${fmtRate(r)}×`;
+      if (this.scope.activeElement !== this.speedRange) this.speedRange.value = String(r);
+      this.speedChips.forEach((c, i) => c.classList.toggle('on', Math.abs(RATES[i] - r) < 1e-3));
     }
 
     updateTitle() {
@@ -1703,6 +2781,7 @@
         try { v.pause(); } catch (_) { /* ignore */ }
       }
       this.placeholder.remove();
+      v.removeAttribute('data-fpip-moved');
       if (this.host) {
         this.host.remove();
         const de = document.documentElement.style;
@@ -1872,6 +2951,7 @@
       if (this.host) return;
       const host = this.host = document.createElement('div');
       host.id = 'vivaldi-fpip-host';
+      host.style.setProperty('--accent', S.accent);
       this.root = host.attachShadow({ mode: 'closed' });
       const style = document.createElement('style');
       style.textContent = HOST_CSS;
@@ -2066,8 +3146,8 @@
                 check('rememberPlacement', 'Open PiP where I last left it (any monitor; needs UI helper)'),
                 check('pauseOnClose', 'Pause the video when the PiP window is closed'),
                 check('captionsOnByDefault', 'Turn captions on by default'),
-                num('captionScale', 'Caption size'),
-                num('seekInterval', 'Seek step (s)')),
+                num('seekInterval', 'Seek step (s)'),
+                h(d, 'p', { class: 'note', text: 'Look, subtitles, speed, loop, snapshot and window options: the ⚙ button in the PiP window.' })),
               h(d, 'div', { class: 'col' },
                 h(d, 'div', { class: 'title', text: 'Only offer PiP for videos' }),
                 num('minDuration', 'Longer than (s)'),
@@ -2101,10 +3181,10 @@
     .btn{all:unset;box-sizing:border-box;width:${BUTTON_SIZE}px;height:${BUTTON_SIZE}px;display:flex;align-items:center;justify-content:center;
       border-radius:8px;background:rgba(15,15,15,.85);border:1px solid rgba(255,255,255,.15);color:#fff;cursor:pointer;
       box-shadow:0 4px 12px rgba(0,0,0,.4);transition:background .15s,transform .15s,border-color .15s}
-    .btn:hover{background:#ef3939;border-color:#ef3939;transform:scale(1.05)}
+    .btn:hover{background:var(--accent,#8b7cff);border-color:var(--accent,#8b7cff);transform:scale(1.05)}
     .btn svg{width:20px;height:20px;fill:currentColor}
     .toast{position:fixed;bottom:40px;left:50%;transform:translate(-50%,20px);background:#222;color:#fff;padding:10px 20px;border-radius:4px;
-      border-left:4px solid #ef3939;opacity:0;transition:all .3s;pointer-events:none;box-shadow:0 5px 20px rgba(0,0,0,.4);
+      border-left:4px solid var(--accent,#8b7cff);opacity:0;transition:all .3s;pointer-events:none;box-shadow:0 5px 20px rgba(0,0,0,.4);
       font-size:14px;z-index:${Z_MAX}}
     .toast.show{opacity:1;transform:translate(-50%,0)}
     .modal{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:${Z_MAX};font-size:13px;color:#e0e0e0}
@@ -2128,28 +3208,28 @@
     .field > span:first-child{color:#ccc}
     .slider input{flex:1;min-width:80px}
     .val{width:32px;text-align:right;color:#aaa;font-variant-numeric:tabular-nums}
-    input[type=checkbox]{width:15px;height:15px;margin:0;accent-color:#ef3939;cursor:pointer;flex:none}
-    input[type=range]{accent-color:#ef3939}
+    input[type=checkbox]{width:15px;height:15px;margin:0;accent-color:var(--accent,#8b7cff);cursor:pointer;flex:none}
+    input[type=range]{accent-color:var(--accent,#8b7cff)}
     input[type=number],input[type=text],textarea{background:#2a2a2a;border:1px solid #444;color:#fff;padding:6px 8px;border-radius:4px;
       font:inherit;box-sizing:border-box}
     input[type=number]{width:90px}
     input[type=text]{width:150px}
     textarea{width:100%;resize:vertical;font-family:ui-monospace,Consolas,monospace}
-    input:focus,textarea:focus{outline:none;border-color:#ef3939}
-    .shortcut{text-align:center;font-weight:600;color:#ef3939;cursor:pointer}
-    .shortcut.recording{background:#ef3939;color:#fff;border-color:#ef3939}
+    input:focus,textarea:focus{outline:none;border-color:var(--accent,#8b7cff)}
+    .shortcut{text-align:center;font-weight:600;color:var(--accent,#8b7cff);cursor:pointer}
+    .shortcut.recording{background:var(--accent,#8b7cff);color:#fff;border-color:var(--accent,#8b7cff)}
     .grid{display:grid;grid-template-columns:repeat(3,26px);grid-template-rows:repeat(3,18px);gap:5px;background:#2a2a2a;padding:8px;
       border:1px solid #444;border-radius:6px;width:max-content;margin-bottom:12px}
     .cell{background:#444;border-radius:3px;cursor:pointer}
     .cell:hover{background:#666}
-    .cell.active{background:#ef3939}
+    .cell.active{background:var(--accent,#8b7cff)}
     .note{color:#888;font-size:12px;margin:10px 0 0}
     .foot{justify-content:flex-end;border-top:1px solid #333}
     .ver{margin-right:auto;color:#666;font-size:12px}
     .foot button{all:unset;cursor:pointer;padding:7px 18px;border-radius:4px;font-weight:600}
     .cancel{color:#aaa;border:1px solid #444}
     .cancel:hover{color:#fff;border-color:#666}
-    .save{background:#ef3939;color:#fff}
+    .save{background:var(--accent,#8b7cff);color:#fff}
     .save:hover{background:#d63030}
   `;
 
@@ -2160,6 +3240,7 @@
       Auto.unregister();
     }
     if (Hover.btn) Hover.btn.title = `Picture-in-picture${S.shortcut ? ` (${S.shortcut})` : ''} — right-click for settings`;
+    if (Hover.host) Hover.host.style.setProperty('--accent', S.accent);
   }
 
   // —— Init ——
@@ -2202,8 +3283,15 @@
       try {
         chrome.storage.onChanged.addListener((changes, areaName) => {
           if (areaName === 'local' && changes[SETTINGS_KEY]) {
+            const old = S;
             S = normalize(changes[SETTINGS_KEY].newValue);
             applySettings();
+            if (session && !session.restored) {
+              // Changed in another tab's player (or this one: then nothing differs and this is a no-op).
+              const key = ['subOffset', 'subsBridge'].find((k) => old[k] !== S[k]);
+              session.applyLook(key);
+              if (!session.settingsPanel.hidden) session.renderSettings();
+            }
           }
         });
       } catch (_) { /* ignore */ }

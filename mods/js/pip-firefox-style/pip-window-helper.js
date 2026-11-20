@@ -279,6 +279,18 @@
         return { ok: true };
       }
 
+      // Snap the PiP window to a corner of its screen (gear panel / Ctrl+Arrows).
+      case 'pipMove': {
+        const id = pipByTab.get(tab.id);
+        const s = msg.screen;
+        if (!id || !validRect(s) || !['l', 'r'].includes(msg.h) || !['t', 'b'].includes(msg.v)) return { ok: false };
+        const b = bounds.get(id) || (await chrome.windows.get(id));
+        const left = msg.h === 'l' ? s.left + 16 : s.left + s.width - b.width - 16;
+        const top = msg.v === 't' ? s.top + 16 : s.top + s.height - b.height - 16;
+        rememberBounds(await chrome.windows.update(id, { left: Math.round(left), top: Math.round(top) }));
+        return { ok: true };
+      }
+
       // The PiP window is closing: remember its monitor, position and size for next time.
       case 'pipClosed': {
         const id = pipByTab.get(tab.id);

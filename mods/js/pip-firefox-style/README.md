@@ -36,6 +36,17 @@ Firefox / Yandex-style picture-in-picture for Vivaldi:
   - The layout adapts to tiny windows.
   - The browser's own video controls are switched off while the video is in the player, so they don't show through.
 - Its own controls: play/pause, ±seek, progress bar, volume, playback speed, back to tab and close. The controls hide automatically.
+- **The PiP Plus player** (ported from the Firefox mod in `firefox-pip-fix`). It has the same look and options:
+  - Accent-colored play button, round glass buttons, compact mode, and an accent color you pick.
+  - **Speed panel:** click the `1×` button for a 0.25–3× slider and presets. Use `[` `]` to step and `\` to reset.
+  - **A-B loop:** `L` sets A, then B, then clears. The loop region shows on the timeline.
+  - **Snapshot:** `S` copies the current frame to the clipboard and saves a PNG. It isn't available for cross-origin or DRM video.
+  - **Double-click the left or right 30 %** of the window to skip. Shift+wheel seeks 5 s.
+  - **Window:** snap to corners with the panel or Ctrl+Arrows, and size presets S/M/L/XL, both through the UI helper.
+  - **Video:** Fit, Fill (crop) or Stretch, and zoom up to 200 %.
+  - **Subtitles:** size, background, raise (or Shift+↑/↓), font and color.
+  - **Page subtitles in PiP:** sites with no subtitle tracks and no built-in rule get PiP Plus's subtitle core. It finds captions the player draws in HTML (JW Player, Playerjs, Kodik, custom players) or the `.vtt`/`.srt`/`.ass` files the page downloaded. A sync offset is available when the file could be read. Real subtitle tracks and the YouTube/Netflix/Prime/Disney+ rules still come first.
+  - **⚙ settings panel** inside the PiP window. Changes apply right away and reach other tabs' PiP windows.
 - A hover button on videos, like stock Vivaldi. **Right-click it for settings.** `Alt+P` toggles PiP for the best video on the page.
 - **Works in extension pages too.** Some extensions play video in their own tab (a `chrome-extension://` page). Vivaldi never injects its PiP component there, so those videos normally get no PiP at all. The UI helper injects the mod into those pages itself, once a page has a video, so you get the same button, auto-PiP on tab switch, captions and fullscreen. Needs the UI helper.
 
@@ -82,23 +93,40 @@ The page's DevTools console, with Verbose shown, logs which route was used: `bro
 | --- | --- |
 | Space / K / click | Play / pause |
 | ← / → | Seek back / forward (step set in settings) |
-| ↑ / ↓ / mouse wheel | Volume (the wheel over the seek bar seeks ±5 s) |
+| ↑ / ↓ / mouse wheel | Volume (the wheel over the seek bar, or Shift+wheel, seeks ±5 s) |
 | M | Mute |
 | C | Captions on/off |
-| < / > (Shift+, / Shift+.) | Slower / faster (0.25×–3×); click the speed chip to reset |
+| Shift+↑ / Shift+↓ | Raise / lower subtitles |
+| [ / ] or < / > | Slower / faster (0.25×–3×) |
+| \ | Speed back to 1× |
+| L | A-B loop: set A, set B, clear |
+| S | Snapshot (clipboard + PNG) |
+| Ctrl+Arrows | Snap the PiP window to a screen edge (needs the UI helper) |
+| Double-click left / right 30 % | Skip back / forward |
 | , / . (while paused) | Previous / next frame |
 | 0–9 | Jump to 0 %–90 % |
 | Home / End | Start / end |
 | Z | Zoom to fill / fit |
 | F / double-click | Fullscreen on the monitor the PiP window is on; press again to go back to PiP |
-| Esc (in fullscreen) | Back to PiP |
+| Esc | Close an open panel; in fullscreen, back to PiP |
 
-## Settings (right-click the hover button)
+## Settings
 
+There are two places, and both save to the same settings.
+
+**⚙ in the PiP window** (player options, as in PiP Plus):
+- Subtitles: page subtitles on/off, size, background, raise, sync offset, font, color
+- Video: fit, zoom
+- Controls: skip step (5/10/15/30 s), wheel volume, double-click to skip, compact, page title, and the speed, loop and snapshot buttons
+- Window: snap to a corner, size presets
+- Look: accent color
+- Reset restores these player options. It doesn't touch the right-click settings.
+
+**Right-click the hover button** (page and behaviour options):
 - Auto-PiP on tab switch, close on return, only for videos with sound, fallback delay
 - Enhanced window on/off. Off means native PiP, as before.
 - Open PiP where you last left it (on by default; needs the UI helper)
-- Pause when the PiP window is closed, captions on by default, caption size, seek step
+- Pause when the PiP window is closed, captions on by default, seek step
 - Minimum video duration and size for the button and auto-PiP
 - Button position (grid), opacity and toggle shortcut
 - Blacklist: one entry per line, matched against the domain and path, e.g. `youtube.com/shorts`
@@ -124,6 +152,12 @@ Player UI and window shape, tested in an extension page with generated 16:9, 4:3
 Extension pages, tested with an unpacked extension that plays a video in its own tab: the mod is injected once the video appears; auto-PiP on tab switch, close on return, Alt+P, remembered position, and fullscreen with Esc back to PiP all work. In the test, Chromium didn't offer auto-PiP by itself (in that fresh profile it didn't for web pages either), so PiP opened through the tab-flip route described above.
 
 Vivaldi only injects this script into a page once the page creates a `<video>`. On sites like archive.org, which create the player after you click play, the hover button and Alt+P appear after playback starts.
+
+PiP Plus port, tested November 2026 on Vivaldi 8.3.4191.45 in a separate test profile, driven over DevTools with the `firefox-pip-fix` fixture pages:
+- Playerjs-style DOM captions (dom) and an SRT drawn on a canvas (file) both reached the PiP window.
+- A hidden native track still went the native-track route.
+- Checked: speed panel and keys, A-B loop (playback stayed inside the region), skip step, double-click to skip, Shift+wheel, every kind of gear-panel control, persistence, Reset, outside-click closing, and snapshot to the clipboard.
+- Not checked under automation: the snapshot PNG file (Vivaldi saves no downloads under DevTools control, not even from a normal page), and corner snapping and size presets (they need the UI helper).
 
 ## Notes and limitations
 
