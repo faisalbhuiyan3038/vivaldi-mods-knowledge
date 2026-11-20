@@ -1,0 +1,290 @@
+/* Halo: the chrome shrinks to an island; the page edge glows in the page's color.
+ * Built on Vivaldi's own auto-hide (.auto-hide-wrapper) and theme variables, so it follows
+ * your theme (light or dark), accent-from-page, density, UI zoom and layout settings.
+ * Works alone; Halo.js only adds the resting pill's page label. */
+
+#browser {
+  --halo-glow: var(--colorAccentBg);
+  --halo-on-glow: var(--colorAccentFg);
+  --halo-pick: var(--colorHighlightBg);      /* selection states: theme highlight, vivid on every page */
+  --halo-on-pick: var(--colorHighlightFg);
+  --halo-island: color-mix(in srgb, var(--colorBgDarker) 55%, #000);
+  --halo-raised: color-mix(in srgb, var(--colorFg) 9%, transparent);
+  --halo-line: color-mix(in srgb, var(--colorFg) 11%, transparent);
+  --halo-gap: 6px;
+  --halo-r: 16px;
+  --halo-pill: 999px;
+  --halo-shadow: 0 0 0 1px var(--halo-line), 0 14px 34px rgba(0, 0, 0, .45);
+  --halo-ease: cubic-bezier(.2, .8, .2, 1);
+}
+#browser.theme-light {
+  --halo-island: color-mix(in srgb, var(--colorBgLightIntense, var(--colorBg)) 92%, transparent);
+  --halo-shadow: 0 0 0 1px var(--halo-line), 0 14px 34px rgba(0, 0, 0, .16);
+}
+
+/* ---------- Page: rounded, inset, page-colored edge ---------- */
+#browser:not(.fullscreen, .popup) #webview-container {
+  padding: var(--halo-gap);
+}
+#browser:not(.fullscreen, .popup) #webpage-stack {
+  border-radius: var(--halo-r);
+  overflow: hidden;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--halo-glow) 90%, transparent),
+              0 0 22px -2px color-mix(in srgb, var(--halo-glow) 70%, transparent);
+  transition: box-shadow .5s var(--halo-ease);
+}
+
+/* ---------- Island: the top auto-hide wrapper (tabs + address) ---------- */
+#browser.auto-hide:not(.fullscreen) .auto-hide-wrapper.top {
+  left: max(64px, calc((100% - 1120px) / 2));
+  right: max(64px, calc((100% - 1120px) / 2));
+  width: auto;
+  top: 12px;
+  border-radius: 22px;
+  background: var(--halo-island) !important;
+  backdrop-filter: blur(24px) saturate(160%);
+  box-shadow: var(--halo-shadow);
+  padding: 2px 6px 4px;
+  anchor-name: --halo-top;
+}
+/* Floating bars sit further in, so tuck them further out (Vivaldi's .show rules still win when shown)
+   and widen the invisible hover bridge (::before) across the gap to the window edge. */
+#browser.auto-hide:not(.fullscreen) .auto-hide-wrapper.top:not(.show) { transform: translateY(calc(-100% - 60px)); }
+#browser.auto-hide:not(.fullscreen) .auto-hide-wrapper.bottom:not(.show) { transform: translateY(calc(100% + 60px)); }
+#browser.auto-hide:not(.fullscreen) .auto-hide-wrapper.left:not(.show) { transform: translateX(calc(-100% - 60px)); }
+#browser.auto-hide:not(.fullscreen) .auto-hide-wrapper.right:not(.show) { transform: translateX(calc(100% + 60px)); }
+#browser.auto-hide:not(.fullscreen) .auto-hide-wrapper.top.show::before { inset: -14px -16px 0; }
+#browser.auto-hide:not(.fullscreen) .auto-hide-wrapper.bottom.show::before { inset: 0 -14px -12px; }
+#browser.auto-hide:not(.fullscreen) .auto-hide-wrapper.left.show::before { inset: -16px 0 -16px -12px; }
+#browser.auto-hide:not(.fullscreen) .auto-hide-wrapper.right.show::before { inset: -16px -12px -16px 0; }
+
+.auto-hide-wrapper.top #header,
+.auto-hide-wrapper.top .tabbar-wrapper,
+.auto-hide-wrapper.top #tabs-tabbar-container,
+.auto-hide-wrapper.top .mainbar,
+.auto-hide-wrapper.top .toolbar-mainbar,
+.auto-hide-wrapper.top #titlebar {
+  background: transparent !important;
+  border: 0 !important;
+}
+
+/* Side rail (panels) and bottom bar get the same material */
+#browser.auto-hide:not(.fullscreen) .auto-hide-wrapper.left,
+#browser.auto-hide:not(.fullscreen) .auto-hide-wrapper.right {
+  top: 12px;
+  bottom: 12px;
+  height: auto;
+  margin-inline: 6px;
+  border-radius: 22px;
+  background: var(--halo-island) !important;
+  backdrop-filter: blur(24px) saturate(160%);
+  box-shadow: var(--halo-shadow);
+  transition-property: transform, top, bottom;
+}
+/* Make room for the top island / bottom bar while they are out. Anchors track their real height
+   (bookmark bar, stack substrip, density...); the fallbacks apply where anchor() is unsupported. */
+#browser.auto-hide:not(.fullscreen):has(> .auto-hide-wrapper.top.show) > .auto-hide-wrapper:is(.left, .right) {
+  top: calc(anchor(--halo-top bottom, 100px) + 8px);
+}
+#browser.auto-hide:not(.fullscreen):has(> .auto-hide-wrapper.bottom.show) > .auto-hide-wrapper:is(.left, .right) {
+  bottom: calc(anchor(--halo-bottom top, 56px) + 8px);
+}
+/* round the rail's contents instead of clipping the wrapper (panel popups must not be clipped) */
+.auto-hide-wrapper:is(.left, .right) > * { border-radius: inherit; }
+.auto-hide-wrapper:is(.left, .right) #panels-container,
+.auto-hide-wrapper:is(.left, .right) #panels,
+.auto-hide-wrapper:is(.left, .right) #switch { background: transparent !important; }
+#browser.auto-hide:not(.fullscreen) .auto-hide-wrapper.bottom {
+  left: auto;
+  right: 12px;
+  width: auto;
+  max-width: calc(100% - 24px); /* long status text has a huge min-content width */
+  bottom: 12px;
+  border-radius: var(--halo-pill);
+  background: var(--halo-island) !important;
+  backdrop-filter: blur(24px) saturate(160%);
+  box-shadow: var(--halo-shadow);
+  padding-inline: 8px;
+  anchor-name: --halo-bottom;
+}
+/* Address bar (or tabs) at the bottom: the bottom bar is a full island, not a status pill */
+#browser.auto-hide:not(.fullscreen) .auto-hide-wrapper.bottom:has(.mainbar, #tabs-tabbar-container) {
+  left: max(64px, calc((100% - 1120px) / 2));
+  right: max(64px, calc((100% - 1120px) / 2));
+  max-width: none;
+  border-radius: 22px;
+  padding: 4px 6px 2px;
+}
+.auto-hide-wrapper.bottom .mainbar,
+.auto-hide-wrapper.bottom .toolbar-mainbar,
+.auto-hide-wrapper.bottom .tabbar-wrapper,
+.auto-hide-wrapper.bottom #tabs-tabbar-container { background: transparent !important; border: 0 !important; }
+.auto-hide-wrapper.bottom #footer,
+.auto-hide-wrapper.bottom .toolbar-statusbar { background: transparent !important; border: 0 !important; }
+
+/* Resting pill (element added by Halo.js). Hidden while the island is out or in fullscreen. */
+#halo-pill {
+  position: fixed;
+  top: 9px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 10;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  max-width: 260px;
+  height: 26px;
+  padding: 0 14px 0 11px;
+  border-radius: var(--halo-pill);
+  background: var(--halo-island);
+  box-shadow: var(--halo-shadow);
+  color: var(--colorFg);
+  font: 600 12px/1 var(--sansSerifFont, system-ui), system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity .2s var(--halo-ease), scale .25s var(--halo-ease);
+}
+#halo-pill::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--halo-glow);
+  box-shadow: 0 0 8px var(--halo-glow);
+}
+#halo-pill span { overflow: hidden; text-overflow: ellipsis; }
+#browser.auto-hide:not(.fullscreen, .popup) > #halo-pill { display: flex; }
+#browser:has(> .auto-hide-wrapper.top.show) > #halo-pill { opacity: 0; scale: .8; }
+
+/* ---------- Tabs ---------- */
+#browser .tab-position .tab {
+  border-radius: var(--halo-pill);
+  transition: background-color .2s var(--halo-ease), box-shadow .2s var(--halo-ease);
+}
+#browser .tab-position .tab:not(.active) { background: transparent; }
+#browser .tab-position .tab:not(.active):hover { background: var(--halo-raised); }
+#browser .tab-position .tab.active {
+  background: color-mix(in srgb, var(--halo-glow) 22%, transparent);
+  color: var(--colorFg);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--halo-glow) 70%, transparent);
+}
+
+/* ---------- Address field & toolbar buttons ---------- */
+#browser .UrlBar-AddressField {
+  border-radius: var(--halo-pill);
+  background: var(--halo-raised);
+  border-color: transparent;
+}
+#browser .UrlBar-AddressField:focus-within {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--halo-glow) 75%, transparent);
+}
+#browser .toolbar .ToolbarButton-Button { border-radius: var(--halo-pill); }
+
+/* ---------- DOM popups: address dropdown, Quick Commands, toolbar menus ----------
+   Never put backdrop-filter/filter/transform/overflow on popup *containers*: Vivaldi positions popup
+   content with position:fixed inside 0x0 anchors (e.g. #modal-bg.qc-modal), and those properties
+   would re-anchor and clip it (this is what hid Quick Commands in v1). Style the visible box only. */
+#browser .OmniDropdown,
+#browser .button-popup,
+#browser .menu,
+#browser .quick-command-container {
+  border-radius: 20px !important;
+  border-color: var(--halo-line) !important;
+  background-color: var(--halo-island);
+  box-shadow: var(--halo-shadow);
+}
+#browser .OmniDropdown { overflow: hidden; } /* verified: no fixed-position children */
+#browser .modal-wrapper:has(> .quick-command-container) { opacity: 1; background: transparent; } /* stock is 0.91: text bled through */
+#browser .quick-command-container .quick-commands { background: transparent; }
+#browser .OmniDropdown .OmniLinkItem { border-radius: 12px; margin-inline: 6px; }
+#browser .OmniDropdown .OmniLinkItem--Highlighted,
+#browser .quick-command.selected,
+#browser .quick-command:hover {
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--halo-glow) 26%, transparent);
+}
+
+/* ---------- Settings ---------- */
+.vivaldi-settings, .vivaldi-settings .settings-content { background: var(--colorBg); }
+.vivaldi-settings .settings-sidebar { background: transparent; padding-top: 8px; }
+.vivaldi-settings .settings-search {
+  border-radius: var(--halo-pill);
+  background: var(--halo-raised);
+  border-color: transparent;
+  padding-inline: 14px;
+}
+.vivaldi-settings .tree-row {
+  border-radius: var(--halo-pill);
+  margin: 1px 8px;
+  padding-inline: 8px;
+}
+.vivaldi-settings .tree-row:hover { background: var(--halo-raised); }
+/* .category-selected = the open section; .tree-row-selected = keyboard selection */
+.vivaldi-settings .tree-row.tree-row-selected { background: transparent; box-shadow: inset 0 0 0 1.5px var(--halo-pick); }
+.vivaldi-settings .tree-row:has(.category-selected) {
+  background: var(--halo-pick);
+  color: var(--halo-on-pick);
+  font-weight: 700;
+}
+.vivaldi-settings .tree-row .button-category.category-selected { background: transparent; color: inherit; }
+.vivaldi-settings .settings-content h2 {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  text-transform: none;
+  border: 0;
+}
+.vivaldi-settings .settings-content h3 { font-weight: 700; }
+.vivaldi-settings .setting-group {
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--colorFg) 4%, transparent);
+  box-shadow: inset 0 0 0 1px var(--halo-line);
+  padding: 14px 18px;
+  margin-bottom: 14px;
+}
+.vivaldi-settings .setting-group .setting-group { background: transparent; box-shadow: none; padding: 0; }
+.vivaldi-settings p.info { color: var(--colorFgFaded); }
+.vivaldi-settings select,
+.vivaldi-settings input[type="text"],
+.vivaldi-settings input[type="number"],
+.vivaldi-settings input[type="url"],
+.vivaldi-settings button:not(.selectbox) {
+  border-radius: var(--halo-pill);
+}
+.vivaldi-settings .selectbox { border-radius: 14px; }
+.vivaldi-settings .selectbox[aria-checked="true"],
+.vivaldi-settings .selectbox.selected { box-shadow: 0 0 0 2px var(--halo-pick); }
+
+/* Checkboxes become switches (Vivaldi already renders them with appearance:none) */
+#browser input[type="checkbox"]:not(.no-halo) {
+  width: 34px;
+  height: 20px;
+  border-radius: var(--halo-pill);
+  border: 0;
+  background: color-mix(in srgb, var(--colorFg) 18%, transparent)
+              radial-gradient(circle, #fff 6.5px, transparent 7.5px) no-repeat;
+  background-size: 20px 20px;
+  background-position: 0 0;
+  transition: background-position .2s var(--halo-ease), background-color .2s var(--halo-ease);
+}
+#browser input[type="checkbox"]:not(.no-halo):checked {
+  background-color: var(--halo-pick);
+  background-image: radial-gradient(circle, var(--halo-on-pick) 6.5px, transparent 7.5px);
+  background-position: 14px 0;
+}
+#browser input[type="checkbox"]:not(.no-halo)::before,
+#browser input[type="checkbox"]:not(.no-halo)::after { display: none; }
+#browser input[type="checkbox"]:not(.no-halo):focus-visible,
+#browser input[type="radio"]:focus-visible { outline: 2px solid var(--halo-pick); outline-offset: 2px; }
+#browser input[type="radio"]:checked {
+  background: var(--halo-on-pick);
+  box-shadow: inset 0 0 0 5px var(--halo-pick);
+}
+#browser input[type="range"] { accent-color: var(--halo-pick); }
+
+@media (prefers-reduced-motion: reduce) {
+  /* only Halo's own transitions; Vivaldi's auto-hide manages its own */
+  #halo-pill, #browser #webpage-stack, #browser .tab-position .tab,
+  #browser input[type="checkbox"] { transition: none !important; }
+}

@@ -1,0 +1,40 @@
+# vh: live Vivaldi UI harness
+
+Drives a real Vivaldi over the Chrome DevTools Protocol so you (or an agent) can inspect the UI, inject CSS and JS live, and take screenshots, all without patching any files. Zero dependencies; needs Node 22+ for the global `WebSocket`.
+
+```
+node vh.mjs launch [profileDir]      # sandboxed Vivaldi on :9333 (separate profile, your real one is untouched)
+node vh.mjs targets                  # window.html (browser UI) is an "app" target
+node vh.mjs eval "<js>" [target]     # run JS in the UI, prints JSON
+node vh.mjs css  my.css [target]     # inject/replace <style id="vh-live"> live
+node vh.mjs js   my.js  [target]     # run a JS file
+node vh.mjs shot out.png [target]    # PNG of the UI (web content shows blank)
+node vh.mjs mouse <x> <y> [move|left|right]
+node vh.mjs key <Key> <vkCode>       # renderer-level only; Vivaldi's global shortcuts (F2…) are not triggered
+powershell -File winshot.ps1 out.png # whole Vivaldi window *with* web content, even when covered or minimized
+powershell -File winkey.ps1 113      # REAL key press (F2) through Vivaldi's native shortcut path; 27 = Esc, 115 = F4
+```
+
+`vh.mjs` also exports `connect`, `evaluate`, `injectCss` and `list` for scripts (see `mods/js/halo/test-halo.mjs`).
+
+Gotchas:
+- **Shortcuts.** Vivaldi's keyboard shortcuts arrive from the browser process (`tabsPrivate.onKeyboardShortcut`), so CDP and DOM key events never trigger them. Use `winkey.ps1`. Windows sometimes refuses the focus handoff, so retry.
+- **Panels.** They only open on trusted input. Use a CDP `Input.dispatchMouseEvent` click, not `element.click()`.
+- **Popups.** A `backdrop-filter`, `filter` or `transform` on any ancestor re-anchors Vivaldi's `position:fixed` popups. Quick Commands, for example, sits inside a 0×0 `#modal-bg`, so such a rule makes it vanish.
+
+Tips: synthetic input does not trigger auto-hide's edge reveal, so force states with `classList.add('show')` on `.auto-hide-wrapper.*` before a screenshot. Prefs: `vivaldi.prefs.set({path, value})` (for example `vivaldi.auto_hide.enabled`, `vivaldi.theme.schedule.o_s` to force a light or dark theme).
+
+`target` is a substring of the target URL and defaults to `window.html`. Env: `VH_PORT`, `VIVALDI_EXE`.
+
+## What it can and can't reach (verified on 8.3.4191.47)
+
+| Surface | Where it lives | Stylable |
+|---|---|---|
+| Tabs, toolbars, address bar, panels, status bar | `window.html` DOM | CSS/JS |
+| Settings (`vivaldi://settings`) | also `window.html`, `.vivaldi-settings` | CSS/JS |
+| Context menus, main menu | **native Chromium views menus** (separate OS windows) | Only through theme colors and the `vivaldi.menu.compact` / `vivaldi.menu.icon_type` prefs |
+| Web page content | separate renderer surface (blank in `shot`) | No (out of scope) |
+
+To capture a native menu, take an OS-level screenshot instead (`System.Drawing` `CopyFromScreen`). `winshot.ps1` won't show it, because menus are separate windows.
+
+The sandbox still loads whatever the patcher has injected into the install's `window.html`, so new mods are tested alongside your existing ones.
