@@ -34,6 +34,7 @@ _template/               copy this to start a new mod
 | [fav-dock](mods/js/fav-dock/README.md) | Arc-like favorites dock |
 | [halo](mods/js/halo/README.md) | Full UI theme: chrome folds into a floating island, page edge glows in the page's color, restyled Settings |
 | [tab-manager](mods/js/tab-manager/README.md) | Tab board across all workspaces |
+| [tab-overview](mods/js/tab-overview/README.md) | Full-screen tab overview: thumbnail cards grouped by stack, type to filter |
 | [workspace-theme-switcher](mods/js/workspace-theme-switcher/README.md) | A theme per workspace |
 | [auto-hide-panel](mods/js/auto-hide-panel/README.md) | Panels open on hover |
 | [interaction-feedback](mods/js/interaction-feedback/README.md) | Gesture trails, tiled-tab indicators |

@@ -1,0 +1,155 @@
+/* Tab Overview. Lives inside #browser, so every color follows the Vivaldi theme. */
+#tab-overview {
+  --tov-card: 232px;
+  --tov-sel: var(--colorHighlightBg, Highlight);
+  --tov-line: color-mix(in srgb, var(--colorFg, CanvasText) 12%, transparent);
+  position: fixed;
+  inset: 0;
+  z-index: 2147483600;
+  display: flex;
+  flex-direction: column;
+  background: color-mix(in srgb, var(--colorBgIntense, Canvas) 94%, transparent);
+  backdrop-filter: blur(24px) saturate(1.2);
+  color: var(--colorFg, CanvasText);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+/* Header: search pill, count, key hints */
+.tov-head { display: flex; align-items: center; gap: 16px; padding: 22px clamp(20px, 4vw, 56px) 6px; }
+.tov-search { position: relative; flex: 0 1 460px; }
+.tov-search::before {
+  content: "";
+  position: absolute;
+  left: 15px;
+  top: 50%;
+  width: 15px;
+  height: 15px;
+  translate: 0 -50%;
+  background: currentColor;
+  opacity: .55;
+  mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='7' cy='7' r='5' fill='none' stroke='black' stroke-width='1.8'/><path d='M11 11l3.5 3.5' stroke='black' stroke-width='1.8' stroke-linecap='round'/></svg>") center / contain no-repeat;
+}
+#tab-overview .tov-filter {
+  width: 100%;
+  height: 42px;
+  box-sizing: border-box;
+  padding: 0 16px 0 40px;
+  border-radius: 999px;
+  border: 1px solid var(--tov-line);
+  background: var(--colorBg, Field);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+#tab-overview .tov-filter::placeholder { color: inherit; opacity: .5; }
+#tab-overview .tov-filter:focus { border-color: var(--tov-sel); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tov-sel) 28%, transparent); }
+.tov-count { opacity: .6; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tov-hint { margin-left: auto; display: flex; gap: 16px; font-size: 12px; opacity: .65; white-space: nowrap; }
+.tov-hint kbd {
+  font: inherit;
+  font-size: 11px;
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--tov-line);
+  background: color-mix(in srgb, var(--colorFg, CanvasText) 8%, transparent);
+}
+@media (max-width: 900px) { .tov-hint { display: none; } }
+
+/* Grid: loose cards and stack islands share one column grid, so every card lines up. */
+.tov-body { flex: 1; overflow: auto; padding: 44px clamp(20px, 4vw, 56px) 40px; }
+.tov-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--tov-card), 1fr));
+  gap: 54px 30px;
+  align-items: start;
+}
+.tov-stack {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: subgrid;
+  row-gap: 26px;
+}
+.tov-stack::before {
+  content: "";
+  position: absolute;
+  inset: -34px -12px -12px;
+  z-index: -1;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--g) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--g) 40%, transparent);
+}
+.tov-stack-head {
+  position: absolute;
+  top: -28px;
+  left: 2px;
+  right: 2px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.tov-stack-head::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--g); box-shadow: 0 0 0 3px color-mix(in srgb, var(--g) 28%, transparent); }
+.tov-stack-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tov-stack-count { padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 600; background: color-mix(in srgb, var(--g) 30%, transparent); }
+
+/* Cards */
+.tov-card {
+  position: relative;
+  min-width: 0;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--colorBg, Canvas);
+  box-shadow: 0 0 0 1px var(--tov-line), 0 1px 3px rgb(0 0 0 / .18);
+  cursor: pointer;
+  transition: translate .18s cubic-bezier(.2, .8, .2, 1), box-shadow .18s;
+}
+.tov-stack .tov-card { background: color-mix(in srgb, var(--g) 9%, var(--colorBg, Canvas)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--g) 30%, transparent), 0 1px 3px rgb(0 0 0 / .18); }
+.tov-card:hover { translate: 0 -3px; box-shadow: 0 0 0 1px var(--tov-line), 0 12px 28px rgb(0 0 0 / .3); }
+.tov-card[aria-current="page"] { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--tov-sel) 60%, transparent), 0 1px 3px rgb(0 0 0 / .18); }
+.tov-card[aria-selected="true"] { translate: 0 -3px; box-shadow: 0 0 0 2.5px var(--tov-sel), 0 12px 28px rgb(0 0 0 / .3); }
+.tov-frame { position: relative; aspect-ratio: var(--tov-ratio, 1.6); border-radius: 9px; overflow: clip; background: var(--colorBgLight, rgb(128 128 128 / .15)); }
+.tov-shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.tov-shot[hidden] { display: none; }
+.tov-placeholder { position: absolute; inset: 0; display: grid; place-items: center; font-size: 30px; font-weight: 600; opacity: .55; }
+.tov-placeholder img { width: 32px; height: 32px; }
+.tov-label { display: flex; align-items: center; gap: 8px; padding: 8px 4px 3px; }
+.tov-icon { flex: none; width: 16px; height: 16px; }
+.tov-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tov-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(0 0 0 / .55);
+  color: #fff;
+  opacity: 0;
+  scale: .8;
+  cursor: pointer;
+  transition: opacity .12s, scale .12s, background-color .12s;
+}
+.tov-close::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><path d='M1.5 1.5l7 7m0-7l-7 7' stroke='black' stroke-width='1.6' stroke-linecap='round'/></svg>") center / contain no-repeat;
+}
+.tov-card:is(:hover, [aria-selected="true"]) .tov-close, .tov-close:focus-visible { opacity: .9; scale: 1; }
+.tov-close:hover { opacity: 1; background: #d93f3f; }
+.tov-close:focus-visible { outline: 2px solid var(--tov-sel); }
+.tov-empty { grid-column: 1 / -1; margin: 40px 0; text-align: center; opacity: .6; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tov-card, .tov-close, .tov-filter { transition: none; }
+}
