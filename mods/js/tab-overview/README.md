@@ -1,0 +1,43 @@
+# Tab Overview
+
+Every tab in the current workspace as a live thumbnail card, with tab stacks shown as colored islands. Type to filter, arrows and Enter to jump, Delete to close, Esc to leave.
+
+| | |
+|---|---|
+| **Type** | JS mod + CSS |
+| **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (live, through `tools/harness`) |
+| **Author** | Faisal Bhuiyan |
+| **Upstream** | Port of the Tab Overview in the Lumen kit for Firefox |
+
+## What it does
+
+- **Open.** Press `Ctrl+Alt+O` (the `KEY` constant in `TabOverview.js`) from anywhere, a web page included. Press it again to close.
+- **Stacks.** Each tab stack is a tinted island with its name and tab count, in the stack's own color. Stacks without a color get a stable color of their own, so neighbours never match. Loose tabs sit on the same grid, outside any island.
+- **Thumbnails.** Vivaldi's cached thumbnail shows at once, then every loaded tab is re-captured, so the cards are current. Cards take the window's shape, so nothing is cropped.
+- **Keys.** Arrows move (up and down go to the nearest card in the next row, across stacks), Enter opens, Delete closes the tab (when the search box is empty), Esc leaves. Typing filters by title, URL or stack name.
+- **Mouse.** Click a card to jump to it, the ✕ to close the tab, or the background to leave.
+- **Theme.** All colors come from Vivaldi's theme variables, so it follows dark, light and custom themes. `prefers-reduced-motion` turns the animations off.
+
+## Install
+
+1. Copy `TabOverview.js` into the patcher's `js/` folder and `TabOverview.css` into its `css/` folder.
+2. Run `python tools/patcher/vivaldi_patcher.py patch`, then restart Vivaldi. Run it again after each Vivaldi update.
+
+Manual install and mod managers: [docs/getting-started/js-mods.md](../../../docs/getting-started/js-mods.md).
+
+## Options
+
+| Where | Default | What it does |
+|---|---|---|
+| `KEY` in `TabOverview.js` | `ctrl+alt+o` | Shortcut that toggles the overview. Use a combo that is free in **Settings → Keyboard** (`ctrl+shift+e`, for example, already opens Extensions). On layouts where Ctrl+Alt is AltGr, pick another. |
+
+## How it works
+
+- **Shortcut.** With a web page focused, key presses never reach Vivaldi's UI document. Vivaldi forwards them through `vivaldi.tabsPrivate.onKeyboardShortcut` instead, so the mod listens there (filtered to its own window) and to DOM `keydown` for when focus is in the UI.
+- **Thumbnails.** `chrome.tabs.captureVisibleTab` is refused in the UI (no `activeTab` permission). `vivaldi.thumbnails.captureTab` works for background tabs too. It crops to fill the size you ask for, so the mod asks for the tab's own aspect ratio.
+- **Stacks.** Read from each tab's `vivExtData` (`group`, `fixedGroupTitle`, `groupColor`). Islands use CSS subgrid, so their cards line up with the loose ones.
+
+## Known issues
+
+- Unloaded (discarded) tabs keep Vivaldi's cached thumbnail, which can be old, or show their favicon.
+- The overview is a snapshot: tabs opened or closed elsewhere while it is open appear the next time you open it.
