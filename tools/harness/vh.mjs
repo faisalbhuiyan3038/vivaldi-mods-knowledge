@@ -54,7 +54,9 @@ const isCli = import.meta.url === pathToFileURL(process.argv[1] || '').href;
 if (isCli) switch (cmd) {
   case 'launch': {
     const prof = a1 || join(tmpdir(), 'vh-profile'); mkdirSync(prof, { recursive: true });
-    spawn(EXE, [`--remote-debugging-port=${PORT}`, `--user-data-dir=${prof}`, '--no-first-run', '--no-default-browser-check', '--window-size=1400,900'], { detached: true, stdio: 'ignore' }).unref();
+    spawn(EXE, [`--remote-debugging-port=${PORT}`, `--user-data-dir=${prof}`, '--no-first-run', '--no-default-browser-check', '--window-size=1400,900',
+      // Keep drawing when other windows cover it: an occluded window reports "hidden" and Vivaldi stops rendering tabs.
+      '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'], { detached: true, stdio: 'ignore' }).unref();
     for (let i = 0; i < 20; i++) { try { await list(); console.log(`up on :${PORT}, profile ${prof}`); process.exit(0); } catch { await new Promise(r => setTimeout(r, 500)); } }
     throw new Error('Vivaldi did not come up');
   }

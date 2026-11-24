@@ -1,0 +1,205 @@
+/* Prism: the frame takes the site's colour; tabs are glass pills, navigation buttons are round
+ * bubbles, the address bar is a pill and the page floats with rounded corners.
+ * A port of Lumen's Prism concept (firefox-mods-knowledge/mods/kits/lumen, docs/05-concept-spec.md).
+ * Tokens are Lumen's, 1:1. The site colour is Vivaldi's own "Accent from page" (--colorAccentBg).
+ * Don't combine with Halo: both restyle the same surfaces. */
+
+/* ---------- Tokens ---------- */
+#browser {
+  --prism-accent: #8b7bff;   /* used when the site colour is grey (Lumen: chroma < .045) */
+  --prism-gap: 10px;
+  --prism-r: 14px;
+
+  /* Site colour clamped in OKLCH (L .46–.62, C .08–.17) so white text stays readable; greys → accent.
+     --prism-on is 1 for a colourful site colour and 0 for a grey one. */
+  --prism-site: var(--colorAccentBg);
+  --prism-tint: oklch(from var(--prism-site)
+      calc(clamp(.46, l, .62) * clamp(0, (c - .045) * 1000, 1) + .62 * (1 - clamp(0, (c - .045) * 1000, 1)))
+      calc(clamp(.08, c, .17) * clamp(0, (c - .045) * 1000, 1) + .17 * (1 - clamp(0, (c - .045) * 1000, 1)))
+      calc(h * clamp(0, (c - .045) * 1000, 1) + 290 * (1 - clamp(0, (c - .045) * 1000, 1))));
+
+  color-scheme: dark;
+  --prism-frame: radial-gradient(120% 90% at 20% 0%,
+      light-dark(color-mix(in oklch, var(--prism-tint) 55%, white), var(--prism-tint)) 0%,
+      light-dark(color-mix(in oklab, var(--prism-tint) 14%, #f1eff8), color-mix(in oklab, var(--prism-tint) 12%, #151030)) 55%,
+      light-dark(#ebe9f2, #0b0b10) 100%);
+  --prism-text: light-dark(#12101c, #ffffff);
+  --prism-muted: light-dark(#4d4960, rgb(255 255 255 / .62));
+  --prism-tab-text: light-dark(#26223a, rgb(255 255 255 / .82));
+  --prism-island: light-dark(rgb(255 255 255 / .45), rgb(255 255 255 / .07));
+  --prism-island-line: light-dark(rgb(255 255 255 / .7), rgb(255 255 255 / .1));
+  --prism-line: light-dark(rgb(20 10 50 / .1), rgb(255 255 255 / .12));
+  --prism-hover: light-dark(rgb(255 255 255 / .55), rgb(255 255 255 / .14));
+  --prism-pill: light-dark(rgb(255 255 255 / .4), rgb(255 255 255 / .08));
+  --prism-bubble: light-dark(rgb(255 255 255 / .55), rgb(255 255 255 / .12));
+  --prism-active: light-dark(rgb(255 255 255 / .9), rgb(255 255 255 / .22));
+  --prism-active-line: light-dark(rgb(255 255 255 / 1), rgb(255 255 255 / .35));
+  --prism-active-text: light-dark(#0b0a12, #ffffff);
+  --prism-field: light-dark(rgb(255 255 255 / .55), rgb(255 255 255 / .12));
+  --prism-surface: color-mix(in oklch, var(--prism-tint) 14%, light-dark(#f8f7fd, #1e1834));
+  --prism-popup-line: light-dark(rgb(255 255 255 / .9), rgb(255 255 255 / .14));
+  --prism-popup-shadow: inset 0 1px 0 light-dark(#fff, rgb(255 255 255 / .25)), 0 24px 60px light-dark(rgb(30 20 60 / .2), rgb(0 0 0 / .5));
+  --prism-page-shadow: 0 20px 50px light-dark(rgb(30 20 60 / .14), rgb(0 0 0 / .4));
+  --prism-tab-h: 34px;
+  --prism-btn: 40px;
+  --prism-url-h: 42px;
+  --prism-page-r: calc(var(--prism-r) + 2px);
+  --prism-menu-r: 18px;
+  --prism-item-r: 9px;
+
+  /* Vivaldi's own variables, so its widgets follow along */
+  --colorFg: var(--prism-text);
+  --colorHighlightBg: color-mix(in oklch, var(--prism-tint) 60%, var(--prism-text));
+}
+#browser.theme-light { color-scheme: light; }
+#browser.private { --prism-site: #8a3ffc; }
+
+/* ---------- Frame: one gradient behind every bar ---------- */
+#browser:not(.fullscreen) { background: var(--prism-frame) !important; color: var(--prism-text); }
+#browser:not(.fullscreen) :is(#header, #main, #main > .inner, #titlebar, #tabs-tabbar-container, .tabbar-wrapper,
+  .mainbar, .toolbar-mainbar, .bookmark-bar, #panels-container, #panels, #switch, #footer, .toolbar-statusbar, #webview-container) {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Auto-hide: Vivaldi's bars float over the page in wrappers; paint the same window-sized gradient in them
+   (fixed attachment keeps it seamless with the frame). Geometry and show/hide stay Vivaldi's. */
+#browser.auto-hide:not(.fullscreen) > .auto-hide-wrapper { background: var(--prism-frame) fixed !important; }
+
+/* Vertical tabs and the panel bar sit in glass islands (Lumen's sidebar box). Painted behind, so Vivaldi's
+   widths and resizing stay as they are. */
+#browser:not(.fullscreen) :is(#tabs-tabbar-container, #panels-container):is(.left, .right) { position: relative; isolation: isolate; }
+#browser:not(.fullscreen) #panels-container:is(.left, .right)::before,
+#browser:not(.fullscreen) #tabs-tabbar-container:is(.left, .right)::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 var(--prism-gap) var(--prism-gap);
+  z-index: -1;
+  border-radius: var(--prism-page-r);
+  background: var(--prism-island);
+  box-shadow: inset 0 0 0 1px var(--prism-island-line);
+  pointer-events: none;
+}
+#browser:not(.fullscreen) :is(#tabs-tabbar-container, #panels-container).right::before { inset: 0 var(--prism-gap) var(--prism-gap) 0; }
+/* The panel strip is a fixed 40px at the window edge: a narrower edge inset keeps its icons inside the island */
+#browser:not(.fullscreen) #panels-container.left::before { inset: 0 0 var(--prism-gap) 3px; }
+#browser:not(.fullscreen) #panels-container.right::before { inset: 0 3px var(--prism-gap) 0; }
+#browser:not(.fullscreen) #tabs-tabbar-container:is(.left, .right) .tab-strip { padding-inline: calc(var(--prism-gap) + 4px) 4px; }
+#browser:not(.fullscreen) #tabs-tabbar-container.right .tab-strip { padding-inline: 4px calc(var(--prism-gap) + 4px); }
+
+/* ---------- Page: a rounded island ---------- */
+#browser:not(.fullscreen, .popup) #webview-container { padding: 0 var(--prism-gap) var(--prism-gap); }
+#browser:not(.fullscreen, .popup) #webpage-stack {
+  border-radius: var(--prism-page-r);
+  overflow: hidden;
+  box-shadow: var(--prism-page-shadow);
+}
+
+/* ---------- Tabs: glass pills; the active one catches the light ---------- */
+/* Horizontal tabs: Lumen's 34px pill, grown out of Vivaldi's own slot so its tab layout stays untouched */
+#browser:is(.tabs-top, .tabs-bottom) .tab-strip .tab-position .tab { height: var(--prism-tab-h); top: calc(50% - var(--prism-tab-h) / 2); }
+#browser .tab-position .tab {
+  border-radius: 999px;
+  background: var(--prism-pill) !important;
+  color: var(--prism-tab-text);
+  box-shadow: none;
+  transition: background-color .18s ease, box-shadow .18s ease;
+}
+#browser .tab-position .tab:hover { background: var(--prism-hover) !important; }
+#browser .tab-position .tab.active {
+  background: var(--prism-active) !important;
+  color: var(--prism-active-text);
+  box-shadow: inset 0 1px 0 var(--prism-active-line);
+}
+#browser .tab-position .tab .tab-header { padding-inline: 10px 8px; }
+#browser .tab-position .tab .favicon { border-radius: 50%; overflow: hidden; }
+#browser .tab-position .tab .title { font-size: 13px; font-weight: 450; }
+#browser .tab-position .tab.active .title { font-weight: 550; }
+#browser .tab-position .tab:not(.active, :hover) .close { opacity: 0; }
+#browser .tab-position .tab .close { border-radius: 50%; }
+#browser .tab-position .tab::before, #browser .tab-position .tab::after { display: none; } /* stock separators/indicators */
+#browser .newtab .ToolbarButton-Button { border-radius: 999px; background: var(--prism-pill); }
+
+/* ---------- Navigation buttons: round glass bubbles ---------- */
+#browser .toolbar-mainbar .ToolbarButton-Button { border-radius: 999px; }
+#browser .toolbar-mainbar .ToolbarButton-Button:is([data-name="Back"], [data-name="Forward"], [data-name="Reload"], [data-name="Stop"],
+  [data-name="Home"], [data-name="PanelToggle"], [data-name="Rewind"], [data-name="FastForward"], [data-name="VivaldiButton"]) {
+  width: var(--prism-btn);
+  height: var(--prism-btn);
+  min-width: 0;
+  margin-inline: 2px;
+  background: var(--prism-bubble);
+}
+#browser .toolbar-mainbar > .button-toolbar > .ToolbarButton-Button:not(:disabled):hover { background: var(--prism-hover); }
+
+/* ---------- Address bar: a glass pill ---------- */
+#browser .UrlBar-AddressField {
+  height: var(--prism-url-h);
+  border-radius: 999px;
+  border-color: transparent !important;
+  background: var(--prism-field) !important;
+  box-shadow: inset 0 1px 0 light-dark(#fff, rgb(255 255 255 / .2));
+  color: var(--prism-text);
+  padding-inline: 6px;
+  transition: background-color .2s, box-shadow .25s;
+}
+#browser .UrlBar-AddressField:focus-within {
+  background: var(--prism-surface) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--prism-tint) 30%, transparent), var(--prism-popup-shadow);
+}
+#browser .UrlBar-UrlField { font-size: 14px; }
+/* yandex-address-bar mod: its domain chip paints the accent; blend it into the pill */
+#browser .UrlBar-AddressField .YBDomainButton { background: transparent; color: inherit; border-radius: 999px; }
+#browser .UrlBar-AddressField .YBDomainButton:hover { background: var(--prism-hover); }
+
+/* ---------- DOM popups: address dropdown, toolbar menus, Quick Commands ----------
+   Never put backdrop-filter/filter/transform/overflow on popup containers: Vivaldi positions popup
+   content with position:fixed inside 0x0 anchors (see tools/harness/README.md). Style the box only. */
+#browser :is(.OmniDropdown, .button-popup, .menu, .quick-command-container) {
+  border-radius: var(--prism-menu-r) !important;
+  border-color: var(--prism-popup-line) !important;
+  background-color: var(--prism-surface) !important;
+  box-shadow: var(--prism-popup-shadow);
+  padding: 8px;
+}
+#browser .OmniDropdown { overflow: hidden; }
+#browser .quick-command-container .quick-commands { background: transparent; }
+#browser :is(.OmniDropdown .OmniLinkItem, .quick-command, .menu .menu-item) { border-radius: var(--prism-item-r); }
+#browser :is(.OmniDropdown .OmniLinkItem--Highlighted, .quick-command.selected, .quick-command:hover) {
+  background: var(--prism-active) !important;
+  color: var(--prism-text);
+}
+
+/* ---------- Settings: tinted page, rounded cards ---------- */
+.vivaldi-settings, .vivaldi-settings .settings-content {
+  background: color-mix(in oklch, var(--prism-tint) 7%, light-dark(#efedf6, #110e1c)) !important;
+}
+.vivaldi-settings .settings-sidebar { background: transparent; }
+.vivaldi-settings .tree-row { border-radius: 999px; margin: 1px 8px; }
+.vivaldi-settings .tree-row:hover { background: var(--prism-hover); }
+.vivaldi-settings .tree-row:has(.category-selected) { background: var(--prism-active); font-weight: 600; }
+.vivaldi-settings .tree-row .button-category.category-selected { background: transparent; color: inherit; }
+.vivaldi-settings .setting-group {
+  border-radius: var(--prism-r);
+  background: color-mix(in oklch, var(--prism-tint) 6%, light-dark(#ffffff, #1a1626));
+  padding: 14px 18px;
+  margin-bottom: 14px;
+}
+.vivaldi-settings .setting-group .setting-group { background: transparent; padding: 0; }
+.vivaldi-settings .settings-search { border-radius: 999px; }
+
+/* ---------- Fonts (Sora / DM Mono, only when Prism-fonts.css is loaded) ---------- */
+/* Same targets as Vivaldi's own font rule (#browser.win, #browser.win button, ...), one step more specific.
+   The platform font stays as fallback, so CJK/Arabic still render. */
+#browser:is(.win, .mac, .linux), #browser:is(.win, .mac, .linux) :is(button, input, select, textarea) {
+  font-family: "Prism Sora", "Segoe UI", system-ui, sans-serif;
+}
+#browser:is(.win, .mac, .linux) :is(kbd, .quick-command .shortcut, .keycombo) { font-family: "Prism DM Mono", ui-monospace, monospace; }
+
+@media (forced-colors: active) {
+  #browser { --prism-frame: Canvas; --prism-pill: Canvas; --prism-active: SelectedItem; --prism-page-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #browser .tab-position .tab, #browser .UrlBar-AddressField { transition: none; }
+}
