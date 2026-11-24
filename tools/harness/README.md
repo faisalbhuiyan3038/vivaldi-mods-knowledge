@@ -18,6 +18,7 @@ powershell -File winkey.ps1 113      # REAL key press (F2) through Vivaldi's nat
 `vh.mjs` also exports `connect`, `evaluate`, `injectCss` and `list` for scripts (see `mods/js/halo/test-halo.mjs`).
 
 Gotchas:
+- **Covered window.** Windows reports a fully covered window as hidden, and Vivaldi then stops rendering tabs and auto-hide bars, so checks fail at random. `launch` turns occlusion tracking off. If you start Vivaldi yourself, add `--disable-features=CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows`.
 - **Shortcuts.** Vivaldi's keyboard shortcuts arrive from the browser process (`tabsPrivate.onKeyboardShortcut`), so CDP and DOM key events never trigger them. Use `winkey.ps1`. Windows sometimes refuses the focus handoff, so retry.
 - **Panels.** They only open on trusted input. Use a CDP `Input.dispatchMouseEvent` click, not `element.click()`.
 - **Popups.** A `backdrop-filter`, `filter` or `transform` on any ancestor re-anchors Vivaldi's `position:fixed` popups. Quick Commands, for example, sits inside a 0×0 `#modal-bg`, so such a rule makes it vanish.

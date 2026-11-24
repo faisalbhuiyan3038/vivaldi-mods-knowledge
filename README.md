@@ -33,6 +33,7 @@ _template/               copy this to start a new mod
 | [vivid-peek](mods/js/vivid-peek/README.md) | Arc-style link peek panel |
 | [fav-dock](mods/js/fav-dock/README.md) | Arc-like favorites dock |
 | [halo](mods/js/halo/README.md) | Full UI theme: chrome folds into a floating island, page edge glows in the page's color, restyled Settings |
+| [prism](mods/js/prism/README.md) | Full UI theme (port of Lumen's Prism): frame in the site's colour, glass pill tabs, round buttons, floating page |
 | [tab-manager](mods/js/tab-manager/README.md) | Tab board across all workspaces |
 | [tab-overview](mods/js/tab-overview/README.md) | Full-screen tab overview: thumbnail cards grouped by stack, type to filter |
 | [workspace-theme-switcher](mods/js/workspace-theme-switcher/README.md) | A theme per workspace |
