@@ -1,5 +1,7 @@
 # Prism
 
+> **Deprecated.** Full-UI themes end up fighting Vivaldi's own UI. Use a native theme with the QoL mods ([stack-tools](../stack-tools/README.md), [tab-shelf](../tab-shelf/README.md), [workspace-tools](../workspace-tools/README.md), [tab-polish](../tab-polish/README.md)) instead. This mod is kept for reference and no longer maintained.
+
 The browser takes on each site's colour: the frame glows in it, tabs become glass pills, the navigation buttons become round bubbles, and the page floats with rounded corners.
 
 | | |

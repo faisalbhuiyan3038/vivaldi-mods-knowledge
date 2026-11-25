@@ -17,3 +17,7 @@ JS mods are injected into Vivaldi's `window.html`. The easiest way is the repo's
 3. Restart Vivaldi. Run the patcher again after every Vivaldi update.
 
 Doing it by hand or with a mod manager is covered in [docs/getting-started/js-mods.md](../../../docs/getting-started/js-mods.md).
+
+## Known issues
+
+- **Vivaldi 8.3:** stacks made by writing `vivExtData.group` no longer stick. Vivaldi now stacks tabs through `vivaldi.tabsPrivate.move` (see [VividMenu](../vivid-menu/README.md#how-it-works)), so this mod needs updating before it groups anything on 8.3.

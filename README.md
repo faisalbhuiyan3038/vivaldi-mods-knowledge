@@ -32,10 +32,14 @@ _template/               copy this to start a new mod
 | [diabar](mods/js/diabar/README.md) | AI chat sidebar: page Q&A, summaries, rewrites |
 | [vivid-peek](mods/js/vivid-peek/README.md) | Arc-style link peek panel |
 | [fav-dock](mods/js/fav-dock/README.md) | Arc-like favorites dock |
-| [halo](mods/js/halo/README.md) | Full UI theme: chrome folds into a floating island, page edge glows in the page's color, restyled Settings |
-| [prism](mods/js/prism/README.md) | Full UI theme (port of Lumen's Prism): frame in the site's colour, glass pill tabs, round buttons, floating page |
+| [halo](mods/js/halo/README.md) *(deprecated)* | Full UI theme: chrome folds into a floating island, page edge glows in the page's color, restyled Settings |
+| [prism](mods/js/prism/README.md) *(deprecated)* | Full UI theme (port of Lumen's Prism): frame in the site's colour, glass pill tabs, round buttons, floating page |
 | [tab-manager](mods/js/tab-manager/README.md) | Tab board across all workspaces |
 | [tab-overview](mods/js/tab-overview/README.md) | Full-screen tab overview: thumbnail cards grouped by stack, type to filter |
+| [stack-tools](mods/js/stack-tools/README.md) | "Move to stack ▸" in the tab menu (stacks from every workspace), bookmark folder → stack, paste links → stack |
+| [tab-shelf](mods/js/tab-shelf/README.md) | Idle tabs close into a searchable archive; "Snooze ▸" reopens a tab later, back in its workspace and stack |
+| [workspace-tools](mods/js/workspace-tools/README.md) | Workspace name in the window title, Alt+` between your last two workspaces, idle workspaces hibernate |
+| [tab-polish](mods/js/tab-polish/README.md) | Per-tab volume mixer, notes on tabs, hibernated tabs look hibernated |
 | [workspace-theme-switcher](mods/js/workspace-theme-switcher/README.md) | A theme per workspace |
 | [auto-hide-panel](mods/js/auto-hide-panel/README.md) | Panels open on hover |
 | [interaction-feedback](mods/js/interaction-feedback/README.md) | Gesture trails, tiled-tab indicators |
@@ -52,7 +56,7 @@ _template/               copy this to start a new mod
 | [advanced-pip](mods/js/advanced-pip/README.md) | PiP button, auto-PiP, boss key, seek controls |
 | [markdown-editor-for-notes](mods/js/markdown-editor-for-notes/README.md) | Markdown editor for Notes |
 | [import-export-command-chains](mods/js/import-export-command-chains/README.md) | Import/export Command Chains |
-| [vivid-ai](mods/js/vivid-ai/README.md) · [vivid-markdown](mods/js/vivid-markdown/README.md) · [vivid-toast](mods/js/vivid-toast/README.md) · [mod-config](mods/js/mod-config/README.md) | Shared libraries and settings for the mods above |
+| [vivid-ai](mods/js/vivid-ai/README.md) · [vivid-menu](mods/js/vivid-menu/README.md) · [vivid-markdown](mods/js/vivid-markdown/README.md) · [vivid-toast](mods/js/vivid-toast/README.md) · [mod-config](mods/js/mod-config/README.md) | Shared libraries and settings for the mods above |
 
 ### CSS mods
 

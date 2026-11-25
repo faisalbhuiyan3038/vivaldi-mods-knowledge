@@ -1,5 +1,7 @@
 # Halo
 
+> **Deprecated.** Full-UI themes end up fighting Vivaldi's own UI. Use a native theme with the QoL mods ([stack-tools](../stack-tools/README.md), [tab-shelf](../tab-shelf/README.md), [workspace-tools](../workspace-tools/README.md), [tab-polish](../tab-polish/README.md)) instead. This mod is kept for reference and no longer maintained.
+
 The browser frame steps back: tabs and the address bar fold into a floating island that slides in when you need it, and the page's edge glows in the page's own color.
 
 | | |

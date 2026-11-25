@@ -1,0 +1,45 @@
+/* Tab Polish. The mixer reuses VividMenu's .vm-pick frame. */
+
+/* Hibernated tabs: faded title, grey favicon, as in Edge and Chrome. Hover brings them back. */
+.tab-wrapper[data-tp-discarded] .tab-header .title { opacity: .55; }
+.tab-wrapper[data-tp-discarded] .tab-header .favicon { filter: grayscale(1); opacity: .55; }
+.tab-wrapper[data-tp-discarded]:hover .tab-header :is(.title, .favicon) { opacity: .85; }
+@media (prefers-reduced-motion: no-preference) {
+  .tab-wrapper .tab-header :is(.title, .favicon) { transition: opacity .15s, filter .15s; }
+}
+
+/* Tab note: a small dot after the title; the note is its tooltip. */
+.tp-note {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-inline: 4px 2px;
+  border-radius: 50%;
+  background: var(--colorHighlightBg, #4a8af4);
+}
+@media (forced-colors: active) { .tp-note { background: CanvasText; } }
+
+/* Volume mixer */
+.tp-mixer { padding: 6px; gap: 2px; width: min(520px, 90vw); }
+.tp-mix-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) 140px 3.2em auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: var(--radius, 6px);
+}
+.tp-mix-row:hover { background: var(--colorBgDark, rgb(128 128 128 / .12)); }
+.tp-mix-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-mix-row input[type=range] { width: 100%; accent-color: var(--colorHighlightBg, #4a8af4); }
+.tp-mix-pct { text-align: end; opacity: .7; font-variant-numeric: tabular-nums; }
+.tp-mix-mute {
+  padding: 3px 10px;
+  border: 1px solid var(--colorBorder, rgb(128 128 128 / .3));
+  border-radius: var(--radius, 6px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.tp-mix-mute:hover { background: var(--colorBgDark, rgb(128 128 128 / .15)); }
+.tp-mix-row :focus-visible { outline: 2px solid var(--colorHighlightBg, #4a8af4); outline-offset: 2px; }
