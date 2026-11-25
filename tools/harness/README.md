@@ -11,13 +11,16 @@ node vh.mjs js   my.js  [target]     # run a JS file
 node vh.mjs shot out.png [target]    # PNG of the UI (web content shows blank)
 node vh.mjs mouse <x> <y> [move|left|right]
 node vh.mjs key <Key> <vkCode>       # renderer-level only; Vivaldi's global shortcuts (F2…) are not triggered
-powershell -File winshot.ps1 out.png # whole Vivaldi window *with* web content, even when covered or minimized
+powershell -File winshot.ps1 out.png # the harness Vivaldi window *with* web content, even when covered or minimized
 powershell -File winkey.ps1 113      # REAL key press (F2) through Vivaldi's native shortcut path; 27 = Esc, 115 = F4
 ```
 
 `vh.mjs` also exports `connect`, `evaluate`, `injectCss` and `list` for scripts (see `mods/js/halo/test-halo.mjs`).
 
 Gotchas:
+- **Which window.** `winshot.ps1` and `winkey.ps1` only touch the Vivaldi started with `--remote-debugging-port` (the harness one), never your everyday window. They fail if it isn't running.
+- **Non-default install.** Set `VIVALDI_EXE` (for example `M:/Vivaldi/Application/vivaldi.exe`); `launch` otherwise looks in `%LOCALAPPDATA%`.
+- **Two documents.** Vivaldi's React UI runs in an invisible `main.html` (its own target here) and draws into each `window.html`. Patching `vivaldi.*` in `window.html` doesn't change what Vivaldi calls; reach `main.html` with `chrome.extension.getViews()` (see `mods/js/vivid-menu/README.md`).
 - **Covered window.** Windows reports a fully covered window as hidden, and Vivaldi then stops rendering tabs and auto-hide bars, so checks fail at random. `launch` turns occlusion tracking off. If you start Vivaldi yourself, add `--disable-features=CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows`.
 - **Shortcuts.** Vivaldi's keyboard shortcuts arrive from the browser process (`tabsPrivate.onKeyboardShortcut`), so CDP and DOM key events never trigger them. Use `winkey.ps1`. Windows sometimes refuses the focus handoff, so retry.
 - **Panels.** They only open on trusted input. Use a CDP `Input.dispatchMouseEvent` click, not `element.click()`.
@@ -33,7 +36,7 @@ Tips: synthetic input does not trigger auto-hide's edge reveal, so force states 
 |---|---|---|
 | Tabs, toolbars, address bar, panels, status bar | `window.html` DOM | CSS/JS |
 | Settings (`vivaldi://settings`) | also `window.html`, `.vivaldi-settings` | CSS/JS |
-| Context menus, main menu | **native Chromium views menus** (separate OS windows) | Only through theme colors and the `vivaldi.menu.compact` / `vivaldi.menu.icon_type` prefs |
+| Context menus, main menu | **native Chromium views menus** (separate OS windows), but built in JS | Look: only theme colors and the `vivaldi.menu.compact` / `vivaldi.menu.icon_type` prefs. Items: JS can add its own by wrapping `vivaldi.contextMenu.show` in `main.html` (see VividMenu) |
 | Web page content | separate renderer surface (blank in `shot`) | No (out of scope) |
 
 To capture a native menu, take an OS-level screenshot instead (`System.Drawing` `CopyFromScreen`). `winshot.ps1` won't show it, because menus are separate windows.

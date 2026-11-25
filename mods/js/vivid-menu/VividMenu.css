@@ -1,0 +1,50 @@
+/* VividMenu picker: Quick Commands' shape, Vivaldi's theme colours. */
+.vm-pick {
+  position: fixed;
+  z-index: 1000;
+  top: 14vh;
+  left: 50%;
+  translate: -50% 0;
+  width: min(560px, 90vw);
+  max-height: 60vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--colorBg, #222);
+  color: var(--colorFg, #eee);
+  border: 1px solid var(--colorBorder, rgb(128 128 128 / .3));
+  border-radius: calc(var(--radius, 6px) + 4px);
+  box-shadow: 0 12px 40px rgb(0 0 0 / .35);
+  overflow: hidden;
+  font: inherit;
+}
+.vm-pick-input {
+  margin: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--colorBorder, rgb(128 128 128 / .3));
+  border-radius: var(--radius, 6px);
+  background: var(--colorBgAlpha, transparent);
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+.vm-pick-input:focus-visible { border-color: var(--colorHighlightBg, #4a8af4); }
+.vm-pick-list { overflow-y: auto; padding: 0 6px 6px; }
+.vm-pick-header {
+  padding: 8px 8px 4px;
+  font-size: .85em;
+  opacity: .65;
+}
+.vm-pick-row {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  padding: 7px 10px;
+  border-radius: var(--radius, 6px);
+  cursor: default;
+}
+.vm-pick-row.active { background: var(--colorHighlightBg, #4a8af4); color: var(--colorHighlightFg, #fff); }
+.vm-pick-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vm-pick-hint { opacity: .65; font-size: .9em; white-space: nowrap; }
+@media (forced-colors: active) {
+  .vm-pick-row.active { outline: 2px solid Highlight; }
+}

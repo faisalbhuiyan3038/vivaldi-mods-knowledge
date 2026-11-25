@@ -13,8 +13,10 @@ public static class W {
 }
 "@
 [void][W]::SetProcessDPIAware()  # real pixel sizes on scaled displays
-$p = Get-Process vivaldi -ErrorAction Stop | Where-Object MainWindowTitle | Select-Object -First 1
-if (-not $p) { throw "no visible Vivaldi window" }
+# Only the harness's Vivaldi (started with --remote-debugging-port), never your everyday window.
+$ids = (Get-CimInstance Win32_Process -Filter "name='vivaldi.exe'" | Where-Object CommandLine -match 'remote-debugging-port').ProcessId
+$p = if ($ids) { Get-Process -Id $ids | Where-Object MainWindowTitle | Select-Object -First 1 }
+if (-not $p) { throw "no harness Vivaldi window (start one with: node vh.mjs launch)" }
 if ([W]::IsIconic($p.MainWindowHandle)) { [void][W]::ShowWindow($p.MainWindowHandle, 4); Start-Sleep -Milliseconds 800 }  # 4 = restore without activating
 $r = New-Object W+RECT; [void][W]::GetWindowRect($p.MainWindowHandle, [ref]$r)
 $bmp = New-Object System.Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T)

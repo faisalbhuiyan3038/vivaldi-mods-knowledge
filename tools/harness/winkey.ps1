@@ -12,7 +12,10 @@ public static class K {
   [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
 }
 "@
-$p = Get-Process vivaldi | Where-Object MainWindowTitle | Select-Object -First 1
+# Only the harness's Vivaldi (started with --remote-debugging-port), never your everyday window.
+$ids = (Get-CimInstance Win32_Process -Filter "name='vivaldi.exe'" | Where-Object CommandLine -match 'remote-debugging-port').ProcessId
+$p = if ($ids) { Get-Process -Id $ids | Where-Object MainWindowTitle | Select-Object -First 1 }
+if (-not $p) { throw "no harness Vivaldi window (start one with: node vh.mjs launch)" }
 $h = $p.MainWindowHandle
 # Windows only lets the foreground thread hand focus over, so borrow its input queue briefly.
 $fg = [K]::GetWindowThreadProcessId([K]::GetForegroundWindow(), [IntPtr]::Zero)
