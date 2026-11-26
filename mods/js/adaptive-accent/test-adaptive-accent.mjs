@@ -1,0 +1,99 @@
+// Measures stock "Accent from page" against Adaptive Accent on the fixture pages (known top colours), checks
+// the colour never lags a tab behind, that frame text stays readable, and reports a few real sites.
+// Sandbox only (node tools/harness/vh.mjs launch): it switches the theme and opens tabs, and restores the theme.
+// Usage: node mods/js/adaptive-accent/test-adaptive-accent.mjs [--no-web]
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { evaluate } from '../../../tools/harness/vh.mjs';
+
+const page = (fn, ...args) => evaluate(`(${fn})(...${JSON.stringify(args)})`);
+let failed = 0;
+const check = (name, ok, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + JSON.stringify(detail)}`); if (!ok) failed++; };
+const fixture = f => pathToFileURL(new URL(`fixtures/${f}`, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')).href;
+// What a person sees at the top of each fixture.
+const FIXTURES = {
+  'matching.html': [255, 106, 0], 'grey-meta.html': [26, 115, 232], 'dark-body.html': [18, 18, 18],
+  'sticky-header.html': [46, 125, 50], 'spa.html': [123, 31, 162], 'white.html': [255, 255, 255],
+};
+const WEB = process.argv.includes('--no-web') ? [] : ['https://github.com/vivaldi', 'https://en.wikipedia.org/wiki/Aurora', 'https://news.ycombinator.com/', 'https://developer.mozilla.org/en-US/'];
+
+await evaluate('window.AdaptiveAccent?.stop?.(); 1'); // the stock run must see Vivaldi alone
+// A theme with "Accent from page" on, used for both runs; the user's theme comes back at the end.
+const saved = await page(async () => {
+  const v = async p => { const r = await vivaldi.prefs.get(p); return Array.isArray(r) ? r : r?.value; };
+  const sys = (await v('vivaldi.themes.system')).find(t => t.id === 'Vivaldi2');
+  const t = { ...sys, id: '0aa0aa00-0000-4000-8000-0000000000aa', name: 'Adaptive test', backgroundImage: '', alpha: 1, blur: 0, accentFromPage: true, accentOnWindow: false, accentSaturationLimit: 1, colorWindowBg: '#1c1d20', colorBg: '#26272b', colorFg: '#e7e8eb', colorAccentBg: '#34363c' };
+  const out = { current: await v('vivaldi.themes.current'), os: await v('vivaldi.theme.schedule.o_s'), user: await v('vivaldi.themes.user') };
+  await vivaldi.prefs.set({ path: 'vivaldi.themes.user', value: [...out.user.filter(x => x.id !== t.id), t] });
+  await vivaldi.prefs.set({ path: 'vivaldi.themes.current', value: t.id });
+  await vivaldi.prefs.set({ path: 'vivaldi.theme.schedule.o_s', value: { light: t.id, dark: t.id } });
+  await new Promise(r => setTimeout(r, 800));
+  return out;
+});
+
+const urls = [...Object.keys(FIXTURES).map(fixture), ...WEB];
+const ids = await page(async urls => { const ids = []; for (const url of urls) ids.push((await chrome.tabs.create({ url, active: false })).id); await new Promise(r => setTimeout(r, 4000)); return ids; }, urls);
+
+// Show each tab and read what the frame shows: Vivaldi's accent, and with the mod also the painted address row.
+const measureOne = id => page(async id => {
+  const rgb = s => { const c = document.createElement('canvas').getContext('2d'); c.fillStyle = '#000'; c.fillStyle = s; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+  await chrome.tabs.update(id, { active: true });
+  await new Promise(r => setTimeout(r, 2600)); // past the SPA fixture's recolour
+  const b = document.getElementById('browser'), bar = document.querySelector('.mainbar');
+  const aa = getComputedStyle(b).getPropertyValue('--aa-bg').trim();
+  return { id, accent: rgb(getComputedStyle(b).getPropertyValue('--colorAccentBg').trim()), aa: aa ? rgb(aa) : null, bar: rgb(getComputedStyle(bar).backgroundColor), text: rgb(getComputedStyle(bar).color) };
+}, id);
+const measure = async () => { const out = []; for (const id of ids) out.push(await measureOne(id)); return out; };
+
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const hex = c => c ? '#' + c.map(v => v.toString(16).padStart(2, '0')).join('') : '—';
+const lum = rgb => { const [r, g, b] = rgb.map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+
+const stock = await measure();
+await evaluate(`${readFileSync(new URL('AdaptiveAccent.js', import.meta.url), 'utf8')}; 'ok'`);
+const mod = await measure();
+
+console.log('\npage                         want      stock     mod       source');
+const fixtures = Object.entries(FIXTURES);
+let stockHits = 0, modHits = 0;
+for (const [i, [name, want]] of fixtures.entries()) {
+  const s = stock[i].accent, m = mod[i].aa;
+  const sHit = dist(s, want) < 12, mHit = !!m && dist(m, want) < 12;
+  stockHits += sHit; modHits += mHit;
+  const src = await page(async id => AdaptiveAccent.cache.get(id)?.source || '', ids[i]);
+  console.log(`${name.padEnd(28)} ${hex(want)}   ${hex(s)}${sHit ? ' ' : '✗'}  ${hex(m)}${mHit ? ' ' : '✗'}  ${src}`);
+  check(`${name}: picks the colour at the top of the page`, mHit, { want: hex(want), got: hex(m) });
+  check(`${name}: the address row is painted with it`, dist(mod[i].bar, m || [0, 0, 0]) < 12, hex(mod[i].bar));
+  check(`${name}: frame text is readable (≥ 4.5:1)`, contrast(mod[i].text, mod[i].bar) >= 4.5, { text: hex(mod[i].text), bar: hex(mod[i].bar) });
+}
+console.log(`\nfixtures matched: stock ${stockHits}/${fixtures.length}, Adaptive Accent ${modHits}/${fixtures.length}`);
+check('Adaptive Accent matches at least as often as stock', modHits >= stockHits, { stockHits, modHits });
+
+for (const [i, url] of WEB.entries()) {
+  const j = fixtures.length + i;
+  const src = await page(async id => AdaptiveAccent.cache.get(id)?.source || 'not scriptable', ids[j]);
+  console.log(`web  ${url.padEnd(42)} stock ${hex(stock[j].accent)}  mod ${hex(mod[j].aa)}  (${src})`);
+}
+
+// Never a tab behind: switch fast between two pages and check the frame follows the last one.
+const lag = await page(async (a, b) => {
+  await chrome.tabs.update(a, { active: true });
+  await new Promise(r => setTimeout(r, 120));
+  await chrome.tabs.update(b, { active: true });
+  await new Promise(r => setTimeout(r, 700));
+  const c = document.createElement('canvas').getContext('2d'); c.fillStyle = getComputedStyle(document.querySelector('.mainbar')).backgroundColor; c.fillRect(0, 0, 1, 1);
+  return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3);
+}, ids[0], ids[1]);
+check('after a fast switch the frame shows the current page, not the previous one', dist(lag, FIXTURES['grey-meta.html']) < 12, hex(lag));
+
+await page(async (ids, saved) => {
+  await chrome.tabs.remove(ids);
+  window.AdaptiveAccent?.stop?.();
+  await vivaldi.prefs.set({ path: 'vivaldi.theme.schedule.o_s', value: saved.os });
+  await vivaldi.prefs.set({ path: 'vivaldi.themes.current', value: saved.current });
+  await vivaldi.prefs.set({ path: 'vivaldi.themes.user', value: saved.user });
+  return 1;
+}, ids, saved);
+console.log(failed ? `\n${failed} check(s) failed` : '\nall checks passed');
+process.exit(failed ? 1 : 0);

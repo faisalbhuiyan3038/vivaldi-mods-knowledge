@@ -1,0 +1,118 @@
+<!doctype html>
+<!-- Background art for the themes in themes/. Each style is a WebGL fragment shader: domain-warped noise
+     (after Inigo Quilez), a palette, film grain against banding. Open as art.html?style=aurora&w=2560&h=1440;
+     make-art.mjs drives it in the sandbox Vivaldi and saves window.art (a JPEG data URL). -->
+<html><head><meta charset="utf-8"><title>art</title>
+<style>html,body{margin:0;background:#000}canvas{width:100vw;height:auto;display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script id="common" type="x-shader">
+precision highp float;
+uniform vec2 R; uniform float SEED;
+float h(vec2 p){ p = fract(p * vec2(123.34, 456.21) + SEED); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p){ float v = 0., a = .5; mat2 m = mat2(1.6, 1.2, -1.2, 1.6); for (int i = 0; i < 6; i++) { v += a * n(p); p = m * p; a *= .5; } return v; }
+// warp: returns the warped field and the two warp vectors (for colouring)
+float warp(vec2 p, out vec2 q, out vec2 r){ q = vec2(fbm(p), fbm(p + vec2(5.2, 1.3)));
+  r = vec2(fbm(p + 4. * q + vec2(1.7, 9.2)), fbm(p + 4. * q + vec2(8.3, 2.8))); return fbm(p + 4. * r); }
+// Silky versions: 3 octaves and a gentle warp, for large smooth folds instead of marbling.
+float fbmS(vec2 p){ float v = 0., a = .5; mat2 m = mat2(1.6, 1.2, -1.2, 1.6); for (int i = 0; i < 3; i++) { v += a * n(p); p = m * p; a *= .5; } return v / .875; }
+float warpS(vec2 p, float k, out vec2 q){ q = vec2(fbmS(p), fbmS(p + vec2(5.2, 1.3))); vec2 r = vec2(fbmS(p + k * q + vec2(1.7, 9.2)), fbmS(p + k * q + vec2(8.3, 2.8))); return fbmS(p + k * r); }
+vec3 grain(vec3 c, vec2 fc){ return c + (h(fc * .731) - .5) * .035; }
+float vig(vec2 uv){ uv -= .5; return 1. - dot(uv, uv) * .9; }
+</script>
+<script>
+// Each style: GLSL body that sets vec3 c from vec2 uv (0..1, y up) and p (aspect-correct coords).
+const STYLES = {
+  // Night sky with curtains of light: green, teal and violet ribbons rising from the horizon.
+  aurora: `
+    vec3 c = mix(vec3(.01,.014,.035), vec3(.03,.045,.1), uv.y);
+    for (int i = 0; i < 3; i++) {
+      float fi = float(i);
+      // a sinuous ribbon: sharp lower edge, light streaming upward with fine vertical rays
+      // high in the sky: the frame shows only the top ~12% of the image around a web page
+      float curve = .6 + fi * .08 + .07 * sin(p.x * (1.3 + fi * .4) + fi * 1.7) + (fbmS(vec2(p.x * .9 + fi * 4., fi)) - .5) * .22;
+      float d = uv.y - curve;
+      float glow = exp(-max(d, 0.) * (2.6 - fi * .5)) * smoothstep(-.012, .0, d);
+      float rays = .55 + .45 * n(vec2(p.x * 60. + fbmS(vec2(p.x * 3., fi)) * 20., fi));
+      float fade = smoothstep(-1.9, -.6, p.x - fi * .5) * smoothstep(2.2, .8, p.x + fi * .3);
+      vec3 col = mix(vec3(.15, .95, .6), vec3(.55, .3, 1.), clamp(d * 2.2 + fi * .25, 0., 1.));
+      c += col * glow * rays * fade * (1. - fi * .22);
+    }
+    c += vec3(.9, .95, 1.) * step(.9975, h(floor(gl_FragCoord.xy / 2.))) * smoothstep(.45, .95, uv.y) * .8;
+    c *= vig(uv);`,
+  // Ember: dark silk folds with molten orange and rose light in the creases.
+  ember: `
+    vec2 q; float f = warpS(p * .5, 2.4, q);
+    vec3 c = mix(vec3(.02, .008, .01), vec3(.16, .02, .03), smoothstep(.3, .7, f));
+    // glowing creases along a few level lines of the warped field
+    for (int i = 0; i < 4; i++) {
+      float lv = .38 + float(i) * .085, w = 40. + float(i) * 25.;
+      float line = exp(-abs(f - lv) * w);
+      vec3 col = mix(vec3(1., .42, .1), vec3(1., .22, .45), q.y);
+      c += col * line * (.75 - float(i) * .12);
+    }
+    c += vec3(1., .8, .55) * exp(-abs(f - .46) * 220.) * .5;
+    c *= vig(uv);`,
+  // Iris: a soft pastel gradient mesh, lavender, peach and mint, with a pearly sheen.
+  iris: `
+    vec2 q; float f = warpS(p * .45, 1.6, q);
+    vec3 a = vec3(.70, .64, .98), b = vec3(1., .72, .64), m = vec3(.6, .9, .84);
+    vec3 c = mix(a, b, smoothstep(.3, .7, f));
+    c = mix(c, m, smoothstep(.45, .75, q.x) * .75);
+    c = mix(c, vec3(1.), smoothstep(.55, .8, q.y) * .4);
+    c = mix(c, vec3(.5, .44, .95), smoothstep(.68, .9, f) * .45);
+    c += vec3(1.) * exp(-abs(f - .52) * 60.) * .18; // pearly sheen along one fold`,
+  // Lagoon: deep teal water, soft light bands moving through it.
+  lagoon: `
+    vec2 q; float f = warpS(p * .6, 1.8, q);
+    vec3 c = mix(vec3(.0, .04, .07), vec3(.0, .22, .27), smoothstep(.25, .8, f));
+    c += vec3(.0, .35, .38) * smoothstep(1.1, .0, distance(uv, vec2(.7, .75))) * .5; // light from above
+    for (int i = 0; i < 5; i++) {
+      float lv = .3 + float(i) * .09;
+      c += vec3(.4, .95, .88) * exp(-abs(f - lv + (q.x - .5) * .05) * (70. + float(i) * 20.)) * (.5 - float(i) * .06);
+    }
+    c *= vig(uv);`,
+  // Dusk: a warm sky over layered dune ridges, each layer cooler and darker.
+  dusk: `
+    vec3 c = mix(vec3(.98, .62, .42), vec3(.36, .16, .45), smoothstep(.25, 1., uv.y));
+    c = mix(c, vec3(1., .86, .62), smoothstep(.55, .0, distance(uv, vec2(.68, .42))) * .55);
+    for (int i = 0; i < 5; i++) {
+      float fi = float(i);
+      float ridge = .46 - fi * .085 + (fbm(vec2(p.x * (1.2 + fi * .4) + fi * 7., fi)) - .5) * .22;
+      vec3 layer = mix(vec3(.78, .38, .36), vec3(.12, .07, .2), fi / 4.);
+      c = mix(c, layer, smoothstep(ridge + .004, ridge - .004, uv.y));
+    }`,
+  // Obsidian: black liquid metal, lit by one cobalt light.
+  obsidian: `
+    vec2 q; float f = warpS(p * .5, 1.4, q);
+    vec2 e = vec2(.004, 0.);
+    vec2 q2; float fx = warpS((p + e.xy) * .5, 1.4, q2), fy = warpS((p + e.yx) * .5, 1.4, q2);
+    vec3 nrm = normalize(vec3((f - fx) / e.x, (f - fy) / e.x, .45));
+    vec3 L = normalize(vec3(-.5, .6, .7)), L2 = normalize(vec3(.7, -.3, .5));
+    float spec = pow(max(dot(reflect(-L, nrm), vec3(0, 0, 1)), 0.), 10.);
+    float rim = pow(max(dot(reflect(-L2, nrm), vec3(0, 0, 1)), 0.), 6.);
+    float diff = max(dot(nrm, L), 0.);
+    vec3 c = vec3(.01, .011, .016) + vec3(.04, .045, .07) * diff;
+    c += vec3(.25, .45, 1.) * spec * .8 + vec3(.9, .95, 1.) * pow(spec, 5.) * .5 + vec3(.55, .25, .9) * rim * .25;
+    c += vec3(.05, .1, .35) * smoothstep(.9, .0, distance(uv, vec2(.15, .9))) * .5;
+    c *= vig(uv);`,
+};
+
+const qs = new URLSearchParams(location.search);
+const style = qs.get('style') || 'aurora', W = +qs.get('w') || 1600, H = +qs.get('h') || 900, seed = +(qs.get('seed') || 0.37);
+const cv = document.getElementById('c'); cv.width = W; cv.height = H;
+const gl = cv.getContext('webgl', { preserveDrawingBuffer: true });
+const vs = 'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}';
+const fs = document.getElementById('common').textContent + `
+void main(){ vec2 uv = gl_FragCoord.xy / R; vec2 p = (gl_FragCoord.xy - .5 * R) / R.y * 2.;
+${STYLES[style]}
+gl_FragColor = vec4(grain(clamp(c, 0., 1.), gl_FragCoord.xy), 1.); }`;
+const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr); gl.useProgram(pr);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+gl.uniform2f(gl.getUniformLocation(pr, 'R'), W, H); gl.uniform1f(gl.getUniformLocation(pr, 'SEED'), seed);
+gl.viewport(0, 0, W, H); gl.drawArrays(gl.TRIANGLES, 0, 3);
+window.art = cv.toDataURL('image/jpeg', 0.9);
+</script></body></html>
