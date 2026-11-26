@@ -13,6 +13,8 @@ mods/
   js/<mod>/              JS (+ its CSS) injected into window.html
   bundle-patches/<mod>/  scripts that patch bundle.js
   command-chains/<name>/ exported Command Chains
+themes/<name>/           native Vivaldi themes (settings.json + art), built into importable zips
+tools/themes/            theme art generator, zip builder, sandbox preview
 tools/patcher/           one-time patcher: bundles your chosen mods into Vivaldi, fully reversible
 docs/                    getting started, tips, troubleshooting, reference
 _template/               copy this to start a new mod
@@ -40,6 +42,7 @@ _template/               copy this to start a new mod
 | [tab-shelf](mods/js/tab-shelf/README.md) | Idle tabs close into a searchable archive; "Snooze ▸" reopens a tab later, back in its workspace and stack |
 | [workspace-tools](mods/js/workspace-tools/README.md) | Workspace name in the window title, Alt+` between your last two workspaces, idle workspaces hibernate |
 | [tab-polish](mods/js/tab-polish/README.md) | Per-tab volume mixer, notes on tabs, hibernated tabs look hibernated |
+| [adaptive-accent](mods/js/adaptive-accent/README.md) | Better "Accent from page": picks what the page shows at its top, never a tab behind, and paints the tab bar and toolbars with it |
 | [workspace-theme-switcher](mods/js/workspace-theme-switcher/README.md) | A theme per workspace |
 | [auto-hide-panel](mods/js/auto-hide-panel/README.md) | Panels open on hover |
 | [interaction-feedback](mods/js/interaction-feedback/README.md) | Gesture trails, tiled-tab indicators |
@@ -71,6 +74,13 @@ _template/               copy this to start a new mod
 | [interactive-mainbar-icons](mods/css/interactive-mainbar-icons/README.md) | Animated main bar icons |
 | [tab-hover-effects](mods/css/tab-hover-effects/README.md) | Tab hover effects |
 | [tab-switch-transition](mods/css/tab-switch-transition/README.md) | Tab switch animation |
+
+### Themes
+
+| Themes | What they are |
+|---|---|
+| [Art themes](themes/README.md#art-themes) | Aurora, Ember, Iris, Lagoon, Dusk, Obsidian: original generated art behind see-through tabs and glass |
+| [Solid themes](themes/README.md#solid-themes) | Graphite, Ink, Fjord, Paper, Dune, Mist: clean colour themes with a calm active tab |
 
 ### bundle.js patches & command chains
 
