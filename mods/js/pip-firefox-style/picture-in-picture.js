@@ -61,6 +61,7 @@
     autoDelay:           { type: 'num', min: 0, max: 10000, step: 100, def: 300 },
     preferDocumentPip:   { type: 'bool', def: true },
     iframeReload:        { type: 'bool', def: false },
+    iframeNativePlayer:  { type: 'bool', def: false },
     rememberPlacement:   { type: 'bool', def: true },
     pauseOnClose:        { type: 'bool', def: true },
     captionsOnByDefault: { type: 'bool', def: false },
@@ -810,7 +811,8 @@
 
       // ----- 3. subtitle files -----
       function collectFileUrls() {
-        const urls = [];
+        // Vivaldi copy: files handed in by the caller (a subtitle the player showed before the Frame route reloaded it).
+        const urls = (opts.fileUrls || []).map(url => ({ url, at: Number.MAX_SAFE_INTEGER }));
         try {
           for (const e of win.performance.getEntriesByType("resource")) {
             const n = e.name;
@@ -1053,6 +1055,7 @@
       this.pending = false;
       this.lastKey = '';
       this.track = null;
+      this.fileUrls = []; // subtitle files for the bridge to use even though the page doesn't show them (Frame route)
     }
 
     nativeTracks() {
@@ -1113,6 +1116,7 @@
       this.core = PipPlusSubtitleCore.create(this.video, {
         anchor: this.s.placeholder,
         offsetMs: S.subOffset,
+        fileUrls: this.fileUrls,
         onLog: (m) => LOG('subs:', m),
         onText: (text) => {
           if (text && !this.bridgeSeen) { this.bridgeSeen = true; this.s.updateCC(); }
@@ -1154,7 +1158,8 @@
       const hasCues = (t) => !!(t.cues && t.cues.length);
       const elementTracks = new Set(Array.from(this.video.querySelectorAll('track')).map((el) => el.track));
       const backed = (t) => elementTracks.has(t);
-      const showing = tracks.find((t) => t.mode === 'showing' && hasCues(t));
+      // A showing track is the user's/site's choice even before its cues load (hls.js loads them once enabled).
+      const showing = tracks.find((t) => t.mode === 'showing' && hasCues(t)) || tracks.find((t) => t.mode === 'showing');
       if (showing) return showing;
       if (this.track && (hasCues(this.track) || backed(this.track))) return this.track;
       for (const ok of [hasCues, backed, () => true]) {
@@ -1431,8 +1436,8 @@
       font-size:calc(var(--sub-size,1) * clamp(12px,5.2vh,64px));color:var(--sub-color,#fff);
       font-family:var(--sub-font,system-ui),sans-serif;transform:translateY(calc(var(--sub-lift,0) * -1vh))}
     .fp-root.show-ui .captions{bottom:var(--lift)}
-    .captions span{background:rgba(0,0,0,var(--sub-bg,.65));padding:.2em .6em;border-radius:.35em;white-space:pre-wrap;
-      text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 6px rgba(0,0,0,.5);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+    .captions span{display:inline-block;max-width:100%;background:rgba(0,0,0,var(--sub-bg,.65));padding:.2em .6em;
+      border-radius:.35em;white-space:pre-wrap;text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 6px rgba(0,0,0,.5)}
 
     /* panels: speed and settings (PiP Plus) */
     .panel{position:absolute;z-index:4;color:#fff;background:var(--glass-strong);border:1px solid var(--glass-line);
@@ -1613,6 +1618,22 @@
         if (action === 'enterpictureinpicture' && claim(document, 'auto')) return;
         return sah.call(this, action, handler);
       };
+      // Subtitle files the player loads (by content type: their URLs often say nothing), for the Frame route.
+      if (${IN_FRAME && S.iframeReload}) {
+        const SUB_CT = /(vtt|subrip|x-srt|x-ssa|x-ass)/i;
+        const subFile = (url, ct) => { if (url && SUB_CT.test(ct || '')) document.dispatchEvent(new CustomEvent('vivaldi-fpip-subfile', { detail: String(url) })); };
+        const f = window.fetch;
+        if (f) window.fetch = function () {
+          const p = f.apply(this, arguments);
+          p.then((r) => subFile(r.url, r.headers.get('content-type')), () => {});
+          return p;
+        };
+        const send = XMLHttpRequest.prototype.send;
+        XMLHttpRequest.prototype.send = function () {
+          this.addEventListener('load', () => { try { subFile(this.responseURL, this.getResponseHeader('content-type')); } catch (_) { /* ignore */ } });
+          return send.apply(this, arguments);
+        };
+      }
     })();`;
     (document.head || document.documentElement).appendChild(s);
     s.remove();
@@ -2406,7 +2427,7 @@
         h(d, 'div', { class: 'foot' },
           h(d, 'button', { text: 'Reset', onclick: () => {
             const keep = {};
-            for (const k of ['autoPip', 'exitOnReturn', 'requireAudio', 'autoDelay', 'preferDocumentPip', 'iframeReload', 'rememberPlacement',
+            for (const k of ['autoPip', 'exitOnReturn', 'requireAudio', 'autoDelay', 'preferDocumentPip', 'iframeReload', 'iframeNativePlayer', 'rememberPlacement',
               'pauseOnClose', 'captionsOnByDefault', 'minDuration', 'minWidth', 'minHeight', 'position', 'opacity',
               'shortcut', 'blacklist']) keep[k] = S[k];
             S = normalize(keep);
@@ -2971,7 +2992,48 @@
     },
 
     state(v) {
-      return { t: v.currentTime, d: v.duration, playing: !v.paused && !v.ended, ar: videoAspect(v) };
+      // The selected subtitle track: "showing", or "hidden" with cues (players that draw a native track themselves).
+      const tr = Array.from(v.textTracks || []).filter((t) => t.kind === 'subtitles' || t.kind === 'captions');
+      const cc = tr.find((t) => t.mode === 'showing') || tr.find((t) => t.mode === 'hidden' && t.cues && t.cues.length);
+      return { t: v.currentTime, d: v.duration, playing: !v.paused && !v.ended, ar: videoAspect(v),
+        muted: v.muted, vol: v.volume, cc: cc ? { label: cc.label, lang: cc.language, mode: cc.mode } : null,
+        sub: this.sub && this.sub.on ? this.sub.url : null };
+    },
+
+    // Players that draw subtitles themselves (arrowtv's) forget them on reload. Note the subtitle file the page
+    // loaded (sniffed in the page world) and, while it plays, whether its current line is on screen.
+    sub: null, // { url, cues, on }
+    async watchSub(url) {
+      let cues;
+      try { cues = PipPlusSubtitleCore.parseSubtitleFile(await (await fetch(url)).text()).cues; } catch (_) { return; }
+      if (!cues.length) return;
+      cues.sort((a, b) => a.start - b.start);
+      this.sub = { url, cues, on: false };
+      LOG('Frame route: page loaded subtitle file', url.slice(0, 120));
+      if (this.subTimer) return;
+      const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+      this.subTimer = setInterval(() => {
+        const s = this.sub, v = largest(getVideos());
+        if (!s || !s.cues || !v || v.paused || !document.body) return;
+        const lines = [0, -0.5, 0.5].map((dt) => norm(PipPlusSubtitleCore.cueTextAt(s.cues, v.currentTime + dt))).filter(Boolean);
+        if (!lines.length) return; // between lines: keep the last verdict
+        const page = norm(document.body.textContent || '');
+        s.on = lines.some((l) => page.includes(l));
+      }, 1000);
+    },
+
+    // Re-select the subtitle track the player had before its reload (tracks may arrive late, e.g. from hls.js).
+    async restoreTrack(v, cc, mode) {
+      const find = () => {
+        const tr = Array.from(v.textTracks || []).filter((t) => t.kind === 'subtitles' || t.kind === 'captions');
+        return tr.find((t) => t.label === cc.label && t.language === cc.lang) ||
+          (cc.lang ? tr.find((t) => t.language === cc.lang) : null);
+      };
+      let t = null;
+      for (let i = 0; i < 20 && !(t = find()); i++) await new Promise((r) => setTimeout(r, 500));
+      if (!t) { LOG('Frame route: subtitle track not found again:', cc.label || cc.lang); return; }
+      t.mode = mode;
+      if (session && session.video === v) { session.captions.set(mode === 'showing'); }
     },
 
     // —— frame side ——
@@ -2993,13 +3055,51 @@
       }
       if (!v) { LOG('Frame route: the player did not come back with the same video'); return; }
       if (Number.isFinite(state.t) && state.t > 1) v.currentTime = state.t;
-      if (state.playing) v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+      if (Number.isFinite(state.vol)) v.volume = state.vol;
+      if (typeof state.muted === 'boolean') v.muted = state.muted;
+      if (state.playing) v.play().catch(() => {
+        // The reloaded frame has no user activation, so sound may be refused: play muted, unmute on the first input.
+        v.muted = true;
+        v.play().catch(() => {});
+        if (state.muted === false) {
+          const unmute = (e) => {
+            v.muted = false;
+            document.removeEventListener('pointerdown', unmute, true);
+            document.removeEventListener('keydown', unmute, true);
+            // That first click only brings the sound back (players pause on a click on the video).
+            if (e.type === 'pointerdown') {
+              const eat = (x) => { x.preventDefault(); x.stopPropagation(); };
+              eat(e);
+              // Not "once": a cancelled pointerdown suppresses mousedown/mouseup, so those would wait for the next click.
+              const types = ['mousedown', 'pointerup', 'mouseup', 'click'];
+              types.forEach((t) => document.addEventListener(t, eat, true));
+              setTimeout(() => types.forEach((t) => document.removeEventListener(t, eat, true)), 600);
+            }
+          };
+          document.addEventListener('pointerdown', unmute, true);
+          document.addEventListener('keydown', unmute, true);
+          if (session && session.video === v) session.toast('Click to unmute', { icon: 'muted' });
+        }
+      });
       else v.pause(); // the player may autoplay after its reload; closed with X means paused
       LOG('Frame route: resumed at', fmtTime(state.t), inPip ? 'in the PiP window' : 'in the page');
+      const native = !inPip || S.iframeNativePlayer;
       if (inPip && !session) {
-        PlayerSession.openFrame(v);
+        if (!S.iframeNativePlayer) PlayerSession.openFrame(v);
+        else this.nativeInPip = true;
         const report = () => this.post({ type: 'state', state: this.state(v) });
-        const timer = setInterval(() => { if (session && session.video === v) report(); else clearInterval(timer); }, 1000);
+        const live = () => (S.iframeNativePlayer ? v.isConnected : session && session.video === v);
+        const timer = setInterval(() => { if (live()) report(); else clearInterval(timer); }, 1000);
+      }
+      // In our overlay "showing" hands the track to Captions; elsewhere the player gets back the mode it had.
+      if (state.cc) this.restoreTrack(v, state.cc, native ? state.cc.mode : 'showing');
+      // A subtitle the player drew itself: our overlay shows it from the file (the reloaded player has it off).
+      // shortcut: back in the page (or with the site's own player) only the player can re-select it, so it stays off.
+      if (state.sub && session && session.video === v) {
+        this.sub = { url: state.sub, cues: null, on: true }; // keep reporting it while in PiP
+        session.captions.fileUrls.push(state.sub);
+        if (!session.captions.on) session.captions.set(true);
+        else session.captions.refresh();
       }
     },
 
@@ -3042,6 +3142,9 @@
       style.textContent = 'html,body{margin:0;height:100%;background:#000;overflow:hidden}' +
         'iframe{position:fixed;inset:0;width:100%!important;height:100%!important;border:0;max-width:none!important}';
       d.head.appendChild(style);
+      // Moving the frame reloads it: let the reloaded player keep playing with sound (applies to that load).
+      const allow = iframe.getAttribute('allow') || '';
+      if (!/(^|;)\s*autoplay\b/i.test(allow)) iframe.setAttribute('allow', allow ? `${allow}; autoplay` : 'autoplay');
       d.body.appendChild(iframe);
       this.pip = { win, iframe, placeholder: ph, auto: !!msg.auto, state: st };
       this.pending = { state: st, inPip: true, until: Date.now() + 60000, iframe };
@@ -3118,8 +3221,10 @@
     init() {
       window.addEventListener('message', (e) => this.onMessage(e));
       // A reloaded player frame asks whether it should resume somewhere (cheap: one message per frame load).
-      if (IN_FRAME) this.post({ type: 'hello' });
-      else document.addEventListener('visibilitychange', () => {
+      if (IN_FRAME) {
+        this.post({ type: 'hello' });
+        document.addEventListener('vivaldi-fpip-subfile', (e) => this.watchSub(String(e.detail)));
+      } else document.addEventListener('visibilitychange', () => {
         if (!document.hidden && S.exitOnReturn && this.pip && this.pip.auto) this.close();
       });
     }
@@ -3271,7 +3376,8 @@
     },
 
     onMouseMove(e) {
-      if (document.fullscreenElement) { this.hide(); return; }
+      // Also inside the PiP window with the site's own player (Frame route): the button would cover its controls.
+      if (document.fullscreenElement || Frame.nativeInPip) { this.hide(); return; }
       if (isBlacklisted()) return;
       if (e.composedPath && this.host && e.composedPath().includes(this.host)) return;
       const v = findVideoAt(e.clientX, e.clientY);
@@ -3426,6 +3532,7 @@
                 h(d, 'div', { class: 'title', text: 'PiP window' }),
                 check('preferDocumentPip', 'Enhanced window (captions & fullscreen controls)'),
                 check('iframeReload', 'Players embedded from other sites: reload into the enhanced window (off: native PiP)'),
+                check('iframeNativePlayer', 'Embedded players: keep the site’s own player and controls in the PiP window'),
                 check('rememberPlacement', 'Open PiP where I last left it (any monitor; needs UI helper)'),
                 check('pauseOnClose', 'Pause the video when the PiP window is closed'),
                 check('captionsOnByDefault', 'Turn captions on by default'),
