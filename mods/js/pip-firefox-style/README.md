@@ -51,6 +51,9 @@ Firefox / Yandex-style picture-in-picture for Vivaldi:
 - **Players embedded from another site** (arrowtv.net plays inside `player.cinezo.live`): Chromium only lets the top-level page open the enhanced window. By default these players use native PiP: the hover button, `Alt+P` and the site's own PiP button all give the same native window. **Turn on "Players embedded from other sites: reload into the enhanced window"** (right-click the hover button on the player) to get the enhanced window instead:
   - The top page opens the window and moves the whole player frame into it.
   - That reloads the player. The mod waits for the same film to load (skipping pre-roll ads by their length), seeks back to where you were, resumes, and puts the enhanced controls over it. Closing the window does the same in reverse.
+  - Volume, mute and subtitles carry over. Players that draw their own subtitles (arrowtv's) turn them off when they reload, so the enhanced window shows the same subtitle file itself.
+  - The reloaded player has no click to start it with sound, so Chromium may only let it play muted. The first click or key press in the window then brings the sound back; that click only unmutes.
+  - Prefer the site's own player? Turn on **Embedded players: keep the site's own player and controls in the PiP window**: the frame still moves into the PiP window (position, sound and native subtitle tracks carry over), but without the enhanced controls on top. Subtitles the player draws itself stay off there; pick them again in the player.
   - Expect a few seconds of rebuffering each way. The player may also forget the server or subtitle language you picked.
   - **⚙ settings panel** inside the PiP window. Changes apply right away and reach other tabs' PiP windows.
 - A hover button on videos, like stock Vivaldi. **Right-click it for settings.** `Alt+P` toggles PiP for the best video on the page.
