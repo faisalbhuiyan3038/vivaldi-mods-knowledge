@@ -4,6 +4,7 @@
   'use strict';
 
   const KEY = 'ctrl+alt+o'; // Vivaldi binds ctrl+shift+e to Extensions; pick any combo free in Settings → Keyboard
+  const BUTTON = true; // first run adds a Tab Overview button to the address bar toolbar (needs ModCommands); false: no button
   const thumbs = new Map(); // tabId -> data URL of the last capture
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   let ui = null, opening = false;
@@ -198,6 +199,20 @@
   };
   const toggle = () => (ui ? close() : open());
   const want = norm(KEY);
+  window.tabOverview = { open, close: () => close(), toggle }; // for the button, Quick Commands and other mods
+
+  // Launcher: a "Tab Overview" entry in Quick Commands and a toolbar button you can move like any other,
+  // through the ModCommands library (mods/js/mod-commands). Queued, so load order doesn't matter.
+  (window.ModCommandsQueue ||= []).push({
+    id: 'tabOverview', label: 'Tab Overview', run: toggle, toolbar: BUTTON,
+    icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.5">'
+      + '<rect x="7.75" y="8.75" width="5.5" height="4.5" rx="1.25"/><rect x="14.75" y="8.75" width="5.5" height="4.5" rx="1.25"/>'
+      + '<rect x="7.75" y="14.75" width="5.5" height="4.5" rx="1.25"/><rect x="14.75" y="14.75" width="5.5" height="4.5" rx="1.25"/></svg>',
+  });
+
+  // What this mod needs from Vivaldi, for Mod Doctor (mods/js/mod-doctor) to check after an update.
+  (window.ModDoctorQueue ||= []).push({ mod: 'TabOverview', selectors: ['#browser'],
+    apis: ['vivaldi.thumbnails.captureTab', 'vivaldi.tabsPrivate.onKeyboardShortcut'], globals: ['ModCommands'] });
 
   chrome.tabs.onRemoved.addListener(id => thumbs.delete(id));
   // Focus in Vivaldi's UI (address bar, Settings): the key arrives as a DOM event.
