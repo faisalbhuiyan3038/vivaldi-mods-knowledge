@@ -41,7 +41,8 @@ export async function evaluate(expr, match) {
   try {
     const r = await Promise.race([
       c.send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true, userGesture: true }),
-      new Promise((_, bad) => setTimeout(() => bad(new Error('eval timed out after 15s (promise never settled?)')), 15000)),
+      // unref: a pending timer would otherwise keep Node running 15s after the result is in.
+      new Promise((_, bad) => setTimeout(() => bad(new Error('eval timed out after 15s (promise never settled?)')), 15000).unref()),
     ]);
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
     return r.result.value;
