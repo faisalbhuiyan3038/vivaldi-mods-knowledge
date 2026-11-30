@@ -1,0 +1,38 @@
+/* Tab Separators: thin lines between tabs in a horizontal tab bar, like Microsoft Edge.
+   Each tab draws its line on its left edge. A line disappears when either tab it sits between is the
+   active or hovered one, so those tabs read as one clean shape.
+   Vivaldi renders tabs in visual order (each in its own <span> in .tab-strip), so sibling selectors work. */
+#browser {
+  --tab-sep-color: color-mix(in srgb, var(--colorFg, CanvasText) 28%, transparent);
+  --tab-sep-height: 50%; /* of the tab's height */
+  --tab-sep-width: 1px;
+}
+
+#tabs-container:is(.top, .bottom) .tab-strip > span + span > .tab-position::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--tab-sep-width) / -2);
+  top: calc((100% - var(--tab-sep-height)) / 2);
+  width: var(--tab-sep-width);
+  height: var(--tab-sep-height);
+  background: var(--tab-sep-color);
+  border-radius: var(--tab-sep-width);
+  pointer-events: none;
+  z-index: 3; /* above inactive tabs, which are painted at z-index 1-2 */
+  transition: opacity .15s ease;
+}
+
+/* Hide the line at either edge of the active tab, a hovered tab, a selected tab and a tab being dragged. */
+#tabs-container:is(.top, .bottom) .tab-strip > span:has(:is(.tab.active, .tab.marked, .tab-position:hover, .tab-position.is-dragging)) > .tab-position::before,
+#tabs-container:is(.top, .bottom) .tab-strip > span:has(:is(.tab.active, .tab.marked, .tab-position:hover, .tab-position.is-dragging)) + span > .tab-position::before {
+  opacity: 0;
+}
+
+/* Pinned tabs sit close together as icons; a line between them is clutter. */
+#tabs-container:is(.top, .bottom) .tab-strip > span:has(.tab-wrapper.pinned) + span:has(.tab-wrapper.pinned) > .tab-position::before {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #tabs-container .tab-strip .tab-position::before { transition: none; }
+}
