@@ -54,7 +54,7 @@ In `<Application>\<version>\resources\vivaldi\`:
 | File | Change | Reverted by `unpatch` |
 | --- | --- | --- |
 | `window.html` | one `<script src="vivaldi-mods.js">` line between `vivaldi-patcher` markers, with a backup in `window.html.vmp-orig` | marker block removed, backup deleted |
-| `vivaldi-mods.css` / `vivaldi-mods.js` | compiled bundles (each JS mod runs in its own try/catch) | deleted |
+| `vivaldi-mods.css` / `vivaldi-mods.js` | compiled bundles (each JS mod runs in its own try/catch). The JS also records how each mod loaded (`window.__vivaldiMods`) and which bundle lines belong to which mod (`window.__vivaldiModLines`), so [mod-doctor](../../mods/js/mod-doctor/README.md) can name a broken mod. Mod files are joined with LF line endings to keep that line map exact | deleted |
 | `bundle.js` (only with stretch tabs) | `=180` → `=5200` max tab width, with a backup in `bundle.js.vmp-orig` | restored from backup |
 | `components/picture-in-picture/picture-in-picture.js` (only if `MODS_DIR/picture-in-picture/picture-in-picture.js` exists) | replaced by your file, with a backup in `picture-in-picture.js.vmp-orig` | restored from backup |
 

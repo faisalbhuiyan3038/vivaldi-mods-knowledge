@@ -274,17 +274,27 @@ def build_js(js_files, css_count):
         (document.head || document.documentElement).appendChild(link);
     }}
 
-    // 2. Run each mod in its own scope so one failure can't break the rest
+    // 2. Run each mod in its own scope so one failure can't break the rest.
+    //    window.__vivaldiMods records how each one loaded (read by mod-doctor).
+    const loaded = window.__vivaldiMods = [];
     function executeMods() {{
 """]
+    line_map = []  # (first line, last line, file name): lets mod-doctor tell which mod an error came from
     for path in js_files:
         name = js_string(path.name)
         out.append(f"""        // --- mod: {path.name} ---
         try {{
             (function() {{
-{read_text(path)}
+""")
+        # LF only, so the line map matches the lines the JS engine reports (it counts CRLF differently).
+        code = read_text(path).replace("\r\n", "\n").replace("\r", "\n")
+        first = "".join(out).count("\n") + 1
+        line_map.append((first, first + code.count("\n"), path.name))
+        out.append(f"""{code}
             }})();
+            loaded.push({{ name: {name}, ok: true }});
         }} catch (err) {{
+            loaded.push({{ name: {name}, ok: false, error: String(err && err.stack || err) }});
             console.error('[vivaldi-patcher] Error in mod ' + {name} + ':', err);
         }}
 
@@ -308,6 +318,8 @@ def build_js(js_files, css_count):
     }}
 }})();
 """)
+    lines = ", ".join(f"[{a}, {b}, {js_string(n)}]" for a, b, n in line_map)
+    out.append(f"window.__vivaldiModLines = [{lines}];\n")
     return "".join(out)
 
 
