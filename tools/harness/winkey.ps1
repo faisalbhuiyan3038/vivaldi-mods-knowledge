@@ -22,6 +22,9 @@ $fg = [K]::GetWindowThreadProcessId([K]::GetForegroundWindow(), [IntPtr]::Zero)
 $me = [K]::GetCurrentThreadId()
 [void][K]::AttachThreadInput($me, $fg, $true); [void][K]::SetForegroundWindow($h); [void][K]::AttachThreadInput($me, $fg, $false)
 Start-Sleep -Milliseconds 300
+# keybd_event types into whatever window is in front. If Windows refused the focus handoff, that is the
+# user's own window (often their everyday Vivaldi), so stop instead of typing into it.
+if ([K]::GetForegroundWindow() -ne $h) { throw "focus handoff refused; no key sent (it would have gone to the user's active window)" }
 if ($Mod) { [K]::keybd_event([byte]$Mod, 0, 0, [UIntPtr]::Zero) }
 [K]::keybd_event([byte]$Vk, 0, 0, [UIntPtr]::Zero); [K]::keybd_event([byte]$Vk, 0, 2, [UIntPtr]::Zero)
 if ($Mod) { [K]::keybd_event([byte]$Mod, 0, 2, [UIntPtr]::Zero) }
