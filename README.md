@@ -37,11 +37,17 @@ _template/               copy this to start a new mod
 | [halo](mods/js/halo/README.md) *(deprecated)* | Full UI theme: chrome folds into a floating island, page edge glows in the page's color, restyled Settings |
 | [prism](mods/js/prism/README.md) *(deprecated)* | Full UI theme (port of Lumen's Prism): frame in the site's colour, glass pill tabs, round buttons, floating page |
 | [tab-manager](mods/js/tab-manager/README.md) | Tab board across all workspaces |
-| [tab-overview](mods/js/tab-overview/README.md) | Full-screen tab overview: thumbnail cards grouped by stack, type to filter |
+| [tab-overview](mods/js/tab-overview/README.md) | Full-screen tab overview: thumbnail cards grouped by stack, type to filter. Open it from a toolbar button, Quick Commands or a shortcut |
+| [tree-tabs](mods/js/tree-tabs/README.md) | Vertical tabs indent under the tab that opened them; collapse a branch; survives restarts |
 | [stack-tools](mods/js/stack-tools/README.md) | "Move to stack ▸" in the tab menu (stacks from every workspace), bookmark folder → stack, paste links → stack |
 | [tab-shelf](mods/js/tab-shelf/README.md) | Idle tabs close into a searchable archive; "Snooze ▸" reopens a tab later, back in its workspace and stack |
+| [tab-heat](mods/js/tab-heat/README.md) | Tabs fade the longer you haven't used them; hover shows how long ago |
 | [workspace-tools](mods/js/workspace-tools/README.md) | Workspace name in the window title, Alt+` between your last two workspaces, idle workspaces hibernate |
+| [workspace-slide](mods/js/workspace-slide/README.md) | Switching workspace slides the tabs in from that side and briefly names the workspace |
 | [tab-polish](mods/js/tab-polish/README.md) | Per-tab volume mixer, notes on tabs, hibernated tabs look hibernated |
+| [steady-close](mods/js/steady-close/README.md) | Closing tabs keeps the others' width, so the next ✕ lands under your cursor (Firefox-style) |
+| [undo-toast](mods/js/undo-toast/README.md) | Undo toast with a countdown when you close a tab, a stack or a window; stacks come back as stacks |
+| [mod-doctor](mods/js/mod-doctor/README.md) | Toast and status bar dot when a mod broke (failed to load, missing UI or API, later errors), with a copyable report |
 | [adaptive-accent](mods/js/adaptive-accent/README.md) | Better "Accent from page": picks what the page shows at its top, never a tab behind, and paints the tab bar and toolbars with it |
 | [workspace-theme-switcher](mods/js/workspace-theme-switcher/README.md) | A theme per workspace |
 | [auto-hide-panel](mods/js/auto-hide-panel/README.md) | Panels open on hover |
@@ -59,7 +65,7 @@ _template/               copy this to start a new mod
 | [advanced-pip](mods/js/advanced-pip/README.md) | PiP button, auto-PiP, boss key, seek controls |
 | [markdown-editor-for-notes](mods/js/markdown-editor-for-notes/README.md) | Markdown editor for Notes |
 | [import-export-command-chains](mods/js/import-export-command-chains/README.md) | Import/export Command Chains |
-| [vivid-ai](mods/js/vivid-ai/README.md) · [vivid-menu](mods/js/vivid-menu/README.md) · [vivid-markdown](mods/js/vivid-markdown/README.md) · [vivid-toast](mods/js/vivid-toast/README.md) · [mod-config](mods/js/mod-config/README.md) | Shared libraries and settings for the mods above |
+| [vivid-ai](mods/js/vivid-ai/README.md) · [vivid-menu](mods/js/vivid-menu/README.md) · [vivid-markdown](mods/js/vivid-markdown/README.md) · [vivid-toast](mods/js/vivid-toast/README.md) · [mod-config](mods/js/mod-config/README.md) · [mod-commands](mods/js/mod-commands/README.md) | Shared libraries and settings for the mods above |
 
 ### CSS mods
 
@@ -74,6 +80,7 @@ _template/               copy this to start a new mod
 | [interactive-mainbar-icons](mods/css/interactive-mainbar-icons/README.md) | Animated main bar icons |
 | [tab-hover-effects](mods/css/tab-hover-effects/README.md) | Tab hover effects |
 | [tab-switch-transition](mods/css/tab-switch-transition/README.md) | Tab switch animation |
+| [tab-separators](mods/css/tab-separators/README.md) | Edge-style lines between tabs, hidden next to the active and hovered tab |
 
 ### Themes
 
