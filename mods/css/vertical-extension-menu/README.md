@@ -5,9 +5,16 @@ The extensions dropdown becomes a clean vertical list.
 | | |
 |---|---|
 | **Type** | CSS |
-| **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
+| **Tested on** | Vivaldi 8.3.4191.47, Windows 11 |
 | **Author** | PaRr0tBoY |
 | **Upstream** | [PaRr0tBoY/Awesome-Vivaldi](https://github.com/PaRr0tBoY/Awesome-Vivaldi) |
+
+Pairs with [extension-toggles](../../js/extension-toggles/README.md), which adds on/off switches and site access to the same list.
+
+## Changes since upstream
+
+- The popup lines its right edge up with the button. Vivaldi places it for its own narrow icon grid, so the 280 px list used to stick out past the right edge of the window.
+- The badge position rule only touches extension buttons in the popup. It used to move every toolbar button's badge.
 
 ## Install
 
