@@ -10,10 +10,11 @@ const page = (fn, ...args) => evaluate(`(${fn})(...${JSON.stringify(args)})`);
 let failed = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + JSON.stringify(detail)}`); if (!ok) failed++; };
 const fixture = f => pathToFileURL(new URL(`fixtures/${f}`, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')).href;
-// What the frame should show with the default theme-color-first order (grey-meta: its grey theme-color; mid red:
-// darkened a little so white text reads).
+// What the frame should show by default on the test's dark theme, as Firefox's Adaptive Tab Bar Colour would:
+// theme-color ignored (grey-meta: its blue header; gradient-meta: the theme's own #26272b), and colours that read
+// badly with both black and white text darkened until white reaches 4.5:1 (matching: orange; mid red).
 const FIXTURES = {
-  'matching.html': [255, 106, 0], 'grey-meta.html': [241, 241, 241], 'dark-body.html': [18, 18, 18],
+  'matching.html': [199, 83, 0], 'grey-meta.html': [26, 115, 232], 'gradient-meta.html': [38, 39, 43], 'dark-body.html': [18, 18, 18],
   'sticky-header.html': [46, 125, 50], 'spa.html': [123, 31, 162], 'white.html': [255, 255, 255], 'dark-red.html': [122, 16, 16], 'mid-red.html': [220, 55, 51],
 };
 const WEB = process.argv.includes('--no-web') ? [] : ['https://github.com/vivaldi', 'https://en.wikipedia.org/wiki/Aurora', 'https://news.ycombinator.com/', 'https://developer.mozilla.org/en-US/'];
@@ -69,8 +70,7 @@ for (const [i, [name, want]] of fixtures.entries()) {
   console.log(`${name.padEnd(28)} ${hex(want)}   ${hex(s)}${sHit ? ' ' : '✗'}  ${hex(m)}${mHit ? ' ' : '✗'}  ${src}`);
   check(`${name}: picks the colour at the top of the page`, mHit, { want: hex(want), got: hex(m) });
   check(`${name}: the address row is painted with it`, dist(mod[i].bar, m || [0, 0, 0]) < 12, hex(mod[i].bar));
-  // black text needs 7:1: WCAG rates black on saturated reds far better than it reads
-  check(`${name}: frame text is readable (white ≥ 4.5:1, black ≥ 7:1)`, contrast(mod[i].text, mod[i].bar) >= (lum(mod[i].text) < 0.5 ? 7 : 4.5), { text: hex(mod[i].text), bar: hex(mod[i].bar) });
+  check(`${name}: frame text is readable (white ≥ 4.5:1, black ≥ 9:1)`, contrast(mod[i].text, mod[i].bar) >= (lum(mod[i].text) < 0.5 ? 9 : 4.5), { text: hex(mod[i].text), bar: hex(mod[i].bar) });
   check(`${name}: tab bar buttons are visible (≥ 3:1)`, !!mod[i].icon && contrast(mod[i].icon, m || [0, 0, 0]) >= 3, { icon: hex(mod[i].icon), bg: hex(m) });
 }
 
@@ -95,22 +95,45 @@ for (const [i, url] of WEB.entries()) {
   console.log(`web  ${url.padEnd(42)} stock ${hex(stock[j].accent)}  mod ${hex(mod[j].aa)}  (${src})`);
 }
 
-// "Prefer top colour" (Quick Commands): the painted blue header beats the grey theme-color, and the choice is kept.
+// "Prefer theme-color" (Quick Commands): the grey theme-color beats the painted blue header, and the choice is kept.
 const labels = await evaluate('ModCommands.list().map(c => c.label)');
 check('both source choices are in Quick Commands', ['Adaptive Accent: Prefer theme-color', 'Adaptive Accent: Prefer top colour'].every(l => labels.includes(l)), labels);
 const greyId = ids[Object.keys(FIXTURES).indexOf('grey-meta.html')];
 const topPick = await page(async id => {
   await chrome.tabs.update(id, { active: true });
-  await AdaptiveAccent.setPrefer('top');
+  await AdaptiveAccent.setPrefer('theme-color');
   await new Promise(r => setTimeout(r, 1000));
   const out = { aa: getComputedStyle(document.getElementById('browser')).getPropertyValue('--aa-bg').trim(), saved: (await chrome.storage.local.get('adaptiveAccentSource')).adaptiveAccentSource };
-  await AdaptiveAccent.setPrefer('theme-color');
+  await AdaptiveAccent.setPrefer('top');
   await new Promise(r => setTimeout(r, 1000));
   out.back = getComputedStyle(document.getElementById('browser')).getPropertyValue('--aa-bg').trim();
   return out;
 }, greyId);
-check('grey-meta.html with "Prefer top colour": picks the blue header and saves the choice', topPick.aa === 'rgb(26 115 232)' && topPick.saved === 'top', topPick);
-check('grey-meta.html back on "Prefer theme-color": picks the grey theme-color', topPick.back === 'rgb(241 241 241)', topPick);
+check('grey-meta.html with "Prefer theme-color": picks the grey theme-color and saves the choice', topPick.aa === 'rgb(241 241 241)' && topPick.saved === 'theme-color', topPick);
+check('grey-meta.html back on "Prefer top colour": picks the blue header', topPick.back === 'rgb(26 115 232)', topPick);
+
+// Hovering an inactive tab on the white page (black text) over a dark theme: the hover colour must not go dark.
+const whiteId = ids[Object.keys(FIXTURES).indexOf('white.html')];
+const tabAt = await page(async id => {
+  await chrome.tabs.update(id, { active: true });
+  await new Promise(r => setTimeout(r, 800));
+  const r = document.querySelector('#tabs-container .tab-position .tab:not(.active)').getBoundingClientRect();
+  return [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)];
+}, whiteId);
+{ const c = await connect(); await c.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: tabAt[0], y: tabAt[1] }); c.close(); }
+const hover = await page(async () => {
+  await new Promise(r => setTimeout(r, 400));
+  const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const t = document.querySelector('#tabs-container .tab-position .tab-wrapper:hover .tab:not(.active)');
+  if (!t) return null;
+  cv.fillStyle = getComputedStyle(document.querySelector('.mainbar')).backgroundColor; cv.fillRect(0, 0, 1, 1);
+  cv.fillStyle = getComputedStyle(t).backgroundColor; cv.fillRect(0, 0, 1, 1); // the tab's colour laid over the frame
+  const bg = [...cv.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  cv.fillStyle = getComputedStyle(t.querySelector('.title')).color; cv.fillRect(0, 0, 1, 1);
+  return { bg, text: [...cv.getImageData(0, 0, 1, 1).data].slice(0, 3) };
+});
+{ const c = await connect(); await c.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 400 }); c.close(); }
+check('white.html: a hovered inactive tab keeps its title readable (≥ 4.5:1)', !!hover && contrast(hover.text, hover.bg) >= 4.5, hover && { text: hex(hover.text), bg: hex(hover.bg) });
 
 // Never a tab behind: switch fast between two pages and check the frame follows the last one.
 const lag = await page(async (a, b) => {

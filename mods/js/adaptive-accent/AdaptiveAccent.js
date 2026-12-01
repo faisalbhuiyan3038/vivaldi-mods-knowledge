@@ -1,5 +1,6 @@
-// Adaptive Accent: a better "Accent from page". Picks the colour the page actually shows at its top edge
-// (like Firefox's Adaptive Tab Bar Color), re-picks on every switch and load so it never lags a tab behind,
+// Adaptive Accent: a better "Accent from page". Picks the colour the page actually shows at its top edge,
+// the way Firefox's Adaptive Tab Bar Colour does (theme-color ignored by default, the browser theme's colour when
+// the page shows none, nudged lighter or darker for readable text), re-picks on every switch and load so it never lags a tab behind,
 // and paints the tab bar, address row and bookmark bar with it. Works only while the theme's own
 // "Accent from page" is on, so it never touches themes that keep their own colours.
 (() => {
@@ -11,15 +12,17 @@
   //          lift slightly from it. 'tab': only the active tab, as Vivaldi does, with better picking.
   const MODE = 'frame';
 
-  // Which colour wins when the page has both: 'theme-color' (the page's own <meta>, as Firefox's Adaptive Tab Bar
-  // Colour does) or 'top' (what's painted at the top). Switch with the Quick Commands entries (F2) below.
+  // 'top' (default, as Firefox's Adaptive Tab Bar Colour): what's painted at the top; the page's theme-color is
+  // ignored, since it often isn't what the page shows. 'theme-color': the page's <meta name="theme-color"> first.
+  // Switch with the Quick Commands entries (F2) below.
   const SOURCE_KEY = 'adaptiveAccentSource';
-  let prefer = 'theme-color';
+  let prefer = 'top';
   const ready = chrome.storage.local.get(SOURCE_KEY).then(r => { if (r[SOURCE_KEY]) prefer = r[SOURCE_KEY]; }, () => {});
 
-  // Runs inside the page. Returns {rgb, source}: a theme-color matching the current colour scheme and what's
-  // painted along the top edge (majority of 10 points), in the order `prefer` says, else the page's canvas colour.
-  function readPage(prefer = 'theme-color') {
+  // Runs inside the page. Returns {rgb, source}: what's painted along the top edge (majority of 10 points), with
+  // a theme-color matching the current colour scheme first when `prefer` says so. rgb is null when the page paints
+  // no solid colour there (only a gradient or image, or nothing): the frame then takes the browser theme's colour.
+  function readPage(prefer = 'top') {
     const cv = document.createElement('canvas');
     cv.width = cv.height = 1;
     const g = cv.getContext('2d', { willReadFrequently: true });
@@ -60,41 +63,35 @@
     const top = ranked[0];
     const meta = [...document.querySelectorAll('meta[name="theme-color"]')].find(m => !m.media || matchMedia(m.media).matches);
     const metaRgb = meta && rgba(meta.content);
-    const theme = metaRgb && metaRgb[3] >= 230 && { rgb: metaRgb.slice(0, 3), source: 'theme-color' };
-    if (prefer === 'theme-color' && theme) return theme;
-    // An element painted at the top wins. If only the page root showed there (a hero image, a transparent nav),
-    // the page's own theme-color is the better guess.
-    if (top && !top.deep) return { rgb: top.rgb, source: 'top' };
-    if (theme) return theme;
-    if (top) return { rgb: top.rgb, source: 'page' };
-    const dark = /dark/.test(getComputedStyle(document.documentElement).colorScheme) && matchMedia('(prefers-color-scheme: dark)').matches;
-    return { rgb: dark ? [18, 18, 18] : [255, 255, 255], source: 'canvas' };
+    if (prefer === 'theme-color' && metaRgb && metaRgb[3] >= 230) return { rgb: metaRgb.slice(0, 3), source: 'theme-color' };
+    if (top) return { rgb: top.rgb, source: top.deep ? 'page' : 'top' };
+    return { rgb: null, source: 'browser theme' };
   }
 
   const lum = rgb => { const [r, g, b] = rgb.map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-  // Frame colours for a page colour: white text at 4.5:1, or black text at 7:1 (WCAG rates black on saturated
-  // reds far better than it reads). A colour that fits neither is darkened, or lightened, just enough to fit,
-  // whichever changes it less, as Firefox's Adaptive Tab Bar Colour does.
+  // Frame colours for a page colour, with Firefox's Adaptive Tab Bar Colour defaults: black text when it reaches
+  // 9:1, else white text when it reaches 4.5:1. A colour that fits neither is darkened just enough for white text
+  // on a dark browser theme, or lightened just enough for black text on a light one.
   const W = [255, 255, 255], K = [0, 0, 0];
-  const fit = rgb => {
+  const fit = (rgb, darkTheme) => {
     for (let t = 0; t <= 1; t += 0.02) {
-      const dark = rgb.map(v => Math.round(v * (1 - t))), light = rgb.map(v => Math.round(v + (255 - v) * t));
-      if (contrast(dark, W) >= 4.5) return { bg: dark, fg: W };
-      if (contrast(light, K) >= 7) return { bg: light, fg: K };
+      const c = rgb.map(v => Math.round(darkTheme ? v * (1 - t) : v + (255 - v) * t));
+      if (contrast(c, K) >= 9) return { bg: c, fg: K };
+      if (contrast(c, W) >= 4.5) return { bg: c, fg: W };
     }
-    return { bg: K, fg: W };
+    return darkTheme ? { bg: K, fg: W } : { bg: W, fg: K };
   };
-  console.assert(fit([255, 106, 0]).fg === K && fit([26, 115, 232]).fg === W && fit([18, 18, 18]).fg === W && fit([255, 255, 255]).fg === K
-    && fit([229, 57, 53]).fg === W && contrast(fit([229, 57, 53]).bg, W) >= 4.5 && fit([122, 16, 16]).bg.join() === '122,16,16', '[AdaptiveAccent] fit');
+  console.assert(fit([255, 255, 255], true).fg === K && fit([18, 18, 18], false).fg === W && fit([122, 16, 16], false).bg.join() === '122,16,16'
+    && fit([26, 115, 232], true).bg.join() === '26,115,232' && contrast(fit([255, 106, 0], true).bg, W) >= 4.5 && contrast(fit([255, 106, 0], false).bg, K) >= 9, '[AdaptiveAccent] fit');
 
   const style = document.createElement('style');
   style.id = 'adaptive-accent';
   document.head.append(style);
   const ON = '#browser.color-accent-from-page';
 
-  function css(rgb) {
-    const f = fit(rgb), bg = `rgb(${f.bg.join(' ')})`, fg = `rgb(${f.fg.join(' ')})`;
+  function css(rgb, darkTheme) {
+    const f = fit(rgb, darkTheme), bg = `rgb(${f.bg.join(' ')})`, fg = `rgb(${f.fg.join(' ')})`;
     const mix = (pct, other = 'var(--aa-fg)') => `color-mix(in oklab, var(--aa-bg), ${other} ${pct}%)`;
     const accent = MODE === 'frame' ? mix(16) : 'var(--aa-bg)';
     let out = `${ON} {
@@ -122,8 +119,14 @@ ${ON} .mainbar .UrlBar-AddressField:has(.OmniDropdown), ${ON} :is(#header, .main
   --colorFg: var(--aa-theme-fg); --colorFgIntense: var(--aa-theme-fg-intense);
   --colorFgFaded: var(--aa-theme-fg-faded); --colorFgFadedMore: var(--aa-theme-fg-faded-more);
 }
-/* solid-tab themes lay 30% of --colorBgIntenser over inactive tabs: shade away from the text, not towards it */
-${ON} .tab-position .tab:not(.active) { --colorFg: var(--aa-fg); color: var(--aa-fg); --colorBgIntenser: ${f.fg === W ? 'black' : 'white'}; }
+/* inactive and hovered tabs lay the theme's background colours over the frame (dark ones on a dark theme, under
+   black text): use the frame colour moved slightly towards the text instead, so text stays readable */
+${ON} .tab-position .tab:not(.active) {
+  --colorFg: var(--aa-fg); color: var(--aa-fg);
+  --aa-shade: ${mix(12)};
+  --colorBgIntenser: var(--aa-shade); --colorBgAlphaHeavy: var(--aa-shade); --colorBgAlpha: var(--aa-shade);
+  --colorImageBg: var(--aa-shade); --colorImageBgAlpha: var(--aa-shade);
+}
 @media (prefers-reduced-motion: no-preference) {
   ${ON}.tabs-top #header, ${ON} .mainbar, ${ON} .bookmark-bar { transition: background-color .25s, color .25s; }
 }`;
@@ -132,11 +135,20 @@ ${ON} .tab-position .tab:not(.active) { --colorFg: var(--aa-fg); color: var(--aa
 
   const cache = new Map(); // tabId -> {url, prefer, rgb, source}
   let shown = null;
+  // The browser theme's own colour (our CSS never sets --colorBg): the frame colour for pages that show none,
+  // and whether the theme is dark, which decides which way a colour is nudged for readable text.
+  const themeBg = () => {
+    const c = document.createElement('canvas').getContext('2d');
+    c.fillStyle = getComputedStyle(document.getElementById('browser')).getPropertyValue('--colorBg').trim() || '#fff';
+    c.fillRect(0, 0, 1, 1);
+    return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  };
   const apply = pick => {
-    const key = pick ? pick.rgb.join() : '';
+    const theme = pick && themeBg(), rgb = pick && (pick.rgb || theme), dark = !!pick && contrast(theme, W) > contrast(theme, K);
+    const key = pick ? rgb.join() + dark : '';
     if (key === shown) return;
     shown = key;
-    style.textContent = pick ? css(pick.rgb) : ''; // nothing: Vivaldi's own accent
+    style.textContent = pick ? css(rgb, dark) : ''; // nothing: Vivaldi's own accent
   };
 
   const active = () => chrome.tabs.query({ active: true, windowId: window.vivaldiWindowId }).then(([t]) => t);
