@@ -11,9 +11,15 @@
   //          lift slightly from it. 'tab': only the active tab, as Vivaldi does, with better picking.
   const MODE = 'frame';
 
-  // Runs inside the page. Returns {rgb, source}: what's painted along the top edge (majority of 5 points),
-  // else a theme-color matching the current colour scheme, else the page's canvas colour.
-  function readPage() {
+  // Which colour wins when the page has both: 'theme-color' (the page's own <meta>, as Firefox's Adaptive Tab Bar
+  // Colour does) or 'top' (what's painted at the top). Switch with the Quick Commands entries (F2) below.
+  const SOURCE_KEY = 'adaptiveAccentSource';
+  let prefer = 'theme-color';
+  const ready = chrome.storage.local.get(SOURCE_KEY).then(r => { if (r[SOURCE_KEY]) prefer = r[SOURCE_KEY]; }, () => {});
+
+  // Runs inside the page. Returns {rgb, source}: a theme-color matching the current colour scheme and what's
+  // painted along the top edge (majority of 10 points), in the order `prefer` says, else the page's canvas colour.
+  function readPage(prefer = 'theme-color') {
     const cv = document.createElement('canvas');
     cv.width = cv.height = 1;
     const g = cv.getContext('2d', { willReadFrequently: true });
@@ -54,10 +60,12 @@
     const top = ranked[0];
     const meta = [...document.querySelectorAll('meta[name="theme-color"]')].find(m => !m.media || matchMedia(m.media).matches);
     const metaRgb = meta && rgba(meta.content);
+    const theme = metaRgb && metaRgb[3] >= 230 && { rgb: metaRgb.slice(0, 3), source: 'theme-color' };
+    if (prefer === 'theme-color' && theme) return theme;
     // An element painted at the top wins. If only the page root showed there (a hero image, a transparent nav),
     // the page's own theme-color is the better guess.
     if (top && !top.deep) return { rgb: top.rgb, source: 'top' };
-    if (metaRgb && metaRgb[3] >= 230) return { rgb: metaRgb.slice(0, 3), source: 'theme-color' };
+    if (theme) return theme;
     if (top) return { rgb: top.rgb, source: 'page' };
     const dark = /dark/.test(getComputedStyle(document.documentElement).colorScheme) && matchMedia('(prefers-color-scheme: dark)').matches;
     return { rgb: dark ? [18, 18, 18] : [255, 255, 255], source: 'canvas' };
@@ -122,7 +130,7 @@ ${ON} .tab-position .tab:not(.active) { --colorFg: var(--aa-fg); color: var(--aa
     return out;
   }
 
-  const cache = new Map(); // tabId -> {url, rgb, source}
+  const cache = new Map(); // tabId -> {url, prefer, rgb, source}
   let shown = null;
   const apply = pick => {
     const key = pick ? pick.rgb.join() : '';
@@ -133,17 +141,18 @@ ${ON} .tab-position .tab:not(.active) { --colorFg: var(--aa-fg); color: var(--aa
 
   const active = () => chrome.tabs.query({ active: true, windowId: window.vivaldiWindowId }).then(([t]) => t);
   async function refresh() {
+    await ready;
     if (stopped) return;
     const tab = await active();
     if (!tab || !document.getElementById('browser')?.classList.contains('color-accent-from-page')) return apply(null);
     const hit = cache.get(tab.id);
-    if (hit && hit.url === tab.url) apply(hit); // instant on switch, then confirm below
+    if (hit && hit.url === tab.url && hit.prefer === prefer) apply(hit); // instant on switch, then confirm below
     let pick = null;
     try {
-      const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readPage });
+      const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readPage, args: [prefer] });
       pick = r?.result || null;
     } catch {} // pages scripts can't reach (vivaldi://, the extension store): keep Vivaldi's accent
-    if (pick) cache.set(tab.id, { ...pick, url: tab.url });
+    if (pick) cache.set(tab.id, { ...pick, url: tab.url, prefer });
     if (!stopped && (await active())?.id === tab.id) apply(pick);
   }
 
@@ -172,6 +181,13 @@ ${ON} .tab-position .tab:not(.active) { --colorFg: var(--aa-fg); color: var(--aa
   };
   if (!watch()) { const w = new MutationObserver(() => watch() && w.disconnect()); w.observe(document.body, { childList: true, subtree: true }); }
 
+  const setPrefer = async source => { prefer = source; await chrome.storage.local.set({ [SOURCE_KEY]: source }); schedule(0); };
+  // Quick Commands entries through the ModCommands library (mods/js/mod-commands). They call through
+  // window.AdaptiveAccent so they keep working when the mod is loaded again.
+  (window.ModCommandsQueue ||= []).push(
+    { id: 'adaptiveAccentThemeColor', label: 'Adaptive Accent: Prefer theme-color', run: () => window.AdaptiveAccent?.setPrefer('theme-color') },
+    { id: 'adaptiveAccentTopColor', label: 'Adaptive Accent: Prefer top colour', run: () => window.AdaptiveAccent?.setPrefer('top') });
+
   const stop = () => { stopped = true; clearTimeout(timer); style.remove(); };
-  window.AdaptiveAccent = { readPage, refresh, cache, MODE, stop }; // for the test
+  window.AdaptiveAccent = { readPage, refresh, cache, MODE, stop, setPrefer, prefer: () => prefer }; // for the test and Quick Commands
 })();
