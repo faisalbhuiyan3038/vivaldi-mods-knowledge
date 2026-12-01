@@ -3,12 +3,12 @@
  * Firefox-style bottom-left status panel for Vivaldi
  * Import via window.html modding
  *
- * Hooks into Vivaldi's webview events:
- *   - did-start-loading
- *   - did-stop-loading
- *   - did-navigate / did-navigate-in-page
- *   - load-commit
- *   - update-target-url  (hover link preview)
+ * Hooks into Chromium's <webview> events (Vivaldi's tabs; the Electron names like did-start-loading never fire):
+ *   - loadstart / loadcommit / loadstop / loadabort
+ *   - targeturlchanged  (hover link preview; Vivaldi's own status bar uses it too)
+ * and chrome.webRequest for every request the loading tab makes, so the panel walks through each host it
+ * talks to (CDNs, APIs, redirects) like Firefox. (<webview>.request fires nothing in Vivaldi.)
+ * Only the visible webview (the active tab, or tiled tabs) updates the panel.
  *
  * Usage: Add <script src="vivaldi-status-bar.js"></script>
  *        inside window.html, before </body>
@@ -93,8 +93,7 @@
   }
 
   function setText(msg) {
-    const el = document.getElementById("viv-status-text");
-    if (el) el.textContent = msg;
+    bar.firstElementChild.textContent = msg;
   }
 
   function show(msg, classes = []) {
@@ -125,63 +124,70 @@
   function attachToWebview(wv) {
     if (wv._statusBarAttached) return;
     wv._statusBarAttached = true;
+    // Background tabs load too; only the tab you're looking at should drive the panel.
+    const shown = () => wv.checkVisibility({ visibilityProperty: true }); // background tabs are visibility: hidden
 
-    wv.addEventListener("did-start-loading", () => {
-      _isHoverMode = false;
-      const url = wv.getURL?.() || _lastUrl;
+    wv.addEventListener("loadstart", (e) => {
+      if (!e.isTopLevel) return;
+      wv._statusLoading = true;
+      _lastUrl = e.url;
+      if (!shown() || _isHoverMode) return;
       bar.classList.remove("load-done");
-      showPhase("connecting", url);
+      showPhase("connecting", e.url);
     });
 
-    wv.addEventListener("load-commit", (e) => {
-      if (!e.isMainFrame) return;
-      _lastUrl = e.url;
-      if (!_isHoverMode) showPhase("waiting", e.url);
-    });
-
-    wv.addEventListener("did-navigate", (e) => {
-      _lastUrl = e.url;
-      if (!_isHoverMode) showPhase("transferring", e.url);
-    });
-
-    wv.addEventListener("did-navigate-in-page", (e) => {
-      if (!e.isMainFrame) return;
+    wv.addEventListener("loadcommit", (e) => {
+      if (!e.isTopLevel) return;
       _lastUrl = e.url;
     });
 
-    wv.addEventListener("did-stop-loading", () => {
-      if (_isHoverMode) return;
+    wv.addEventListener("loadstop", () => {
+      if (!wv._statusLoading) return; // same-page navigations stop without starting
+      wv._statusLoading = false;
+      if (!shown() || _isHoverMode) return;
       showPhase("done", _lastUrl);
       hide(CONFIG.hideDelay);
     });
 
-    wv.addEventListener("did-fail-load", (e) => {
-      if (e.errorCode === -3) return; // aborted (user navigated away)
-      if (!_isHoverMode) {
-        show(`Failed: ${e.errorDescription || "Load error"}`);
-        hide(CONFIG.hideDelay);
-      }
+    wv.addEventListener("loadabort", (e) => {
+      if (!e.isTopLevel || e.code === -3) return; // -3: aborted (user navigated away)
+      wv._statusLoading = false;
+      if (!shown() || _isHoverMode) return;
+      show(`Failed: ${e.reason || "Load error"}`);
+      hide(CONFIG.hideDelay);
     });
 
     // Hover link preview — throttled
-    wv.addEventListener("update-target-url", (e) => {
+    wv.addEventListener("targeturlchanged", (e) => {
       clearTimeout(_hoverTimer);
       _hoverTimer = setTimeout(() => {
-        if (e.url) {
+        if (e.newUrl) {
           _isHoverMode = true;
-          show(e.url);
+          show(e.newUrl);
         } else {
           _isHoverMode = false;
           // Restore loading state or hide
-          const isLoading = wv.isLoading?.();
-          if (isLoading) {
-            showPhase("transferring", _lastUrl);
-          } else {
-            hide(200);
-          }
+          if (wv._statusLoading) showPhase("transferring", _lastUrl);
+          else hide(200);
         }
       }, CONFIG.hoverThrottle);
     });
+  }
+
+  // ─── Requests: every host the loading tab talks to ─────────────────────────
+  // Only while the visible tab is loading, as in Firefox; requests after load (analytics, polling) stay quiet.
+  function wireRequests() {
+    const phase = (name) => (d) => {
+      if (d.tabId < 0 || _isHoverMode) return;
+      const wv = document.querySelector(`webview[tab_id="${d.tabId}"]`);
+      if (!wv?._statusLoading || !wv.checkVisibility({ visibilityProperty: true })) return;
+      bar.classList.remove("load-done");
+      showPhase(name, d.url);
+    };
+    const filter = { urls: ["<all_urls>"], windowId: window.vivaldiWindowId };
+    chrome.webRequest.onBeforeRequest.addListener(phase("connecting"), filter);
+    chrome.webRequest.onSendHeaders.addListener(phase("waiting"), filter);
+    chrome.webRequest.onResponseStarted.addListener(phase("transferring"), filter);
   }
 
   // ─── Observer: watch for webviews ───────────────────────────────────────────
@@ -213,6 +219,7 @@
 
     // Attach to any webviews already present at load time
     scanAndAttach();
+    wireRequests();
   }
 
   if (document.readyState === "loading") {
