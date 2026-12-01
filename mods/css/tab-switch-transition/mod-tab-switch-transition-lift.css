@@ -1,0 +1,17 @@
+/* Tab Switch Transition — Lift
+   The page rises a few pixels into place as it fades in, and settles like a sheet set down (decelerating, no bounce).
+   Light: animates only opacity and transform, which the GPU compositor moves without redrawing the page.
+   No blur, no backdrop-filter, no will-change kept around after the animation. */
+
+.webpageview.visible {
+    animation: tst-lift 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes tst-lift {
+    from { opacity: 0.6; transform: translateY(8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .webpageview.visible { animation: tst-fade-only 120ms ease-out; }
+    @keyframes tst-fade-only { from { opacity: 0.7; } }
+}

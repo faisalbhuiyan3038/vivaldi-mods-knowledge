@@ -1,0 +1,16 @@
+/* Tab Switch Transition — Fade (lightest)
+   The page just fades in quickly, like switching windows. The cheapest one; pick it on weak laptops.
+   Light: animates only opacity and transform, which the GPU compositor moves without redrawing the page.
+   No blur, no backdrop-filter, no will-change kept around after the animation. */
+
+.webpageview.visible {
+    animation: tst-fade 140ms ease-out;
+}
+
+@keyframes tst-fade {
+    from { opacity: 0.55; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .webpageview.visible { animation: none; }
+}
