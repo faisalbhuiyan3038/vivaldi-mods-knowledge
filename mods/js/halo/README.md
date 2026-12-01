@@ -1,7 +1,5 @@
 # Halo
 
-> **Deprecated.** Full-UI themes end up fighting Vivaldi's own UI. Use a native theme with the QoL mods ([stack-tools](../stack-tools/README.md), [tab-shelf](../tab-shelf/README.md), [workspace-tools](../workspace-tools/README.md), [tab-polish](../tab-polish/README.md)) instead. This mod is kept for reference and no longer maintained.
-
 The browser frame steps back: tabs and the address bar fold into a floating island that slides in when you need it, and the page's edge glows in the page's own color.
 
 | | |
@@ -79,6 +77,10 @@ Every pref it touches is restored at the end. It also writes a screenshot per sc
 ```
 node mods/js/halo/test-halo.mjs <outDir> [--no-qc] [--only scenario,scenario]
 ```
+
+## Changes
+
+- **2026-12:** no longer deprecated. Settings nav: the selected pill on a group's first item (Appearance, Tabs, Mail…) no longer swallows Vivaldi's 12px group gap, and the keyboard-cursor outline only shows while the list has focus, as in Vivaldi.
 
 ## Known issues
 
