@@ -28,15 +28,17 @@
     const g = cv.getContext('2d', { willReadFrequently: true });
     const rgba = s => { g.clearRect(0, 0, 1, 1); g.fillStyle = '#000'; g.fillStyle = s || '#0000'; g.fillRect(0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data]; };
     const root = new Set([document.documentElement, document.body]);
-    // Background at a point, walking up and blending see-through layers until opaque; `deep` = it came from
-    // the page root, not an element on top. Like Firefox's Adaptive Tab Bar Colour, only bars count: buttons,
-    // logos, badges and thin accent stripes are skipped, so their colour never becomes the frame's.
+    // Background at a point: every element painted there, top to bottom (not just the top one's parents, so a
+    // fixed header's gaps show the section scrolled under it), blending see-through layers until opaque; `deep` =
+    // it came from the page root, not an element on top. Like Firefox's Adaptive Tab Bar Colour, only bars count:
+    // buttons, logos, badges and thin accent stripes are skipped, so their colour never becomes the frame's.
     const bgAt = (x, y) => {
-      // Web components paint inside their (open) shadow root: go down to what's really under the point.
-      let e = document.elementFromPoint(x, y);
-      for (let inner; e?.shadowRoot && (inner = e.shadowRoot.elementFromPoint(x, y)) && inner !== e;) e = inner;
+      // Web components paint inside their (open) shadow roots: their insides come first.
+      const stack = document.elementsFromPoint(x, y);
+      for (let host = stack[0], inner; host?.shadowRoot && (inner = host.shadowRoot.elementsFromPoint(x, y).filter(e => !stack.includes(e))).length; host = inner[0])
+        stack.unshift(...inner);
       let acc = null, keep = 1, deep = true; // colour so far, and how much of what's below still shows through
-      for (; e; e = e.parentElement || e.getRootNode().host) {
+      for (const e of stack) {
         const isRoot = root.has(e), s = getComputedStyle(e);
         if (!isRoot) { const r = e.getBoundingClientRect(); if (r.width < innerWidth * 0.5 || r.height < 20 || s.opacity === '0') continue; }
         const c = rgba(s.backgroundColor), a = c[3] / 255;

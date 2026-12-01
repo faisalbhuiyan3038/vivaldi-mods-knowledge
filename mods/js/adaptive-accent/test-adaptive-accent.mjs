@@ -16,7 +16,7 @@ const fixture = f => pathToFileURL(new URL(`fixtures/${f}`, import.meta.url).pat
 // badly with both black and white text darkened until white reaches 4.5:1 (matching: orange; mid red).
 const FIXTURES = {
   'matching.html': [199, 83, 0], 'grey-meta.html': [26, 115, 232], 'gradient-meta.html': [38, 39, 43], 'dark-body.html': [18, 18, 18],
-  'sticky-header.html': [46, 125, 50], 'spa.html': [123, 31, 162], 'white.html': [255, 255, 255], 'dark-red.html': [122, 16, 16], 'mid-red.html': [220, 55, 51], 'late-overlay.html': [244, 243, 235],
+  'sticky-header.html': [46, 125, 50], 'spa.html': [123, 31, 162], 'white.html': [255, 255, 255], 'dark-red.html': [122, 16, 16], 'mid-red.html': [220, 55, 51], 'late-overlay.html': [244, 243, 235], 'fixed-nav.html': [244, 243, 235],
 };
 const WEB = process.argv.includes('--no-web') ? [] : ['https://github.com/vivaldi', 'https://en.wikipedia.org/wiki/Aurora', 'https://news.ycombinator.com/', 'https://developer.mozilla.org/en-US/'];
 
@@ -135,6 +135,20 @@ const hover = await page(async () => {
 });
 { const c = await connect(); await c.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 400 }); c.close(); }
 check('white.html: a hovered inactive tab keeps its title readable (≥ 4.5:1)', !!hover && contrast(hover.text, hover.bg) >= 4.5, hover && { text: hex(hover.text), bg: hex(hover.bg) });
+
+// Scrolling: the fixed nav's gaps show the section scrolled under it, and the frame follows (the page watcher).
+const scrolled = await page(async id => {
+  await chrome.tabs.update(id, { active: true });
+  await new Promise(r => setTimeout(r, 800));
+  const aa = () => getComputedStyle(document.getElementById('browser')).getPropertyValue('--aa-bg').trim(), out = [];
+  for (const y of [900, 0]) {
+    await chrome.scripting.executeScript({ target: { tabId: id }, func: y => scrollTo(0, y), args: [y] });
+    await new Promise(r => setTimeout(r, 900));
+    out.push(aa());
+  }
+  return out;
+}, ids[Object.keys(FIXTURES).indexOf('fixed-nav.html')]);
+check('fixed-nav.html: scrolling the dark section under the see-through nav turns the frame dark, and back', scrolled.join() === 'rgb(15 21 19),rgb(244 243 235)', scrolled);
 
 // Never a tab behind: switch fast between two pages and check the frame follows the last one.
 const lag = await page(async (a, b) => {
