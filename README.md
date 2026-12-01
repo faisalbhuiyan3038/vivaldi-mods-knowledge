@@ -34,8 +34,8 @@ _template/               copy this to start a new mod
 | [diabar](mods/js/diabar/README.md) | AI chat sidebar: page Q&A, summaries, rewrites |
 | [vivid-peek](mods/js/vivid-peek/README.md) | Arc-style link peek panel |
 | [fav-dock](mods/js/fav-dock/README.md) | Arc-like favorites dock |
-| [halo](mods/js/halo/README.md) *(deprecated)* | Full UI theme: chrome folds into a floating island, page edge glows in the page's color, restyled Settings |
-| [prism](mods/js/prism/README.md) *(deprecated)* | Full UI theme (port of Lumen's Prism): frame in the site's colour, glass pill tabs, round buttons, floating page |
+| [halo](mods/js/halo/README.md) | Full UI theme: chrome folds into a floating island, page edge glows in the page's color, restyled Settings |
+| [prism](mods/js/prism/README.md) | Full UI theme (port of Lumen's Prism): frame in the site's colour, glass pill tabs, round buttons, floating page. `Prism-fonts.css` alone applies just its UI font |
 | [tab-manager](mods/js/tab-manager/README.md) | Tab board across all workspaces |
 | [tab-overview](mods/js/tab-overview/README.md) | Full-screen tab overview: thumbnail cards grouped by stack, type to filter. Open it from a toolbar button, Quick Commands or a shortcut |
 | [tree-tabs](mods/js/tree-tabs/README.md) | Vertical tabs indent under the tab that opened them; collapse a branch; survives restarts |

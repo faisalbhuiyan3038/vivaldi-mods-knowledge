@@ -1,7 +1,5 @@
 # Prism
 
-> **Deprecated.** Full-UI themes end up fighting Vivaldi's own UI. Use a native theme with the QoL mods ([stack-tools](../stack-tools/README.md), [tab-shelf](../tab-shelf/README.md), [workspace-tools](../workspace-tools/README.md), [tab-polish](../tab-polish/README.md)) instead. This mod is kept for reference and no longer maintained.
-
 The browser takes on each site's colour: the frame glows in it, tabs become glass pills, the navigation buttons become round bubbles, and the page floats with rounded corners.
 
 | | |
@@ -29,7 +27,7 @@ The values are Lumen's Prism spec (`lumen/docs/05-concept-spec.md`), 1:1.
 | Side islands | the panel bar and vertical tabs sit in glass islands (`/ .07` fill, 1 px `/ .1` line, radius 16), like Lumen's sidebar. They're painted behind, so Vivaldi's widths and resizing are untouched |
 | Popups | address dropdown, toolbar menus and Quick Commands: radius 18, a surface tinted with the site colour, 9 px rows |
 | Settings | page tinted with the site colour, groups as rounded cards, pill navigation |
-| Fonts | Sora for the interface, DM Mono for shortcuts (optional, see *Install*) |
+| Fonts | Sora for the interface, DM Mono for shortcuts (optional, see *Install*). `Prism-fonts.css` also works alone, as a UI-font-only mod |
 | Light theme | Lumen's light variant: a pale tinted frame, white glass, dark text |
 | Auto-hide | Vivaldi's own floating bars get the same gradient, so they match the frame |
 
@@ -40,6 +38,10 @@ The values are Lumen's Prism spec (`lumen/docs/05-concept-spec.md`), 1:1.
 1. Copy `Prism.css` and `Prism-fonts.css` into the patcher's `css/` folder and `Prism.js` into `js/`. `Prism-fonts.css` (185 KB, the fonts embedded) is optional. Without it, Prism uses Vivaldi's font.
 2. Run `python tools/patcher/vivaldi_patcher.py patch`, then restart Vivaldi. Run it again after each Vivaldi update.
 3. Turn on **Settings → Themes → Editor → Accent from page** so the frame follows each site. Without it, Prism uses your theme's accent.
+
+### Just the font
+
+To get only Prism's interface font (Sora, with DM Mono for shortcuts) on your own theme, install `Prism-fonts.css` alone, without `Prism.css` and `Prism.js`. It embeds the fonts and applies them to the browser UI; web pages are untouched.
 
 Manual install and mod managers: [docs/getting-started/js-mods.md](../../../docs/getting-started/js-mods.md).
 
@@ -59,6 +61,8 @@ Override these on `#browser` in a CSS file loaded after Prism:
 | `--prism-tab-h` | `34px` | Horizontal tab height (Lumen's density: 30 compact, 38 roomy) |
 | `--prism-btn` | `40px` | Navigation bubble size |
 | `--prism-url-h` | `42px` | Address bar height |
+
+With tabs not on top and auto-hide off, the address bar shares Vivaldi's fixed 34 px title row, so Prism uses a 32 px field and 30 px bubbles there.
 
 ## Why it survives updates
 
@@ -90,6 +94,16 @@ node mods/js/prism/test-prism.mjs <outDir> [--no-qc] [--only scenario,scenario] 
 ```
 
 `--stock` runs the same scenarios without Prism, as a baseline. Start the sandbox with `vh.mjs launch`: it keeps Vivaldi drawing while other windows cover it, which the checks need.
+
+## Changes
+
+- **2026-12** (Vivaldi 8.3.4191.47):
+  - **Tabs:** inactive tabs were capped at Vivaldi's `--Height`, so only the active pill reached 34 px and looked padded at the bottom. All tabs are 34 px again.
+  - **Address bar:** the suggestions dropdown opens over the field and needs the field's height as top padding. Prism's `padding: 8px` removed it, so suggestions drew over what you typed.
+  - **Quick Commands:** the inline-completion hint is positioned over the input at `top: 0; left: 0`. Container padding moved the input but not the hint, so the two didn't line up. The list is padded instead.
+  - **Title row:** with tabs not on top and auto-hide off, the 42 px field and 40 px bubbles were clipped by the window's top edge. They're smaller in that layout.
+  - **Fonts:** the font rules moved into `Prism-fonts.css` (usable alone) and are now truly more specific than Vivaldi's, whatever the load order.
+  - No longer marked deprecated.
 
 ## Known issues
 
