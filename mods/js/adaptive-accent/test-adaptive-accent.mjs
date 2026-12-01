@@ -11,11 +11,12 @@ let failed = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + JSON.stringify(detail)}`); if (!ok) failed++; };
 const fixture = f => pathToFileURL(new URL(`fixtures/${f}`, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')).href;
 // What the frame should show by default on the test's dark theme, as Firefox's Adaptive Tab Bar Colour would:
-// theme-color ignored (grey-meta: its blue header; gradient-meta: the theme's own #26272b), and colours that read
+// theme-color ignored (grey-meta: its blue header; gradient-meta: the theme's own #26272b), late-overlay: the light page once
+// its loading screen goes, 1.5 s after the tab is shown, which only the page watcher catches; and colours that read
 // badly with both black and white text darkened until white reaches 4.5:1 (matching: orange; mid red).
 const FIXTURES = {
   'matching.html': [199, 83, 0], 'grey-meta.html': [26, 115, 232], 'gradient-meta.html': [38, 39, 43], 'dark-body.html': [18, 18, 18],
-  'sticky-header.html': [46, 125, 50], 'spa.html': [123, 31, 162], 'white.html': [255, 255, 255], 'dark-red.html': [122, 16, 16], 'mid-red.html': [220, 55, 51],
+  'sticky-header.html': [46, 125, 50], 'spa.html': [123, 31, 162], 'white.html': [255, 255, 255], 'dark-red.html': [122, 16, 16], 'mid-red.html': [220, 55, 51], 'late-overlay.html': [244, 243, 235],
 };
 const WEB = process.argv.includes('--no-web') ? [] : ['https://github.com/vivaldi', 'https://en.wikipedia.org/wiki/Aurora', 'https://news.ycombinator.com/', 'https://developer.mozilla.org/en-US/'];
 

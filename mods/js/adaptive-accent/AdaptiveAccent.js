@@ -68,6 +68,29 @@
     return { rgb: null, source: 'browser theme' };
   }
 
+  // Runs inside the page, once per document: tells the UI when the page may have changed colour, as the Firefox
+  // extension's dynamic mode does (a loading screen fading out, a theme toggle, a header recolouring on scroll).
+  // Throttled to one message per 250 ms; the UI then reads the colour again with readPage.
+  function watchPage() {
+    if (window.__adaptiveAccentWatch) return;
+    window.__adaptiveAccentWatch = true;
+    let timer = 0, last = 0;
+    const send = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (document.visibilityState !== 'visible') return;
+        last = Date.now();
+        chrome.runtime.sendMessage({ adaptiveAccent: 'changed' }).catch(() => {}); // UI gone (mod stopped, window closed)
+      }, Math.max(0, 250 + last - Date.now()));
+    };
+    for (const e of ['click', 'resize', 'scroll', 'visibilitychange', 'transitionend', 'transitioncancel', 'animationend', 'animationcancel'])
+      addEventListener(e, send, { capture: true, passive: true });
+    const mo = new MutationObserver(send);
+    // Theme switches (class, style, data-theme on the root), overlays added or removed, theme-color and stylesheet changes.
+    for (const el of [document.documentElement, document.body].filter(Boolean)) mo.observe(el, { attributes: true, childList: true });
+    if (document.head) mo.observe(document.head, { childList: true, subtree: true, attributes: true, attributeFilter: ['content', 'media', 'href'] });
+  }
+
   const lum = rgb => { const [r, g, b] = rgb.map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
   // Frame colours for a page colour, with Firefox's Adaptive Tab Bar Colour defaults: black text when it reaches
@@ -163,6 +186,7 @@ ${ON} .tab-position .tab:not(.active) {
     try {
       const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readPage, args: [prefer] });
       pick = r?.result || null;
+      chrome.scripting.executeScript({ target: { tabId: tab.id }, func: watchPage }).catch(() => {});
     } catch {} // pages scripts can't reach (vivaldi://, the extension store): keep Vivaldi's accent
     if (pick) cache.set(tab.id, { ...pick, url: tab.url, prefer });
     if (!stopped && (await active())?.id === tab.id) apply(pick);
@@ -180,6 +204,10 @@ ${ON} .tab-position .tab:not(.active) {
   chrome.tabs.onRemoved.addListener(id => cache.delete(id));
   chrome.windows.onFocusChanged.addListener(() => schedule());
   vivaldi.tabsPrivate.onThemeColorChanged?.addListener(() => schedule(100));
+  const onPage = (msg, sender) => {
+    if (msg?.adaptiveAccent === 'changed' && sender.tab?.active && sender.tab.windowId === window.vivaldiWindowId) schedule(0);
+  };
+  chrome.runtime.onMessage.addListener(onPage);
   // The theme's "Accent from page" switch lives on #browser's class; Vivaldi changes other classes there all
   // the time (focus...), so react only when that one flips.
   const watch = () => {
@@ -200,6 +228,6 @@ ${ON} .tab-position .tab:not(.active) {
     { id: 'adaptiveAccentThemeColor', label: 'Adaptive Accent: Prefer theme-color', run: () => window.AdaptiveAccent?.setPrefer('theme-color') },
     { id: 'adaptiveAccentTopColor', label: 'Adaptive Accent: Prefer top colour', run: () => window.AdaptiveAccent?.setPrefer('top') });
 
-  const stop = () => { stopped = true; clearTimeout(timer); style.remove(); };
+  const stop = () => { stopped = true; clearTimeout(timer); style.remove(); chrome.runtime.onMessage.removeListener(onPage); };
   window.AdaptiveAccent = { readPage, refresh, cache, MODE, stop, setPrefer, prefer: () => prefer }; // for the test and Quick Commands
 })();
