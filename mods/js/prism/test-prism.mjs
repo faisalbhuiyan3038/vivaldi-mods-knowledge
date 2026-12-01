@@ -35,7 +35,7 @@ const getPrefs = () => evaluate(`Promise.all(${JSON.stringify(PREFS)}.map(p=>new
 const setPrefs = async o => { await evaluate(`(()=>{for(const [path,value] of ${JSON.stringify(Object.entries(o))}) vivaldi.prefs.set({path,value});return 1})()`); await sleep(1300); };
 const inject = async () => {
   if (stock) return;
-  await evaluate(`(()=>{let s=document.getElementById('prism-fonts');if(!s){s=document.createElement('style');s.id='prism-fonts';document.head.prepend(s);s.textContent=${JSON.stringify(readFileSync(join(here, 'Prism-fonts.css'), 'utf8'))}}return 1})()`);
+  await evaluate(`(()=>{let s=document.getElementById('prism-fonts');if(!s){s=document.createElement('style');s.id='prism-fonts';document.head.prepend(s)}{s.textContent=${JSON.stringify(readFileSync(join(here, 'Prism-fonts.css'), 'utf8'))}}return 1})()`);
   await evaluate(injectCss(readFileSync(join(here, 'Prism.css'), 'utf8')));
   await evaluate(`window.__prismJs ? 1 : (window.__prismJs = 1, eval(${JSON.stringify(readFileSync(join(here, 'Prism.js'), 'utf8'))}), 1)`);
 };
@@ -92,8 +92,10 @@ const CHECKS = `(async () => {
     if (a >= .5) ok('active tab label contrast >= 4.5', ratio >= 4.5, ratio.toFixed(2));
   }
   const back = document.querySelector('.toolbar-mainbar [data-name="Back"]');
-  if (back && shown(back)) ok('nav button is a 40px round bubble', Math.round(R(back).width) === 40 && Math.round(R(back).height) === 40 && parseFloat(cs(back).borderTopLeftRadius) >= 20, fmt(R(back)));
-  if (url && shown(url)) ok('address bar is a 42px pill', Math.round(R(url).height) === 42 && parseFloat(cs(url).borderTopLeftRadius) >= 21, fmt(R(url)));
+  // 40/42px normally; smaller where the address bar shares the fixed title row (tabs at the side, no auto-hide).
+  const btnPx = parseFloat(cs(B).getPropertyValue('--prism-btn')), urlPx = parseFloat(cs(B).getPropertyValue('--prism-url-h'));
+  if (back && shown(back)) ok('nav button is a ' + btnPx + 'px round bubble', Math.round(R(back).width) === btnPx && Math.round(R(back).height) === btnPx && parseFloat(cs(back).borderTopLeftRadius) >= btnPx / 2, fmt(R(back)));
+  if (url && shown(url)) ok('address bar is a ' + urlPx + 'px pill', Math.round(R(url).height) === urlPx && parseFloat(cs(url).borderTopLeftRadius) >= urlPx / 2, fmt(R(url)));
   ok('Sora font loaded', document.fonts.check('13px "Prism Sora"'), cs(B).fontFamily.slice(0, 30));
   // Regression guard for the Quick Commands bug: no filtered/blurred element may contain fixed-position UI.
   const bad = [...B.querySelectorAll('*')].filter(e => !e.classList.contains('auto-hide-wrapper') && (() => { const c = getComputedStyle(e); return c.backdropFilter !== 'none' || c.filter !== 'none'; })())

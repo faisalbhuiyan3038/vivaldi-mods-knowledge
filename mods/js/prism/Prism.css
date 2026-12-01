@@ -52,6 +52,9 @@
   --colorHighlightBg: color-mix(in oklch, var(--prism-tint) 60%, var(--prism-text));
 }
 #browser.theme-light { color-scheme: light; }
+/* Tabs not on top (no auto-hide): the address bar shares the fixed 34px title row, so the full-size
+   field and bubbles would be clipped by the window edge. */
+#browser.auto-hide-off.address-top:not(.tabs-top) { --prism-url-h: 32px; --prism-btn: 30px; }
 #browser.private { --prism-site: #8a3ffc; }
 
 /* ---------- Frame: one gradient behind every bar ---------- */
@@ -98,7 +101,8 @@
 
 /* ---------- Tabs: glass pills; the active one catches the light ---------- */
 /* Horizontal tabs: Lumen's 34px pill, grown out of Vivaldi's own slot so its tab layout stays untouched */
-#browser:is(.tabs-top, .tabs-bottom) .tab-strip .tab-position .tab { height: var(--prism-tab-h); top: calc(50% - var(--prism-tab-h) / 2); }
+/* max-height: Vivaldi caps inactive tabs at --Height, which left only the active pill at full height */
+#browser:is(.tabs-top, .tabs-bottom) .tab-strip .tab-position .tab { height: var(--prism-tab-h); max-height: var(--prism-tab-h); top: calc(50% - var(--prism-tab-h) / 2); }
 #browser .tab-position .tab {
   border-radius: 999px;
   background: var(--prism-pill) !important;
@@ -161,10 +165,17 @@
   border-color: var(--prism-popup-line) !important;
   background-color: var(--prism-surface) !important;
   box-shadow: var(--prism-popup-shadow);
-  padding: 8px;
 }
+#browser :is(.button-popup, .menu) { padding: 8px; }
+/* The address dropdown opens over the field and leaves the field's height free on the field's side
+   (Vivaldi: padding-top 35px for its 34px field). Keep that space for Prism's taller field, or the
+   suggestions draw over what you type. */
 #browser .OmniDropdown { overflow: hidden; }
-#browser .quick-command-container .quick-commands { background: transparent; }
+#browser .UrlBar-AddressField.below .OmniDropdown { padding: calc(var(--prism-url-h) + 4px) 8px 8px; }
+#browser .UrlBar-AddressField.above .OmniDropdown { padding: 8px 8px calc(var(--prism-url-h) + 4px); }
+/* Quick Commands: the inline-completion hint sits at top:0/left:0 over the input, so padding on the
+   container would shift the input but not the hint. Pad the list instead. */
+#browser .quick-command-container .quick-commands { background: transparent; padding: 0 8px 8px; }
 #browser :is(.OmniDropdown .OmniLinkItem, .quick-command, .menu .menu-item) { border-radius: var(--prism-item-r); }
 #browser :is(.OmniDropdown .OmniLinkItem--Highlighted, .quick-command.selected, .quick-command:hover) {
   background: var(--prism-active) !important;
@@ -189,13 +200,7 @@
 .vivaldi-settings .setting-group .setting-group { background: transparent; padding: 0; }
 .vivaldi-settings .settings-search { border-radius: 999px; }
 
-/* ---------- Fonts (Sora / DM Mono, only when Prism-fonts.css is loaded) ---------- */
-/* Same targets as Vivaldi's own font rule (#browser.win, #browser.win button, ...), one step more specific.
-   The platform font stays as fallback, so CJK/Arabic still render. */
-#browser:is(.win, .mac, .linux), #browser:is(.win, .mac, .linux) :is(button, input, select, textarea) {
-  font-family: "Prism Sora", "Segoe UI", system-ui, sans-serif;
-}
-#browser:is(.win, .mac, .linux) :is(kbd, .quick-command .shortcut, .keycombo) { font-family: "Prism DM Mono", ui-monospace, monospace; }
+/* Fonts: Prism-fonts.css carries the font files and the rules that apply them. */
 
 @media (forced-colors: active) {
   #browser { --prism-frame: Canvas; --prism-pill: Canvas; --prism-active: SelectedItem; --prism-page-shadow: none; }
