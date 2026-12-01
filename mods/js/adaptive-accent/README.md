@@ -5,7 +5,7 @@ A better *Accent from page*. It picks the colour the page actually shows at its 
 | | |
 |---|---|
 | **Type** | JS mod |
-| **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (`test-adaptive-accent.mjs`, 20 checks) |
+| **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (`test-adaptive-accent.mjs`, 27 checks) |
 | **Author** | Faisal Bhuiyan |
 
 ## Why
@@ -52,7 +52,7 @@ node tools/harness/vh.mjs launch
 node mods/js/adaptive-accent/test-adaptive-accent.mjs [--no-web]
 ```
 
-Runs against the sandbox only: it switches the theme (and restores it) and opens the fixture pages in `fixtures/`. It measures stock Vivaldi first, then the mod. For each fixture it checks the picked colour, that the address row is painted with it, and that frame text reaches 4.5:1. It also checks that a fast switch between two tabs ends on the current page's colour, and prints the real sites for comparison.
+Runs against the sandbox only: it switches the theme (and restores it) and opens the fixture pages in `fixtures/`. It measures stock Vivaldi first, then the mod. For each fixture it checks the picked colour, that the address row is painted with it, frame text reaches 4.5:1 and tab-bar buttons 3:1 (on a transparent tab bar). On the white page it opens the address-bar suggestions and checks their text reaches 4.5:1. It also checks that a fast switch between two tabs ends on the current page's colour, and prints the real sites for comparison.
 
 ## Known issues
 

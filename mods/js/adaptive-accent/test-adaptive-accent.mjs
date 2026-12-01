@@ -4,7 +4,7 @@
 // Usage: node mods/js/adaptive-accent/test-adaptive-accent.mjs [--no-web]
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { evaluate } from '../../../tools/harness/vh.mjs';
+import { connect, evaluate } from '../../../tools/harness/vh.mjs';
 
 const page = (fn, ...args) => evaluate(`(${fn})(...${JSON.stringify(args)})`);
 let failed = 0;
@@ -22,7 +22,7 @@ await evaluate('window.AdaptiveAccent?.stop?.(); 1'); // the stock run must see 
 const saved = await page(async () => {
   const v = async p => { const r = await vivaldi.prefs.get(p); return Array.isArray(r) ? r : r?.value; };
   const sys = (await v('vivaldi.themes.system')).find(t => t.id === 'Vivaldi2');
-  const t = { ...sys, id: '0aa0aa00-0000-4000-8000-0000000000aa', name: 'Adaptive test', backgroundImage: '', alpha: 1, blur: 0, accentFromPage: true, accentOnWindow: false, accentSaturationLimit: 1, colorWindowBg: '#1c1d20', colorBg: '#26272b', colorFg: '#e7e8eb', colorAccentBg: '#34363c' };
+  const t = { ...sys, id: '0aa0aa00-0000-4000-8000-0000000000aa', name: 'Adaptive test', backgroundImage: '', alpha: 0.3, blur: 0, accentFromPage: true, accentOnWindow: false, accentSaturationLimit: 1, colorWindowBg: '#1c1d20', colorBg: '#26272b', colorFg: '#e7e8eb', colorAccentBg: '#34363c', transparencyTabBar: true, transparencyTabs: true };
   const out = { current: await v('vivaldi.themes.current'), os: await v('vivaldi.theme.schedule.o_s'), user: await v('vivaldi.themes.user') };
   await vivaldi.prefs.set({ path: 'vivaldi.themes.user', value: [...out.user.filter(x => x.id !== t.id), t] });
   await vivaldi.prefs.set({ path: 'vivaldi.themes.current', value: t.id });
@@ -41,7 +41,8 @@ const measureOne = id => page(async id => {
   await new Promise(r => setTimeout(r, 2600)); // past the SPA fixture's recolour
   const b = document.getElementById('browser'), bar = document.querySelector('.mainbar');
   const aa = getComputedStyle(b).getPropertyValue('--aa-bg').trim();
-  return { id, accent: rgb(getComputedStyle(b).getPropertyValue('--colorAccentBg').trim()), aa: aa ? rgb(aa) : null, bar: rgb(getComputedStyle(bar).backgroundColor), text: rgb(getComputedStyle(bar).color) };
+  const newTab = document.querySelector('#header .newtab .ToolbarButton-Button');
+  return { id, accent: rgb(getComputedStyle(b).getPropertyValue('--colorAccentBg').trim()), aa: aa ? rgb(aa) : null, bar: rgb(getComputedStyle(bar).backgroundColor), text: rgb(getComputedStyle(bar).color), icon: newTab && rgb(getComputedStyle(newTab).color) };
 }, id);
 const measure = async () => { const out = []; for (const id of ids) out.push(await measureOne(id)); return out; };
 
@@ -66,7 +67,21 @@ for (const [i, [name, want]] of fixtures.entries()) {
   check(`${name}: picks the colour at the top of the page`, mHit, { want: hex(want), got: hex(m) });
   check(`${name}: the address row is painted with it`, dist(mod[i].bar, m || [0, 0, 0]) < 12, hex(mod[i].bar));
   check(`${name}: frame text is readable (≥ 4.5:1)`, contrast(mod[i].text, mod[i].bar) >= 4.5, { text: hex(mod[i].text), bar: hex(mod[i].bar) });
+  check(`${name}: tab bar buttons are visible (≥ 3:1)`, !!mod[i].icon && contrast(mod[i].icon, m || [0, 0, 0]) >= 3, { icon: hex(mod[i].icon), bg: hex(m) });
 }
+
+// Address-bar suggestions keep the theme's dark popup, so their text must not take the white page's black.
+await page(async id => { await chrome.tabs.update(id, { active: true }); await new Promise(r => setTimeout(r, 800)); const f = document.querySelector('.UrlBar-UrlField'); f.focus(); f.select(); return 1; }, ids[Object.keys(FIXTURES).indexOf('white.html')]);
+{ const c = await connect(); await c.send('Input.insertText', { text: 'git' }); c.close(); }
+const drop = await page(async () => {
+  await new Promise(r => setTimeout(r, 1000));
+  const rgb = s => { const c = document.createElement('canvas').getContext('2d'); c.fillStyle = '#000'; c.fillStyle = s; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+  const d = document.querySelector('.OmniDropdown'), item = d?.querySelector('.OmniLinkItem:not(.OmniLinkItem--Highlighted) .OmniLinkItem-DisplayText') || d?.querySelector('.OmniLinkItem-DisplayText');
+  const out = d && item ? { bg: rgb(getComputedStyle(d).backgroundColor), text: rgb(getComputedStyle(item).color) } : null;
+  document.activeElement?.blur();
+  return out;
+});
+check('white.html: address-bar suggestions are readable (≥ 4.5:1)', !!drop && contrast(drop.text, drop.bg) >= 4.5, drop && { text: hex(drop.text), bg: hex(drop.bg) });
 console.log(`\nfixtures matched: stock ${stockHits}/${fixtures.length}, Adaptive Accent ${modHits}/${fixtures.length}`);
 check('Adaptive Accent matches at least as often as stock', modHits >= stockHits, { stockHits, modHits });
 

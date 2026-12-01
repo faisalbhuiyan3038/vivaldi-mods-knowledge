@@ -70,6 +70,8 @@
     const accent = MODE === 'frame' ? mix(16) : 'var(--aa-bg)';
     let out = `${ON} {
   --aa-bg: ${bg}; --aa-fg: ${fg};
+  --aa-theme-fg: var(--colorFg); --aa-theme-fg-intense: var(--colorFgIntense);
+  --aa-theme-fg-faded: var(--colorFgFaded); --aa-theme-fg-faded-more: var(--colorFgFadedMore);
   --colorAccentBg: ${accent} !important; --colorAccentBgAlphaBlur: ${accent} !important;
   --colorAccentBgDark: color-mix(in oklab, ${accent}, black 12%) !important; --colorAccentBgDarker: color-mix(in oklab, ${accent}, black 30%) !important;
   --colorAccentBgFaded: color-mix(in oklab, ${accent}, var(--aa-fg) 8%) !important; --colorAccentBgFadedMore: color-mix(in oklab, ${accent}, var(--aa-fg) 16%) !important;
@@ -80,9 +82,17 @@
     if (MODE === 'frame') out += `
 ${ON}.tabs-top #header, ${ON} .mainbar, ${ON} .bookmark-bar {
   background-color: var(--aa-bg) !important; color: var(--aa-fg) !important;
-  --colorFg: var(--aa-fg); --colorFgFaded: ${mix(22, 'var(--aa-bg)')}; --colorFgFadedMore: ${mix(35, 'var(--aa-bg)')};
+  --colorFg: var(--aa-fg); --colorFgIntense: var(--aa-fg); --colorFgFaded: ${mix(22, 'var(--aa-bg)')}; --colorFgFadedMore: ${mix(35, 'var(--aa-bg)')};
+  /* transparent tab bar themes colour their text with the background-image vars */
+  --colorImageFg: var(--aa-fg); --colorImageTopFg: var(--aa-fg);
 }
 ${ON} .mainbar .UrlBar-AddressField { background-color: ${mix(10)} !important; color: var(--aa-fg) !important; }
+/* popups opened from the frame keep the theme's background, so they get the theme's text back */
+${ON} .mainbar .UrlBar-AddressField:has(.OmniDropdown), ${ON} :is(#header, .mainbar, .bookmark-bar) .button-popup {
+  color: var(--aa-theme-fg) !important;
+  --colorFg: var(--aa-theme-fg); --colorFgIntense: var(--aa-theme-fg-intense);
+  --colorFgFaded: var(--aa-theme-fg-faded); --colorFgFadedMore: var(--aa-theme-fg-faded-more);
+}
 ${ON} .tab-position .tab:not(.active) { --colorFg: var(--aa-fg); color: var(--aa-fg); }
 @media (prefers-reduced-motion: no-preference) {
   ${ON}.tabs-top #header, ${ON} .mainbar, ${ON} .bookmark-bar { transition: background-color .25s, color .25s; }
