@@ -76,7 +76,10 @@ const CHECKS = `(async () => {
   ok('no blur/filter wraps fixed popups', bad.length === 0, bad.map(e => e.id || e.className).join(' ; '));
   if (document.querySelector('.vivaldi-settings')) {
     const cur = document.querySelector('.vivaldi-settings .tree-row:has(.category-selected)');
-    ok('settings: open section highlighted', cur && getComputedStyle(cur).backgroundColor === getComputedStyle(B).getPropertyValue('--colorHighlightBg').trim().replace(/^#(..)(..)(..)$/, (m, r, g, b) => 'rgb(' + [r, g, b].map(h => parseInt(h, 16)).join(', ') + ')'), cur && getComputedStyle(cur).backgroundColor);
+    // A group's first row (it has Vivaldi's 12px spacer) paints its pill on ::before, below the gap.
+    const pillBg = cur && getComputedStyle(cur, cur.querySelector('.spacer') ? '::before' : null).backgroundColor;
+    ok('settings: open section highlighted', pillBg === getComputedStyle(B).getPropertyValue('--colorHighlightBg').trim().replace(/^#(..)(..)(..)$/, (m, r, g, b) => 'rgb(' + [r, g, b].map(h => parseInt(h, 16)).join(', ') + ')'), pillBg);
+    ok('settings: open section pill as tall as other rows', cur && (cur.querySelector('.spacer') ? parseFloat(getComputedStyle(cur, '::before').height) : cur.getBoundingClientRect().height) <= 30, cur && getComputedStyle(cur, '::before').height);
     const cb = document.querySelector('.vivaldi-settings input[type=checkbox]');
     ok('settings: checkboxes are switches', cb && Math.round(R(cb).width) >= 30, cb && fmt(R(cb)));
   }

@@ -220,14 +220,23 @@
   padding-inline: 8px;
 }
 .vivaldi-settings .tree-row:hover { background: var(--halo-raised); }
-/* .category-selected = the open section; .tree-row-selected = keyboard selection */
-.vivaldi-settings .tree-row.tree-row-selected { background: transparent; box-shadow: inset 0 0 0 1.5px var(--halo-pick); }
+/* .category-selected = the open section; .tree-row-selected = keyboard cursor, shown only while the list has focus (as Vivaldi does) */
+.vivaldi-settings .VivaldiList:focus-within .tree-row.tree-row-selected { background: transparent; box-shadow: inset 0 0 0 1.5px var(--halo-pick); }
 .vivaldi-settings .tree-row:has(.category-selected) {
   background: var(--halo-pick);
   color: var(--halo-on-pick);
   font-weight: 700;
 }
 .vivaldi-settings .tree-row .button-category.category-selected { background: transparent; color: inherit; }
+/* Vivaldi spaces groups with 12px padding-top on each group's first row (Appearance, Tabs, Mail…), and the row
+   keeps that height. Paint those rows' pill below the gap instead of over it. */
+.vivaldi-settings .settings-sidebar .tree-row:has(.button-category.spacer) { position: relative; isolation: isolate; background: transparent; box-shadow: none; }
+.vivaldi-settings .settings-sidebar .tree-row:has(.button-category.spacer)::before {
+  content: ""; position: absolute; inset: 12px 0 0; z-index: -1; border-radius: inherit; pointer-events: none;
+}
+.vivaldi-settings .settings-sidebar .tree-row:has(.button-category.spacer):hover::before { background: var(--halo-raised); }
+.vivaldi-settings .settings-sidebar .VivaldiList:focus-within .tree-row.tree-row-selected:has(.button-category.spacer)::before { box-shadow: inset 0 0 0 1.5px var(--halo-pick); }
+.vivaldi-settings .settings-sidebar .tree-row:has(.button-category.spacer.category-selected)::before { background: var(--halo-pick); }
 .vivaldi-settings .settings-content h2 {
   font-size: 28px;
   font-weight: 800;
