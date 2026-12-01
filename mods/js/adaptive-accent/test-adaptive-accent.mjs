@@ -10,9 +10,10 @@ const page = (fn, ...args) => evaluate(`(${fn})(...${JSON.stringify(args)})`);
 let failed = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + JSON.stringify(detail)}`); if (!ok) failed++; };
 const fixture = f => pathToFileURL(new URL(`fixtures/${f}`, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')).href;
-// What a person sees at the top of each fixture (mid red: the frame darkens it a little so white text reads).
+// What the frame should show with the default theme-color-first order (grey-meta: its grey theme-color; mid red:
+// darkened a little so white text reads).
 const FIXTURES = {
-  'matching.html': [255, 106, 0], 'grey-meta.html': [26, 115, 232], 'dark-body.html': [18, 18, 18],
+  'matching.html': [255, 106, 0], 'grey-meta.html': [241, 241, 241], 'dark-body.html': [18, 18, 18],
   'sticky-header.html': [46, 125, 50], 'spa.html': [123, 31, 162], 'white.html': [255, 255, 255], 'dark-red.html': [122, 16, 16], 'mid-red.html': [220, 55, 51],
 };
 const WEB = process.argv.includes('--no-web') ? [] : ['https://github.com/vivaldi', 'https://en.wikipedia.org/wiki/Aurora', 'https://news.ycombinator.com/', 'https://developer.mozilla.org/en-US/'];
@@ -52,6 +53,8 @@ const lum = rgb => { const [r, g, b] = rgb.map(v => { v /= 255; return v <= 0.04
 const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 
 const stock = await measure();
+await evaluate(`chrome.storage.local.remove('adaptiveAccentSource')`); // start from the default order
+await evaluate(`${readFileSync(new URL('../mod-commands/ModCommands.js', import.meta.url), 'utf8')}; 'ok'`);
 await evaluate(`${readFileSync(new URL('AdaptiveAccent.js', import.meta.url), 'utf8')}; 'ok'`);
 const mod = await measure();
 
@@ -92,6 +95,23 @@ for (const [i, url] of WEB.entries()) {
   console.log(`web  ${url.padEnd(42)} stock ${hex(stock[j].accent)}  mod ${hex(mod[j].aa)}  (${src})`);
 }
 
+// "Prefer top colour" (Quick Commands): the painted blue header beats the grey theme-color, and the choice is kept.
+const labels = await evaluate('ModCommands.list().map(c => c.label)');
+check('both source choices are in Quick Commands', ['Adaptive Accent: Prefer theme-color', 'Adaptive Accent: Prefer top colour'].every(l => labels.includes(l)), labels);
+const greyId = ids[Object.keys(FIXTURES).indexOf('grey-meta.html')];
+const topPick = await page(async id => {
+  await chrome.tabs.update(id, { active: true });
+  await AdaptiveAccent.setPrefer('top');
+  await new Promise(r => setTimeout(r, 1000));
+  const out = { aa: getComputedStyle(document.getElementById('browser')).getPropertyValue('--aa-bg').trim(), saved: (await chrome.storage.local.get('adaptiveAccentSource')).adaptiveAccentSource };
+  await AdaptiveAccent.setPrefer('theme-color');
+  await new Promise(r => setTimeout(r, 1000));
+  out.back = getComputedStyle(document.getElementById('browser')).getPropertyValue('--aa-bg').trim();
+  return out;
+}, greyId);
+check('grey-meta.html with "Prefer top colour": picks the blue header and saves the choice', topPick.aa === 'rgb(26 115 232)' && topPick.saved === 'top', topPick);
+check('grey-meta.html back on "Prefer theme-color": picks the grey theme-color', topPick.back === 'rgb(241 241 241)', topPick);
+
 // Never a tab behind: switch fast between two pages and check the frame follows the last one.
 const lag = await page(async (a, b) => {
   await chrome.tabs.update(a, { active: true });
@@ -106,6 +126,7 @@ check('after a fast switch the frame shows the current page, not the previous on
 await page(async (ids, saved) => {
   await chrome.tabs.remove(ids);
   window.AdaptiveAccent?.stop?.();
+  await chrome.storage.local.remove('adaptiveAccentSource');
   await vivaldi.prefs.set({ path: 'vivaldi.theme.schedule.o_s', value: saved.os });
   await vivaldi.prefs.set({ path: 'vivaldi.themes.current', value: saved.current });
   await vivaldi.prefs.set({ path: 'vivaldi.themes.user', value: saved.user });

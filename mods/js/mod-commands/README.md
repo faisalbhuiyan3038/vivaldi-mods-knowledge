@@ -7,7 +7,7 @@ Lets mods add their own commands to Vivaldi's **Quick Commands** (F2), and optio
 | **Type** | JS mod (library) |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (live, `test-mod-commands.mjs` through `tools/harness`) |
 | **Author** | Faisal Bhuiyan |
-| **Used by** | [tab-overview](../tab-overview/README.md) |
+| **Used by** | [tab-overview](../tab-overview/README.md), [adaptive-accent](../adaptive-accent/README.md) |
 
 ## Install
 
