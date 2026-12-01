@@ -2,6 +2,8 @@
 
 Applies a different theme for each workspace.
 
+> **Deprecated:** while Vivaldi's theme schedule is on (the default: follow the OS light/dark mode) the theme it sets never shows, and its settings live in a config file with no UI. Use [workspace-themes](../workspace-themes/README.md) instead.
+
 | | |
 |---|---|
 | **Type** | JS mod |
