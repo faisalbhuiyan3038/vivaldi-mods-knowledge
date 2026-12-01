@@ -36,6 +36,17 @@
   border-radius: var(--radius) !important;
 }
 
+/* Vivaldi places the popup for its own icon-grid width (34px per icon), then centers the wider list on the
+   button, which pushes it off-screen when the button is near the right edge. Line its right edge up with
+   the button instead, like Chrome's extensions menu. */
+.extensionIconPopupMenu.button-popup-center {
+  margin-left: calc(var(--buttonWidth) / 2 - var(--popupWidth)) !important;
+}
+.extensionIconPopupMenu.button-popup-center::before {
+  left: auto !important;
+  right: calc(var(--buttonWidth) / 2 - 6px) !important;
+}
+
 .extensionIconPopupMenu > .toolbar {
   width: 100%;
   max-height: 50vh;
@@ -62,7 +73,7 @@
   white-space: nowrap;
 }
 
-.button-toolbar > button > .button-badge {
+.extensionIconPopupMenu .button-toolbar > button > .button-badge {
   top: auto;
   right: 10px;
 }
