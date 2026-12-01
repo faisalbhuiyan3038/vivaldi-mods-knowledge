@@ -1,0 +1,9 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>loading screen that fades out</title><style>body{margin:0;font:16px system-ui;background:#f4f3eb}#cover[hidden]{display:none}#cover{position:fixed;inset:0;background:#182220;color:#fff;display:grid;place-items:center;transition:opacity .3s}main{padding:24px}</style></head>
+<body><div id="cover">Loading…</div><main><p>Adaptive Accent test page: a dark loading screen covers the light page for 1.5 s each time the tab is shown, then fades out (like chandebootcamp.com).</p></main>
+<script>
+// Every time the tab is shown the loading screen comes back, so the test sees the change on each run.
+const show = () => { if (document.visibilityState !== 'visible') return; cover.hidden = false; cover.style.opacity = 1; setTimeout(() => { cover.style.opacity = 0; }, 1500); };
+cover.addEventListener('transitionend', () => { if (cover.style.opacity === '0') cover.hidden = true; });
+document.addEventListener('visibilitychange', show); show();
+</script></body></html>
