@@ -19,14 +19,23 @@
     const g = cv.getContext('2d', { willReadFrequently: true });
     const rgba = s => { g.clearRect(0, 0, 1, 1); g.fillStyle = '#000'; g.fillStyle = s || '#0000'; g.fillRect(0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data]; };
     const root = new Set([document.documentElement, document.body]);
-    // First opaque background at a point, walking up; `deep` = it came from the page root, not an element on top.
+    // Background at a point, walking up and blending see-through layers until opaque; `deep` = it came from
+    // the page root, not an element on top. Like Firefox's Adaptive Tab Bar Colour, only bars count: buttons,
+    // logos, badges and thin accent stripes are skipped, so their colour never becomes the frame's.
     const bgAt = (x, y) => {
       // Web components paint inside their (open) shadow root: go down to what's really under the point.
       let e = document.elementFromPoint(x, y);
       for (let inner; e?.shadowRoot && (inner = e.shadowRoot.elementFromPoint(x, y)) && inner !== e;) e = inner;
+      let acc = null, keep = 1, deep = true; // colour so far, and how much of what's below still shows through
       for (; e; e = e.parentElement || e.getRootNode().host) {
-        const c = rgba(getComputedStyle(e).backgroundColor);
-        if (c[3] >= 230) return { rgb: c.slice(0, 3), deep: root.has(e) };
+        const isRoot = root.has(e), s = getComputedStyle(e);
+        if (!isRoot) { const r = e.getBoundingClientRect(); if (r.width < innerWidth * 0.5 || r.height < 20 || s.opacity === '0') continue; }
+        const c = rgba(s.backgroundColor), a = c[3] / 255;
+        if (!a) continue;
+        acc = (acc || [0, 0, 0]).map((v, i) => v + keep * a * c[i]);
+        keep *= 1 - a;
+        deep &&= isRoot;
+        if (keep < 0.1) return { rgb: acc.map(v => Math.round(v / (1 - keep))), deep };
       }
       return null;
     };
@@ -56,8 +65,20 @@
 
   const lum = rgb => { const [r, g, b] = rgb.map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-  const textOn = rgb => (contrast(rgb, [0, 0, 0]) >= contrast(rgb, [255, 255, 255]) ? [0, 0, 0] : [255, 255, 255]);
-  console.assert(textOn([255, 106, 0]).join() === '0,0,0' && textOn([26, 115, 232]).join() === '255,255,255' && textOn([18, 18, 18]).join() === '255,255,255', '[AdaptiveAccent] textOn');
+  // Frame colours for a page colour: white text at 4.5:1, or black text at 7:1 (WCAG rates black on saturated
+  // reds far better than it reads). A colour that fits neither is darkened, or lightened, just enough to fit,
+  // whichever changes it less, as Firefox's Adaptive Tab Bar Colour does.
+  const W = [255, 255, 255], K = [0, 0, 0];
+  const fit = rgb => {
+    for (let t = 0; t <= 1; t += 0.02) {
+      const dark = rgb.map(v => Math.round(v * (1 - t))), light = rgb.map(v => Math.round(v + (255 - v) * t));
+      if (contrast(dark, W) >= 4.5) return { bg: dark, fg: W };
+      if (contrast(light, K) >= 7) return { bg: light, fg: K };
+    }
+    return { bg: K, fg: W };
+  };
+  console.assert(fit([255, 106, 0]).fg === K && fit([26, 115, 232]).fg === W && fit([18, 18, 18]).fg === W && fit([255, 255, 255]).fg === K
+    && fit([229, 57, 53]).fg === W && contrast(fit([229, 57, 53]).bg, W) >= 4.5 && fit([122, 16, 16]).bg.join() === '122,16,16', '[AdaptiveAccent] fit');
 
   const style = document.createElement('style');
   style.id = 'adaptive-accent';
@@ -65,7 +86,7 @@
   const ON = '#browser.color-accent-from-page';
 
   function css(rgb) {
-    const bg = `rgb(${rgb.join(' ')})`, fg = `rgb(${textOn(rgb).join(' ')})`;
+    const f = fit(rgb), bg = `rgb(${f.bg.join(' ')})`, fg = `rgb(${f.fg.join(' ')})`;
     const mix = (pct, other = 'var(--aa-fg)') => `color-mix(in oklab, var(--aa-bg), ${other} ${pct}%)`;
     const accent = MODE === 'frame' ? mix(16) : 'var(--aa-bg)';
     let out = `${ON} {
@@ -93,7 +114,8 @@ ${ON} .mainbar .UrlBar-AddressField:has(.OmniDropdown), ${ON} :is(#header, .main
   --colorFg: var(--aa-theme-fg); --colorFgIntense: var(--aa-theme-fg-intense);
   --colorFgFaded: var(--aa-theme-fg-faded); --colorFgFadedMore: var(--aa-theme-fg-faded-more);
 }
-${ON} .tab-position .tab:not(.active) { --colorFg: var(--aa-fg); color: var(--aa-fg); }
+/* solid-tab themes lay 30% of --colorBgIntenser over inactive tabs: shade away from the text, not towards it */
+${ON} .tab-position .tab:not(.active) { --colorFg: var(--aa-fg); color: var(--aa-fg); --colorBgIntenser: ${f.fg === W ? 'black' : 'white'}; }
 @media (prefers-reduced-motion: no-preference) {
   ${ON}.tabs-top #header, ${ON} .mainbar, ${ON} .bookmark-bar { transition: background-color .25s, color .25s; }
 }`;

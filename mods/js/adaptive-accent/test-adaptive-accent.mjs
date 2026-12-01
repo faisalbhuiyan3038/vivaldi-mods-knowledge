@@ -10,10 +10,10 @@ const page = (fn, ...args) => evaluate(`(${fn})(...${JSON.stringify(args)})`);
 let failed = 0;
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + JSON.stringify(detail)}`); if (!ok) failed++; };
 const fixture = f => pathToFileURL(new URL(`fixtures/${f}`, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')).href;
-// What a person sees at the top of each fixture.
+// What a person sees at the top of each fixture (mid red: the frame darkens it a little so white text reads).
 const FIXTURES = {
   'matching.html': [255, 106, 0], 'grey-meta.html': [26, 115, 232], 'dark-body.html': [18, 18, 18],
-  'sticky-header.html': [46, 125, 50], 'spa.html': [123, 31, 162], 'white.html': [255, 255, 255],
+  'sticky-header.html': [46, 125, 50], 'spa.html': [123, 31, 162], 'white.html': [255, 255, 255], 'dark-red.html': [122, 16, 16], 'mid-red.html': [220, 55, 51],
 };
 const WEB = process.argv.includes('--no-web') ? [] : ['https://github.com/vivaldi', 'https://en.wikipedia.org/wiki/Aurora', 'https://news.ycombinator.com/', 'https://developer.mozilla.org/en-US/'];
 
@@ -66,7 +66,8 @@ for (const [i, [name, want]] of fixtures.entries()) {
   console.log(`${name.padEnd(28)} ${hex(want)}   ${hex(s)}${sHit ? ' ' : '✗'}  ${hex(m)}${mHit ? ' ' : '✗'}  ${src}`);
   check(`${name}: picks the colour at the top of the page`, mHit, { want: hex(want), got: hex(m) });
   check(`${name}: the address row is painted with it`, dist(mod[i].bar, m || [0, 0, 0]) < 12, hex(mod[i].bar));
-  check(`${name}: frame text is readable (≥ 4.5:1)`, contrast(mod[i].text, mod[i].bar) >= 4.5, { text: hex(mod[i].text), bar: hex(mod[i].bar) });
+  // black text needs 7:1: WCAG rates black on saturated reds far better than it reads
+  check(`${name}: frame text is readable (white ≥ 4.5:1, black ≥ 7:1)`, contrast(mod[i].text, mod[i].bar) >= (lum(mod[i].text) < 0.5 ? 7 : 4.5), { text: hex(mod[i].text), bar: hex(mod[i].bar) });
   check(`${name}: tab bar buttons are visible (≥ 3:1)`, !!mod[i].icon && contrast(mod[i].icon, m || [0, 0, 0]) >= 3, { icon: hex(mod[i].icon), bg: hex(m) });
 }
 
