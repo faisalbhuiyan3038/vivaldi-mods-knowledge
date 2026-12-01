@@ -49,7 +49,8 @@ _template/               copy this to start a new mod
 | [undo-toast](mods/js/undo-toast/README.md) | Undo toast with a countdown when you close a tab, a stack or a window; stacks come back as stacks |
 | [mod-doctor](mods/js/mod-doctor/README.md) | Toast and status bar dot when a mod broke (failed to load, missing UI or API, later errors), with a copyable report |
 | [adaptive-accent](mods/js/adaptive-accent/README.md) | Better "Accent from page": picks what the page shows at its top, never a tab behind, and paints the tab bar and toolbars with it |
-| [workspace-theme-switcher](mods/js/workspace-theme-switcher/README.md) | A theme per workspace |
+| [workspace-themes](mods/js/workspace-themes/README.md) | A theme per workspace (Edge-style): pick it from the tab menu, share one theme between workspaces, works with a theme schedule |
+| [workspace-theme-switcher](mods/js/workspace-theme-switcher/README.md) *(deprecated)* | A theme per workspace; does nothing while a theme schedule is on. Use workspace-themes |
 | [auto-hide-panel](mods/js/auto-hide-panel/README.md) | Panels open on hover |
 | [interaction-feedback](mods/js/interaction-feedback/README.md) | Gesture trails, tiled-tab indicators |
 | [vivid-player](mods/js/vivid-player/README.md) | Media controller in the sidebar |
