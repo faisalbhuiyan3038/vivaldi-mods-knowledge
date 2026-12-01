@@ -40,6 +40,7 @@ _template/               copy this to start a new mod
 | [tab-overview](mods/js/tab-overview/README.md) | Full-screen tab overview: thumbnail cards grouped by stack, type to filter |
 | [stack-tools](mods/js/stack-tools/README.md) | "Move to stack ▸" in the tab menu (stacks from every workspace), bookmark folder → stack, paste links → stack |
 | [tab-shelf](mods/js/tab-shelf/README.md) | Idle tabs close into a searchable archive; "Snooze ▸" reopens a tab later, back in its workspace and stack |
+| [chrome-tabs](mods/js/chrome-tabs/README.md) | Chrome's tab bar: Chrome-shaped tabs and groups, tabs keep their width while closing, closed stacks saved as bookmarks-bar chips to reopen |
 | [workspace-tools](mods/js/workspace-tools/README.md) | Workspace name in the window title, Alt+` between your last two workspaces, idle workspaces hibernate |
 | [tab-polish](mods/js/tab-polish/README.md) | Per-tab volume mixer, notes on tabs, hibernated tabs look hibernated |
 | [adaptive-accent](mods/js/adaptive-accent/README.md) | Better "Accent from page": picks what the page shows at its top, never a tab behind, and paints the tab bar and toolbars with it |

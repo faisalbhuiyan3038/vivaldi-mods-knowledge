@@ -1,0 +1,101 @@
+/* Chrome Tabs: Chrome-shaped tabs and tab groups on a horizontal top tab bar (Vivaldi 8.3).
+   Tab widths and positions come from Vivaldi's layout (inline --Width/--PositionX), so only looks change here.
+   The toolbar rows and the active tab get the same translucent layer over the window background, so the active
+   tab runs into the toolbar on any theme, background images included. */
+
+#browser.tabs-top { --ct-toolbar: rgb(255 255 255 / .07); --ct-hover: rgb(255 255 255 / .07); --ct-r: 8px; }
+#browser.tabs-top:not(.theme-dark) { --ct-toolbar: rgb(255 255 255 / .7); --ct-hover: rgb(0 0 0 / .06); }
+
+/* Toolbar and bookmarks bar a shade lighter than the strip, like Chrome. */
+#browser.tabs-top :is(.mainbar, .bookmark-bar) { background-color: var(--ct-toolbar); }
+
+/* Tabs sit on the bottom edge of the strip so the active one runs into the toolbar. */
+#browser.tabs-top #tabs-tabbar-container { padding-bottom: 0 !important; padding-top: 8px !important; }
+#browser.tabs-top .tab-position .tab-wrapper,
+#browser.tabs-top .tab-position .tab { height: 100%; }
+#browser.tabs-top .tab-strip .tab-wrapper { border-radius: var(--ct-r) var(--ct-r) 0 0; }
+
+#browser.tabs-top .tab-strip .tab {
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: var(--ct-r) var(--ct-r) 0 0 !important;
+  color: var(--colorFg);
+}
+#browser.tabs-top .tab-strip .tab:not(.active) .title { opacity: .75; }
+
+/* Hover: an inset rounded rect, as Chrome draws it. */
+#browser.tabs-top .tab-strip .tab-wrapper:not(.active):hover .tab { background: transparent !important; }
+#browser.tabs-top .tab-strip .tab-wrapper:not(.active):hover .tab::before {
+  content: ''; position: absolute; inset: 0 4px 4px; border-radius: var(--ct-r); background: var(--ct-hover); pointer-events: none;
+}
+
+/* Active tab: toolbar colour with outward-curving bottom corners. */
+#browser.tabs-top .tab-strip .tab.active { background: var(--ct-toolbar) !important; z-index: 2; }
+#browser.tabs-top .tab-strip .tab.active::before,
+#browser.tabs-top .tab-strip .tab.active::after {
+  content: ''; position: absolute; bottom: 0; width: var(--ct-r); height: var(--ct-r); pointer-events: none;
+}
+#browser.tabs-top .tab-strip .tab.active::before { left: calc(-1 * var(--ct-r)); background: radial-gradient(circle at 0 0, transparent calc(var(--ct-r) - .5px), var(--ct-toolbar) var(--ct-r)); }
+#browser.tabs-top .tab-strip .tab.active::after { right: calc(-1 * var(--ct-r)); background: radial-gradient(circle at 100% 0, transparent calc(var(--ct-r) - .5px), var(--ct-toolbar) var(--ct-r)); }
+
+/* Separators between inactive tabs, hidden next to the active or hovered tab. */
+#browser.tabs-top .tab-strip > span .tab-wrapper:not(.active) .tab-header::after {
+  content: ''; position: absolute; right: 0; top: 50%; translate: 0 -50%; width: 1px; height: 18px; background: currentColor; opacity: .25;
+}
+#browser.tabs-top .tab-strip > span:has(.tab-wrapper:hover) .tab-header::after,
+#browser.tabs-top .tab-strip > span:has(+ span .tab-wrapper:is(.active, :hover)) .tab-header::after,
+#browser.tabs-top .tab-strip > span:has(+ span .accordion-toggle-arrow) .tab-header::after,
+#browser.tabs-top .tab-strip > span:last-child .tab-header::after { opacity: 0 !important; }
+
+/* Favicon, title and close button. */
+#browser.tabs-top .tab-strip .tab-header { position: relative; padding-left: 12px; padding-bottom: 4px; }
+#browser.tabs-top .tab-strip .favicon { filter: none !important; }
+#browser.tabs-top .tab-strip .title { text-overflow: clip; mask-image: linear-gradient(to left, transparent, #000 18px); }
+#browser.tabs-top .tab-strip .tab .close {
+  width: 18px; height: 18px; border-radius: 50%; background: transparent !important; margin-right: 8px;
+}
+#browser.tabs-top .tab-strip .tab .close:hover { background: var(--ct-hover) !important; }
+/* Chrome hides the close button on narrow inactive tabs; Vivaldi marks tabs that wide as .extended. */
+#browser.tabs-top .tab-strip .tab-wrapper:not(.extended):not(.active) .close { display: none; }
+
+/* Hide Vivaldi's per-tab load bar; the favicon spinner (Settings → Tabs → Page load progress) matches Chrome. */
+#browser.tabs-top .tab-strip .page-progress-indicator { display: none; }
+
+/* Tab groups (stacks, accordion mode). Colour comes from Vivaldi's own --stackColorBg/--stackColorFg. */
+#browser.tabs-top .tab-strip .tab-position.colored .tab-in-accordion { background: transparent !important; box-shadow: none !important; }
+#browser.tabs-top .tab-strip .tab-position.colored .tab-in-accordion.active { background: var(--ct-toolbar) !important; }
+#browser.tabs-top .tab-strip .tab-position.colored .tab-wrapper.in-accordion::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--stackColorBg); z-index: 3; pointer-events: none;
+}
+#browser.tabs-top .tab-strip .tab-position.colored .tab-wrapper.in-accordion:has(.tab-first-in-group)::after { left: 6px; border-radius: 2px 0 0 2px; }
+/* Collapsed group: a coloured title chip. */
+#browser.tabs-top .tab-strip .tab-wrapper.accordion .tab,
+#browser.tabs-top .tab-strip .accordion-toggle-arrow { background: transparent !important; box-shadow: none !important; }
+#browser.tabs-top .tab-strip .tab-wrapper.accordion .tab { display: flex; align-items: center; }
+#browser.tabs-top .tab-strip .tab-wrapper.accordion .tab-header {
+  flex: 1; min-width: 0; margin: 0 4px 4px; padding: 0 10px; height: 22px !important; border-radius: 6px;
+  background: var(--stackColorBg, var(--colorBgLighter)); color: var(--stackColorFg, var(--colorFg));
+}
+#browser.tabs-top .tab-strip .tab-wrapper.accordion .title { opacity: 1 !important; font-weight: 600; mask-image: none; text-overflow: ellipsis; }
+#browser.tabs-top .tab-strip .tab-wrapper.accordion :is(.favicon, .close),
+#browser.tabs-top .tab-strip .tab-wrapper.accordion .tab-header::after { display: none; }
+/* The expand/collapse arrow in the group colour. */
+#browser.tabs-top .tab-strip .accordion-toggle-arrow svg { color: var(--stackColorBg); }
+
+/* Round new-tab button. */
+#browser.tabs-top #tabs-container .newtab .ToolbarButton-Button { width: 28px; height: 28px; min-width: 28px; margin-bottom: 4px; border-radius: 50%; }
+#browser.tabs-top #tabs-container .newtab .ToolbarButton-Button:hover { background: var(--ct-hover); }
+
+/* Saved tab groups on the bookmarks bar. */
+.ct-saved { display: inline-flex; align-items: center; gap: 4px; margin: 0 6px 0 4px; flex: none; }
+.ct-saved:empty { display: none; }
+#browser .bookmark-bar .ct-chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 10px; border: 0; border-radius: 6px;
+  font: inherit; font-weight: 600; cursor: pointer; color: var(--stackColorFg, var(--colorFg)); background: var(--stackColorBg, var(--colorBgLighter));
+}
+#browser .bookmark-bar .ct-chip.closed { background: transparent; color: var(--colorFg); box-shadow: inset 0 0 0 1.5px var(--stackColorBg, var(--colorFgFaded)); }
+#browser .bookmark-bar .ct-chip.closed::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--stackColorBg, var(--colorFgFaded)); }
+#browser .bookmark-bar .ct-chip:focus-visible { outline: 2px solid var(--colorHighlightBg); outline-offset: 1px; }
+
+/* Vivaldi frames a stack with an SVG rectangle; Chrome only underlines the group. */
+#browser.tabs-top .tab-strip .svg-tab-stack { display: none; }
