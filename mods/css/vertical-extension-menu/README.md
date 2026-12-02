@@ -9,8 +9,6 @@ The extensions dropdown becomes a clean vertical list.
 | **Author** | PaRr0tBoY |
 | **Upstream** | [PaRr0tBoY/Awesome-Vivaldi](https://github.com/PaRr0tBoY/Awesome-Vivaldi) |
 
-Pairs with [extension-toggles](../../js/extension-toggles/README.md), which adds on/off switches and site access to the same list.
-
 ## Changes since upstream
 
 - The popup lines its right edge up with the button. Vivaldi places it for its own narrow icon grid, so the 280 px list used to stick out past the right edge of the window.

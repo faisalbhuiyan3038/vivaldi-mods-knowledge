@@ -19,6 +19,23 @@
 }
 @media (forced-colors: active) { .tp-note { background: CanvasText; } }
 
+/* The note in Vivaldi's hover card, above the memory line. A stack's cards cut long text, so their title gives up lines. */
+#vivaldi-tooltip .tooltip .tooltip-item .tp-card-note {
+  order: 1;
+  flex: none;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  padding-inline-start: 6px;
+  border-inline-start: 2px solid var(--colorHighlightBg, #4a8af4);
+}
+#vivaldi-tooltip .tooltip .tooltip-item .thumbnail-text:has(.tp-card-note) .size { order: 2; }
+#vivaldi-tooltip .tooltip .tab-group .tooltip-item .tp-card-note { -webkit-line-clamp: 2; }
+#vivaldi-tooltip .tooltip .tab-group .tooltip-item .thumbnail-text:has(.tp-card-note) .title { -webkit-line-clamp: 2; }
+#vivaldi-tooltip .tooltip .tab-group .tooltip-item .thumbnail-text:has(.tp-card-note):has(.size) .title { -webkit-line-clamp: 1; }
+
 /* Volume mixer */
 .tp-mixer { padding: 6px; gap: 2px; width: min(520px, 90vw); }
 .tp-mix-row {

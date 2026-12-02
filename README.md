@@ -40,7 +40,7 @@ _template/               copy this to start a new mod
 | [tab-overview](mods/js/tab-overview/README.md) | Full-screen tab overview: thumbnail cards grouped by stack, type to filter. Open it from a toolbar button, Quick Commands or a shortcut |
 | [tree-tabs](mods/js/tree-tabs/README.md) | Vertical tabs indent under the tab that opened them; collapse a branch; survives restarts |
 | [stack-tools](mods/js/stack-tools/README.md) | "Move to stack ▸" in the tab menu (stacks from every workspace), bookmark folder → stack, paste links → stack |
-| [extension-toggles](mods/js/extension-toggles/README.md) | Extensions dropdown gets a switch per extension, Site access per extension, and Turn all off / back on, like Chrome and Edge |
+| [extension-toggles](mods/js/extension-toggles/README.md) | Toolbar button with its own menu: a switch and Site access per extension, and Turn all off / back on |
 | [auto-stack](mods/js/auto-stack/README.md) | One click (toolbar button or Quick Commands) stacks the workspace's loose tabs by topic with AI, or by site without |
 | [tab-shelf](mods/js/tab-shelf/README.md) | Idle tabs close into a searchable archive; "Snooze ▸" reopens a tab later, back in its workspace and stack |
 | [tab-heat](mods/js/tab-heat/README.md) | Tabs fade the longer you haven't used them; hover shows how long ago |

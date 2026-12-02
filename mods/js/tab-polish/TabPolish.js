@@ -27,6 +27,11 @@
   }
   const setVolume = (tabId, v) => chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: pageSetVolume, args: [v] })
     .then(r => r.flatMap(f => f.result || []), () => []); // pages scripts can't reach (store, vivaldi://) are skipped
+  // Vivaldi's own mute. chrome.tabs.update({ muted }) skips the tab's vivaldi_tab_muted flag, which Vivaldi
+  // re-applies on navigation: an unmuted tab came back muted.
+  const setMuted = (tabId, muted) => vivaldi.tabsPrivate.update(tabId, { muteTab: muted });
+  // Silent media isn't "audible", so Vivaldi drops the tab's icon: volume 0 is a mute instead (older versions saved 0).
+  const saved = v => Math.max(v ?? 1, 0.01);
 
   let mixer = null;
   async function openMixer() {
@@ -44,22 +49,38 @@
       row.className = 'tp-mix-row';
       const icon = Object.assign(document.createElement('img'), { src: 'chrome://favicon2/?size=16&iconUrl=' + encodeURIComponent(t.favIconUrl || ''), width: 16, height: 16, alt: '' });
       const name = Object.assign(document.createElement('span'), { className: 'tp-mix-title', textContent: t.title || h });
-      const slider = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 100, value: Math.round((vols[h] ?? 1) * 100) });
+      const slider = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 100, value: Math.round(saved(vols[h]) * 100) });
       slider.setAttribute('aria-label', `Volume of ${t.title || h}`);
       const pct = Object.assign(document.createElement('span'), { className: 'tp-mix-pct', textContent: slider.value + '%' });
       const mute = Object.assign(document.createElement('button'), { className: 'tp-mix-mute', textContent: t.mutedInfo?.muted ? 'Unmute' : 'Mute' });
-      slider.addEventListener('input', () => {
-        const v = slider.value / 100;
-        pct.textContent = slider.value + '%';
+      let level = slider.value / 100; // where the slider was last left above 0, for unmuting
+      let atZero = false;
+      let muting = Promise.resolve();
+      const applyMute = muted => { mute.textContent = muted ? 'Unmute' : 'Mute'; return muting = setMuted(t.id, muted); };
+      const apply = v => {
         setVolume(t.id, v);
         vols[h] = v;
         clearTimeout(slider.saveTimer);
         slider.saveTimer = setTimeout(() => store.set(VOL_KEY, vols), 400);
+      };
+      slider.addEventListener('input', () => {
+        const v = slider.value / 100;
+        pct.textContent = slider.value + '%';
+        if (v) apply(v);
+        if (atZero !== !v) applyMute(atZero = !v);
+      });
+      slider.addEventListener('change', async () => { // let go at 0: muted, with the volume kept for unmuting
+        if (!atZero) { level = slider.value / 100; return; }
+        await muting;
+        if (atZero) apply(level);
       });
       mute.addEventListener('click', async () => {
         const muted = !(await chrome.tabs.get(t.id)).mutedInfo?.muted;
-        await chrome.tabs.update(t.id, { muted });
-        mute.textContent = muted ? 'Unmute' : 'Mute';
+        await applyMute(muted);
+        if (muted || !atZero) return;
+        atZero = false;
+        slider.value = level * 100;
+        pct.textContent = slider.value + '%';
       });
       row.append(icon, name, slider, pct, mute);
       mixer.append(row);
@@ -91,7 +112,7 @@
     chrome.tabs.onUpdated.addListener(async (id, info, tab) => {
       if (tab.windowId !== VM.windowId || !(info.status === 'complete' || info.audible)) return;
       const v = (await store.get(VOL_KEY))[host(tab.url)];
-      if (v != null && v !== 1) setVolume(id, v);
+      if (v != null && v !== 1) setVolume(id, saved(v));
     });
   }
 
@@ -119,6 +140,38 @@
       dot.setAttribute('aria-label', 'Note: ' + note);
     }
   }
+  // The note inside Vivaldi's hover card (one tab, or each tab of a stack). Vivaldi reuses the card's DOM from
+  // tab to tab, so every change to the card checks it again.
+  const cardStore = FEATURES.notes && VM._internal?.('"TOOLTIP_SET"', v => typeof v.getShowTooltip === 'function');
+  function renderCard() {
+    const card = document.querySelector('#vivaldi-tooltip .tooltip');
+    if (!card) return;
+    for (const item of card.querySelectorAll('.tooltip-item')) {
+      const text = item.querySelector('.thumbnail-text');
+      if (!text) continue;
+      // A stack's items are keyed by tab id; a single tab's card is the one the store shows.
+      const fiber = item[Object.keys(item).find(k => k.startsWith('__reactFiber$'))];
+      const id = item.closest('.tab-group') ? Number(fiber?.key) : cardStore.getState();
+      const note = notes[extIds.get(id)];
+      let el = text.querySelector('.tp-card-note');
+      if (!note) { el?.remove(); continue; }
+      if (!el) text.append(el = Object.assign(document.createElement('span'), { className: 'tp-card-note' }));
+      if (el.textContent !== note) el.textContent = note;
+    }
+    // Vertical tabs: Vivaldi placed the card by its usual height, so lift a taller one back into the window.
+    const solo = card.querySelector('.tab-solo');
+    if (!solo) return;
+    const over = card.style.height === 'auto' ? Math.max(0, parseFloat(card.style.top) + solo.offsetHeight + 4 - innerHeight) : 0;
+    const shift = over ? `0 -${over}px` : '';
+    if (solo.style.translate !== shift) solo.style.translate = shift;
+  }
+  const cardWatch = new MutationObserver(renderCard);
+  // Vivaldi creates the card's holder on the first hover; observing it again is a no-op.
+  function watchCard() {
+    const holder = document.getElementById('vivaldi-tooltip');
+    if (holder) { cardWatch.observe(holder, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style'] }); renderCard(); }
+  }
+
   let queued = 0;
   const schedule = () => { clearTimeout(queued); queued = setTimeout(render, 80); };
 
@@ -151,7 +204,7 @@
       if (!isWindowClosing && ext && notes[ext]) { delete notes[ext]; store.set(NOTES_KEY, notes); }
     });
     const strip = () => document.getElementById('tabs-tabbar-container') || document.getElementById('browser');
-    const watch = () => { const s = strip(); if (!s) return false; new MutationObserver(schedule).observe(s, { childList: true, subtree: true }); return true; };
+    const watch = () => { const s = strip(); if (!s) return false; new MutationObserver(schedule).observe(s, { childList: true, subtree: true }); if (cardStore) { new MutationObserver(watchCard).observe(document.getElementById('browser'), { childList: true }); watchCard(); } return true; };
     if (!watch()) { const w = new MutationObserver(() => watch() && w.disconnect()); w.observe(document.body, { childList: true, subtree: true }); }
   }
 

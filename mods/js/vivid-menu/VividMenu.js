@@ -260,6 +260,7 @@
     pick, shortcut, toast,
     ext, workspaces, activeWorkspace, switchWorkspace, stacks, moveToStack, unstack, moveToWorkspace,
     windowId: WINDOW_ID,
+    _internal: internal, // Vivaldi's own modules, for mods that need one not wrapped above
     _actions: actions, // tests run items by id; native clicks can't be scripted
   };
 })();

@@ -34,6 +34,7 @@
       background: var(--colorHighlightBg, Highlight); animation: undo-toast-count ${TIMEOUT_MS}ms linear forwards; }
     .vmod-toast:hover .undo-toast-bar { animation-play-state: paused; }
     @keyframes undo-toast-count { to { transform: scaleX(0); } }
+    @media (forced-colors: active) { .undo-toast-bar { background: Highlight; } }
     @media (prefers-reduced-motion: reduce) { .undo-toast-bar { display: none; } }`;
   document.head.append(style);
 
