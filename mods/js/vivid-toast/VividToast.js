@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VModToast
 // @description  Lightweight toast notification system for VivaldiModpack.
-// @version      2026.5.8
+// @version      2026.12.2
 // @author       PaRr0tBoY
 // ==/UserScript==
 
@@ -301,15 +301,13 @@
     toast._vmodCopyText = copyText;
 
     toast.innerHTML = `
+      <div class="vmod-toast-icon">${ICONS[type] || ICONS.info}</div>
       <div class="vmod-toast-body">
-        <div class="vmod-toast-header">
-          <div class="vmod-toast-icon">${ICONS[type] || ICONS.info}</div>
-          ${title ? `<div class="vmod-toast-title">${escapeHtml(title)}</div>` : ""}
-        </div>
+        ${title ? `<div class="vmod-toast-title">${escapeHtml(title)}</div>` : ""}
         <div class="vmod-toast-message">${messageHtml || escapeHtml(message)}</div>
         ${description || descriptionHtml ? `<div class="vmod-toast-description">${descriptionHtml || escapeHtml(description)}</div>` : ""}
       </div>
-      ${button ? `<button class="vmod-toast-action" type="button">${escapeHtml(button.text || "")}</button>` : ""}
+      ${button ? `<button class="vmod-toast-action FormButton" type="button">${escapeHtml(button.text || "")}</button>` : ""}
     `;
 
     if (button) {
@@ -366,7 +364,7 @@
 
     container.prepend(toast);
 
-    toast.style.animation = "vmod-toast-enter 0.25s ease-out forwards";
+    toast.style.animation = "vmod-toast-enter 0.3s ease-out";
 
     startTimer(toast);
     return toast;

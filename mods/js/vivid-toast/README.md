@@ -1,11 +1,11 @@
 # VModToast (library)
 
-Lightweight toast notifications shared by other mods.
+Lightweight toast notifications shared by other mods, drawn like Vivaldi's own popups.
 
 | | |
 |---|---|
 | **Type** | JS mod + CSS |
-| **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
+| **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (live, `test-vivid-toast.mjs` through `tools/harness`) |
 | **Author** | PaRr0tBoY |
 | **Upstream** | [PaRr0tBoY/Awesome-Vivaldi](https://github.com/PaRr0tBoY/Awesome-Vivaldi) |
 
@@ -18,3 +18,18 @@ JS mods are injected into Vivaldi's `window.html`. The easiest way is the repo's
 3. Restart Vivaldi. Run the patcher again after every Vivaldi update.
 
 Doing it by hand or with a mod manager is covered in [docs/getting-started/js-mods.md](../../../docs/getting-started/js-mods.md).
+
+## Look
+
+- **Theme:** background, shadow, text and corner radius come from Vivaldi's button popup, so the toast follows light and dark themes and the theme's corner radius. The button is Vivaldi's own `FormButton`.
+- **Type:** only the icon changes color (info, success, warning, error).
+- **Size:** messages wrap up to three lines; the toast grows to fit.
+- **Accessibility:** it doesn't animate with reduced motion or with Vivaldi's *Use Animation* off. In forced colors and high contrast it gets a visible border.
+
+## Test
+
+With the harness Vivaldi running (see [tools/harness](../../../tools/harness/README.md)):
+
+```
+node mods/js/vivid-toast/test-vivid-toast.mjs
+```

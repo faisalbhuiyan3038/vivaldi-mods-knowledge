@@ -1,8 +1,8 @@
 # Extension Toggles
 
-Adds a **Manage extensions** section to the bottom of Vivaldi's extensions dropdown (the puzzle button), like the extensions menu in Chrome and Edge:
+Adds its own **Extension Toggles** toolbar button that opens a small menu for managing extensions. Vivaldi's extensions dropdown (the puzzle button) is left alone.
 
-- **A switch per extension**, on or off, including ones already turned off (Vivaldi's own list above only shows enabled ones). Same as the toggle on `vivaldi://extensions`: off everywhere.
+- **A switch per extension**, on or off, including ones already turned off (Vivaldi's own dropdown only shows enabled ones). Same as the toggle on `vivaldi://extensions`: off everywhere.
 - **Site access** (globe button): opens that extension's details page at Chromium's own **Site access** setting: *On click*, *On specific sites* (add or remove sites) or *On all sites*.
 - **Turn all off / Turn back on**: switches off every extension that's on and remembers which ones, so *Turn back on* restores exactly those.
 - **Manage extensions** opens `vivaldi://extensions`.
@@ -12,12 +12,14 @@ Adds a **Manage extensions** section to the bottom of Vivaldi's extensions dropd
 | **Type** | JS mod |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (live in the harness with real clicks: switch, Turn all off / back on, Site access) |
 | **Author** | Faisal Bhuiyan |
-| **Requires** | Vivaldi's extensions dropdown (**Settings → Address Bar → Extensions**: show the toggle button). Optional: [ModCommands](../mod-commands/README.md) for the **Toggle All Extensions** Quick Command, [vivid-toast](../vivid-toast/README.md) for error toasts. Pairs with [vertical-extension-menu](../../css/vertical-extension-menu/README.md) |
+| **Requires** | [ModCommands](../mod-commands/README.md) (toolbar button, plus the **Extension Toggles** and **Toggle All Extensions** Quick Commands). Optional: [vivid-toast](../vivid-toast/README.md) for error toasts |
 
 ## Install
 
-1. Copy `ExtensionToggles.js` (and `ModCommands.js` if you want the Quick Command) into the patcher's `js/` folder.
+1. Copy `ExtensionToggles.js` and `ModCommands.js` into the patcher's `js/` folder.
 2. Run `python tools/patcher/vivaldi_patcher.py patch` and restart Vivaldi.
+
+The button is added to the address bar toolbar on first run. Move or remove it like any other (right-click the toolbar → **Customize Toolbar**); once removed it stays removed, and **Extension Toggles** in Quick Commands still opens the menu.
 
 ## Why per-site goes through the details page
 
@@ -25,6 +27,5 @@ Chromium's per-site extension controls (site access, "block all extensions on th
 
 ## Known issues
 
-- With every extension off, Vivaldi removes the puzzle button, so the menu can't turn them back on. Use **Toggle All Extensions** in Quick Commands (needs ModCommands), or `vivaldi://extensions`.
 - Turning an extension back on doesn't put its content scripts back into tabs that are already open; reload those tabs (Chromium behaviour).
 - Extensions installed by policy show a disabled switch.

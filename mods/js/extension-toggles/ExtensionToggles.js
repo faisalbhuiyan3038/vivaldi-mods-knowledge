@@ -1,25 +1,28 @@
-// Extension Toggles: a "Manage" section at the bottom of Vivaldi's extensions dropdown (the puzzle button), like
-// Chrome's and Edge's extensions menu. Every extension, on or off, gets a switch (on/off everywhere) and a
-// "Site access" button that opens its Chromium details page (On click / On specific sites / On all sites).
+// Extension Toggles: its own toolbar button, next to Vivaldi's extensions button and independent of it. It opens a
+// small menu where every extension, on or off, gets a switch (on/off everywhere) and a "Site access" button that
+// opens its Chromium details page (On click / On specific sites / On all sites).
 // "Turn all off" remembers what it switched off, so "Turn back on" restores just those.
-// Needs the dropdown: Settings → Address Bar → Extensions → show the toggle button. Works with or without the
-// vertical-extension-menu CSS mod.
+// Requires ModCommands (mods/js/mod-commands). Optional: VividToast (error toast).
 (() => {
   'use strict';
 
   if (window.ExtensionToggles) return;
   const SAVED = 'extensionTogglesSaved';
+  const BUTTON = '.ToolbarButton-Button[data-name="COMMAND_mod_extensionToggles"]';
   const WINDOW_ID = window.vivaldiWindowId;
 
   const style = document.createElement('style');
   style.id = 'extension-toggles';
   style.textContent = `
-    .et-section { width: 100%; box-sizing: border-box; padding: 4px 0 6px; border-top: 1px solid var(--colorBorder, rgba(128,128,128,.3)); margin-top: 4px; }
+    .et-menu { position: fixed; inset: auto; box-sizing: border-box; width: 300px; max-height: min(60vh, 480px); margin: 0; padding: 4px 0; overflow: hidden;
+      color: var(--colorFg, CanvasText); background-color: var(--colorBg, Canvas); border: 1px solid var(--colorBorder, rgba(128,128,128,.3));
+      border-radius: var(--radius, 8px); box-shadow: 0 4px 16px rgba(0,0,0,.3); font-size: 13px; outline: 0; }
+    .et-menu:popover-open { display: flex; flex-direction: column; }
     .et-head { display: flex; align-items: center; gap: 6px; padding: 4px 10px; }
     .et-head > button, .et-site { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; border-radius: var(--radiusHalf, 4px); }
     .et-head > button { padding: 3px 6px; color: var(--colorFgFaded, inherit); font-size: 12px; }
     .et-head > .et-manage { margin-right: auto; padding-left: 0; font-weight: 600; color: inherit; }
-    .et-list { max-height: 40vh; overflow-y: auto; scrollbar-width: thin; }
+    .et-list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
     .et-row { display: flex; align-items: center; gap: 8px; padding: 3px 10px; min-height: 28px; }
     .et-row:hover, .et-head > button:hover, .et-site:hover { background-color: var(--colorBgDark, rgba(128,128,128,.12)); }
     .et-row img { width: 16px; height: 16px; flex: none; }
@@ -53,7 +56,7 @@
 
   const extensions = async () => (await chrome.management.getAll())
     .filter(e => e.type === 'extension')
-    .sort((a, b) => b.enabled - a.enabled || a.name.localeCompare(b.name));
+    .sort((a, b) => a.name.localeCompare(b.name)); // by name only, so a row stays put when switched
 
   async function turnAllOff() {
     const ids = (await extensions()).filter(e => e.enabled && e.mayDisable).map(e => e.id);
@@ -72,11 +75,16 @@
     refresh();
   };
 
-  async function render(section) {
+  const menu = el('div', { className: 'et-menu', popover: 'auto', tabIndex: -1 });
+  menu.setAttribute('role', 'dialog');
+  menu.setAttribute('aria-label', 'Extension Toggles');
+  (document.getElementById('browser') || document.body).append(menu); // theme colors live on #browser
+
+  async function render() {
     const [all, saved] = [await extensions(), (await chrome.storage.local.get(SAVED))[SAVED] || []];
     const anyOn = all.some(e => e.enabled && e.mayDisable);
     const head = el('div', { className: 'et-head' },
-      el('button', { className: 'et-manage', textContent: 'Manage extensions', title: 'Open the extensions page', onclick: act(() => openTab('chrome://extensions/')) }));
+      el('button', { className: 'et-manage', textContent: 'Manage extensions', title: 'Open the extensions page', onclick: act(() => { menu.hidePopover(); return openTab('chrome://extensions/'); }) }));
     if (saved.length && !anyOn) head.append(el('button', { textContent: 'Turn back on', title: `Turn on the ${saved.length} you turned off`, onclick: act(turnBackOn) }));
     else if (anyOn) head.append(el('button', { textContent: 'Turn all off', onclick: act(turnAllOff) }));
 
@@ -88,27 +96,57 @@
       sw.onclick = e => e.stopPropagation();
       sw.onchange = act(() => chrome.management.setEnabled(x.id, sw.checked));
       const site = el('button', { className: 'et-site', title: `Site access for ${x.name}…`, innerHTML: SITE_ICON,
-        onclick: act(() => openTab(`chrome://extensions/?id=${x.id}`)) });
+        onclick: act(() => { menu.hidePopover(); return openTab(`chrome://extensions/?id=${x.id}`); }) });
       site.setAttribute('aria-label', `Site access for ${x.name}`);
       return el('div', { className: 'et-row' + (x.enabled ? '' : ' off') },
         icon ? el('img', { src: icon.url, alt: '' }) : el('span', { style: 'width:16px' }),
         el('span', { className: 'et-name', textContent: x.name, title: x.name }), site, sw);
     });
-    section.replaceChildren(head, el('div', { className: 'et-list' }, ...rows));
+    // Rebuilt on every change: keep the scroll position and keyboard focus.
+    const scroll = menu.querySelector('.et-list')?.scrollTop || 0;
+    const focusables = () => [...menu.querySelectorAll('button, input')];
+    const had = menu.contains(document.activeElement) ? focusables().indexOf(document.activeElement) : -1;
+    const list = el('div', { className: 'et-list' }, ...rows);
+    menu.replaceChildren(head, list);
+    list.scrollTop = scroll;
+    if (had >= 0) (focusables()[had] || menu).focus({ preventScroll: true });
   }
 
-  // The dropdown is created and destroyed by Vivaldi each time; add the section whenever one appears.
-  const refresh = () => document.querySelectorAll('.extensionIconPopupMenu').forEach(popup => {
-    const section = popup.querySelector(':scope > .et-section') || popup.appendChild(el('div', { className: 'et-section' }));
-    render(section);
-  });
-  new MutationObserver(muts => {
-    for (const m of muts) for (const n of m.addedNodes) if (n.classList?.contains('extensionIconPopupMenu')) return refresh();
-  }).observe(document.body, { childList: true, subtree: true });
+  const isOpen = () => menu.matches(':popover-open');
+  const refresh = () => { if (isOpen()) return render().catch(err => console.error('[ExtensionToggles]', err)); };
+
+  // Under (or above) the toolbar button; near the top middle when opened from Quick Commands without one.
+  function place() {
+    const b = document.querySelector(BUTTON)?.getBoundingClientRect();
+    const r = b?.width ? b : { left: 0, right: (innerWidth + menu.offsetWidth) / 2, top: 0, bottom: 60 };
+    const left = Math.max(8, Math.min(r.right - menu.offsetWidth, innerWidth - menu.offsetWidth - 8));
+    const up = r.top > innerHeight / 2;
+    Object.assign(menu.style, { left: left + 'px', top: up ? 'auto' : r.bottom + 4 + 'px', bottom: up ? innerHeight - r.top + 4 + 'px' : 'auto' });
+  }
+  // Pressing the button while open first dismisses the popover, then clicks: don't reopen on that click.
+  let pressedOpen = false;
+  addEventListener('pointerdown', e => { pressedOpen = isOpen() && !!e.target.closest?.(BUTTON); }, true);
+  async function toggle() {
+    if (isOpen()) return menu.hidePopover();
+    if (pressedOpen) { pressedOpen = false; return; }
+    await render();
+    menu.showPopover();
+    place();
+    menu.focus();
+  }
+  // Clicks on the web page don't reach this document, but the window loses focus. Focus moving elsewhere in the UI (Tab) closes it too.
+  addEventListener('blur', () => { if (isOpen()) menu.hidePopover(); });
+  document.addEventListener('focusin', e => { if (isOpen() && !menu.contains(e.target)) menu.hidePopover(); });
+  addEventListener('resize', () => { if (isOpen()) place(); });
   for (const ev of ['onEnabled', 'onDisabled', 'onInstalled', 'onUninstalled']) chrome.management[ev].addListener(refresh);
 
-  // With every extension off Vivaldi removes the puzzle button, so the way back is a Quick Command (needs ModCommands).
   (window.ModCommandsQueue ||= []).push({
+    id: 'extensionToggles', label: 'Extension Toggles', toolbar: true,
+    run: () => toggle().catch(err => console.error('[ExtensionToggles]', err)),
+    icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.5">'
+      + '<rect x="6.75" y="7.75" width="14.5" height="5.5" rx="2.75"/><rect x="6.75" y="15.25" width="14.5" height="5.5" rx="2.75"/>'
+      + '<circle cx="18.25" cy="10.5" r="1.5" fill="currentColor"/><circle cx="9.75" cy="18" r="1.5" fill="currentColor"/></svg>',
+  }, {
     id: 'toggleAllExtensions', label: 'Toggle All Extensions',
     run: async () => {
       try { (await extensions()).some(e => e.enabled && e.mayDisable) ? await turnAllOff() : await turnBackOn(); }
@@ -117,5 +155,5 @@
   });
 
   (window.ModDoctorQueue ||= []).push({ mod: 'ExtensionToggles', apis: ['chrome.management.getAll', 'chrome.management.setEnabled'] });
-  window.ExtensionToggles = { refresh, turnAllOff, turnBackOn };
+  window.ExtensionToggles = { toggle, refresh, turnAllOff, turnBackOn };
 })();
