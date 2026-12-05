@@ -2,7 +2,8 @@
 # no taskbar icon, and nothing started there can take focus from the person at the keyboard).
 #   vhdesk.ps1 -Launch -Exe <path> -ArgLine "<args>"   start Exe on the hidden desktop, print its PID
 #   vhdesk.ps1 -Title                                   print "pid<TAB>title" of each titled window on it
-param([switch]$Launch, [switch]$Title, [string]$Exe, [string]$ArgLine = '', [string]$Desktop = 'vh-hidden')
+#   vhdesk.ps1 -Park -ProcessId <pid>                   move that process's windows on the normal desktop off every monitor
+param([switch]$Launch, [switch]$Title, [switch]$Park, [int]$ProcessId, [string]$Exe, [string]$ArgLine = '', [string]$Desktop = 'vh-hidden')
 $ErrorActionPreference = 'Stop'
 Add-Type @"
 using System; using System.Text; using System.Runtime.InteropServices;
@@ -51,6 +52,16 @@ public static class D {
     CloseHandle(pi.proc); CloseHandle(pi.thread);
     return pi.pid;
   }
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+  // Chromium (and chrome.windows) refuse bounds mostly off-screen, so move the top-level windows directly.
+  public static int Park(int pid) {
+    int n = 0;
+    EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p);
+      if (p == pid && IsWindowVisible(h)) { SetWindowPos(h, IntPtr.Zero, -32000, -32000, 0, 0, 0x0001 | 0x0004 | 0x0010); n++; } // NOSIZE|NOZORDER|NOACTIVATE
+      return true; }, IntPtr.Zero);
+    return n;
+  }
   public static string Titles(string name) {
     IntPtr d = OpenDesktop(name, 0, false, ALL); if (d == IntPtr.Zero) return "";
     var sb = new StringBuilder();
@@ -64,4 +75,5 @@ if ($Launch) {
   # The desktop outlives this script as long as something runs on it.
   [D]::Start($Desktop, "`"$Exe`" $ArgLine")
 } elseif ($Title) { [D]::Titles($Desktop).TrimEnd() }
+elseif ($Park) { [D]::Park($ProcessId) }
 else { Get-Content $PSCommandPath -TotalCount 4 | Select-Object -Skip 1 }

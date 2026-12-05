@@ -52,7 +52,7 @@ node test-harness.mjs                # end-to-end test of every MCP tool
 | Mode | What you see | Use for |
 |---|---|---|
 | `hidden` (default) | Nothing. It runs on its own desktop (`vhdesk.ps1`). | Everything an agent does |
-| `offscreen` | A taskbar entry. The window is parked off every monitor. | When hidden misbehaves |
+| `offscreen` | A taskbar entry. The window is parked off every monitor (Win32, `vhdesk.ps1 -Park`), but it takes focus once at launch. | When hidden misbehaves |
 | `visible` | A normal window | Signing in to a site, looking at native menus, watching along |
 
 | Profile | Path | Notes |
