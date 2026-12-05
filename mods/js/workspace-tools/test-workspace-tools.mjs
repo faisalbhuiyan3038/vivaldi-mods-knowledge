@@ -1,11 +1,8 @@
 // Live test for Workspace Tools against the sandbox Vivaldi (node tools/harness/vh.mjs launch).
 // SANDBOX ONLY: it closes the window's tabs. Usage: node test-workspace-tools.mjs
-import { execFileSync } from 'node:child_process';
 import { page, check, finish, inject } from '../vivid-menu/test-helpers.mjs';
+import { windowTitle } from '../../../tools/harness/vh.mjs';
 
-// The OS title of the sandbox window (the one started with the harness's --user-data-dir).
-const osTitle = () => execFileSync('powershell', ['-NoProfile', '-Command',
-  "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ids=(Get-CimInstance Win32_Process -Filter \"name='vivaldi.exe'\" | ? CommandLine -match 'user-data-dir' | ? CommandLine -notmatch 'type=').ProcessId; (Get-Process -Id $ids | ? MainWindowTitle | Select -First 1).MainWindowTitle"], { encoding: 'utf8' }).trim();
 
 await inject('workspace-tools/WorkspaceTools.js');
 
@@ -20,7 +17,7 @@ const fx = await page(async () => {
 
 // 1. Window title.
 await page(async W2 => { await VividMenu.switchWorkspace(W2); await new Promise(r => setTimeout(r, 900)); return 1; }, fx.W2);
-const inHome = osTitle();
+const inHome = windowTitle();
 const raw = await page(() => document.title);
 check('the OS window title starts with the workspace name', /Home · /.test(inHome), inHome);
 check('Vivaldi still reads its own title (no prefix)', !raw.includes(' · '), raw);
@@ -36,7 +33,7 @@ const t2 = await press();
 check('Alt+` goes back to the previous workspace', t1 === 0, t1);
 check('pressed again, it returns', t2 === fx.W2, t2);
 await page(async () => { await VividMenu.switchWorkspace(0); await new Promise(r => setTimeout(r, 900)); return 1; });
-const dflt = osTitle();
+const dflt = windowTitle();
 check('the default workspace shows no prefix', !dflt.includes(' · '), dflt);
 
 // 3. Sleep: "Work" not opened for 5 h goes to sleep; "Home" and the active workspace don't.

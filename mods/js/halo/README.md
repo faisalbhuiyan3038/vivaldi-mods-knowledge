@@ -69,7 +69,7 @@ Override any of these on `#browser` in a CSS file loaded after Halo:
 - each bar sits inside the window, and floating bars don't overlap
 - the page area, tabs and address field are visible and usable
 - the resting pill shows only with auto-hide
-- Quick Commands opens and is actually visible, using a real F2 key press
+- Quick Commands opens and is actually visible, run through its F2 command (`runCommand`, no real key press)
 - no blur or filter wraps fixed-position popups (the guard for the Quick Commands bug)
 
 Every pref it touches is restored at the end. It also writes a screenshot per scenario and a contact sheet.

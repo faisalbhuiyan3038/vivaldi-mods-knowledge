@@ -85,7 +85,7 @@ With tabs not on top and auto-hide off, the address bar shares Vivaldi's fixed 3
 - Prism's measurements: 34 px pill tabs, 40 px round bubbles, a 42 px pill address bar, a 16 px page radius and the radial frame
 - active-tab label contrast ≥ 4.5 wherever the fill is opaque (Lumen's rule)
 - the Sora font loads
-- Quick Commands opens and is visible, using a real F2 key press
+- Quick Commands opens and is visible, run through its F2 command (`runCommand`, no real key press)
 - no blur or filter wraps fixed-position popups
 - in Settings, the open section is highlighted and groups are cards
 

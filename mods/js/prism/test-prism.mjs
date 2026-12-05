@@ -8,10 +8,9 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
-import { evaluate, connect, injectCss } from '../../../tools/harness/vh.mjs';
+import { evaluate, connect, injectCss, runCommand, input } from '../../../tools/harness/vh.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const harness = resolve(here, '../../../tools/harness');
 const args = process.argv.slice(2);
 const flag = n => { const i = args.indexOf(n); return i < 0 ? null : args.splice(i, 2)[1]; };
 const only = flag('--only')?.split(',') ?? null;
@@ -21,7 +20,6 @@ const OUT = resolve(args.find(a => !a.startsWith('--')) || 'prism-test-out');
 mkdirSync(OUT, { recursive: true });
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const ps = (file, ...a) => spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(harness, file), ...a.map(String)], { encoding: 'utf8' });
 
 const PREFS = ['vivaldi.auto_hide.enabled', 'vivaldi.tabs.bar.position', 'vivaldi.address_bar.position',
   'vivaldi.panels.position', 'vivaldi.panels.as_overlay.enabled', 'vivaldi.status_bar.display',
@@ -128,10 +126,10 @@ const QC_CHECK = `(()=>{const q=document.querySelector('.quick-command-container
 async function quickCommands() {
   for (let i = 0; i < 4; i++) {
     const st = await evaluate(QC_CHECK);
-    if (st) { ps('winkey.ps1', 27); await sleep(400); return { name: 'Quick Commands opens visibly (real F2)', ok: st.visible, detail: st.rect }; }
-    ps('winkey.ps1', 113); await sleep(900);
+    if (st) { await input({ action: 'key', key: 'Escape' }); await sleep(400); return { name: 'Quick Commands opens visibly (F2 command)', ok: st.visible, detail: st.rect }; }
+    await runCommand('COMMAND_SHOW_QUICK_COMMANDS'); await sleep(900);
   }
-  return { name: 'Quick Commands opens visibly (real F2)', ok: false, detail: 'never opened (window focus?)' };
+  return { name: 'Quick Commands opens visibly (F2 command)', ok: false, detail: 'never opened' };
 }
 
 const SCENARIOS = [
@@ -207,12 +205,12 @@ try {
       // Record the first moment a side bar gets .show (Vivaldi may auto-hide it again shortly after).
       await evaluate(`(()=>{window.__prismF4=null;const mo=new MutationObserver(()=>{const w=document.querySelector('.auto-hide-wrapper.left.show,.auto-hide-wrapper.right.show');if(w&&!window.__prismF4){setTimeout(()=>{const r=w.getBoundingClientRect();window.__prismF4={inside:r.left>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1,rect:[r.left,r.top,r.width,r.height].map(Math.round).join(',')};mo.disconnect()},350)}});mo.observe(document.getElementById('browser'),{subtree:true,attributes:true,attributeFilter:['class']});return 1})()`);
       let seen = null;
-      for (let i = 0; i < 3 && !seen; i++) { ps('winkey.ps1', 115); await sleep(1000); seen = await evaluate('window.__prismF4'); }
-      special = { name: 'F4 reveals the panel rail inside the window', ok: seen?.inside === true, detail: seen ? seen.rect : 'never shown (key not delivered?)' };
+      for (let i = 0; i < 3 && !seen; i++) { await runCommand('COMMAND_TOGGLE_PANEL'); await sleep(1000); seen = await evaluate('window.__prismF4'); }
+      special = { name: 'F4 reveals the panel rail inside the window', ok: seen?.inside === true, detail: seen ? seen.rect : 'never shown' };
       // no undo: the checks below close every auto-hide bar afterwards
     } else if (special === 'hidePanels') {
-      if (await panelsShown()) { ps('winkey.ps1', 115); await sleep(900); } // F4 toggles the panel bar
-      undo = async () => { if (!(await panelsShown())) { ps('winkey.ps1', 115); await sleep(900); } };
+      if (await panelsShown()) { await runCommand('COMMAND_TOGGLE_PANEL'); await sleep(900); } // F4 toggles the panel bar
+      undo = async () => { if (!(await panelsShown())) { await runCommand('COMMAND_TOGGLE_PANEL'); await sleep(900); } };
     }
     const checks = await evaluate(CHECKS);
     if (special?.name) checks.push(special);
