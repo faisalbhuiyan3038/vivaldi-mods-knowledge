@@ -19,10 +19,12 @@
     zh: {
       backgroundTabOpened: "新的后台标签页已打开",
       undo: "撤销",
+      dismiss: "关闭",
     },
     en: {
       backgroundTabOpened: "New background tab opened",
       undo: "Undo",
+      dismiss: "Dismiss",
     },
   };
 
@@ -39,6 +41,7 @@
     error: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>`,
     warning: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
   };
+  const CLOSE_ICON = `<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 2l6 6M8 2L2 8"/></svg>`;
 
   function getLanguageKey() {
     const lang = globalThis.chrome?.i18n?.getUILanguage?.() || navigator.language || "";
@@ -232,7 +235,7 @@
     const items = container.children;
     for (let i = items.length - 1; i >= 0; i--) {
       const el = items[i];
-      if (el._vmodToastId === id) return el;
+      if (el._vmodToastId === id && !el._vmodDismissed) return el; // one on its way out is never reused
     }
     return null;
   }
@@ -253,6 +256,8 @@
   }
 
   function dismiss(el) {
+    if (!el || el._vmodDismissed) return;
+    el._vmodDismissed = true;
     clearTimeout(timeouts.get(el));
     timeouts.delete(el);
     el.style.animation = "vmod-toast-exit 0.2s ease-in forwards";
@@ -308,7 +313,13 @@
         ${description || descriptionHtml ? `<div class="vmod-toast-description">${descriptionHtml || escapeHtml(description)}</div>` : ""}
       </div>
       ${button ? `<button class="vmod-toast-action FormButton" type="button">${escapeHtml(button.text || "")}</button>` : ""}
+      <button class="vmod-toast-close" type="button" title="${t("dismiss")}" aria-label="${t("dismiss")}">${CLOSE_ICON}</button>
     `;
+
+    toast.querySelector(".vmod-toast-close").addEventListener("click", (e) => {
+      e.stopPropagation(); // not a click on the toast: no click action, no copy
+      dismiss(toast);
+    });
 
     if (button) {
       toast.querySelector(".vmod-toast-action").addEventListener("click", (e) => {
@@ -359,6 +370,7 @@
       clearTimeout(timeouts.get(toast));
     });
     toast.addEventListener("mouseleave", () => {
+      if (toast._vmodDismissed) return;
       startTimer(toast);
     });
 

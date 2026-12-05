@@ -48,6 +48,21 @@ try {
   await ev(`__vt.show('click', { onClick: () => __vt.hits.push('click') }); __vt.click.click()`);
   await sleep(500);
   ok('click action runs and closes', await ev(`__vt.hits.includes('click') && !__vt.click.isConnected`));
+  // Dismiss (x): closes without running the toast's click action, stays inside the toast, faint until pointed at.
+  await ev(`__vt.show('close', { onClick: () => __vt.hits.push('close-click') })`);
+  await sleep(400);
+  const x = await ev(`(() => { const b = __vt.close.querySelector('.vmod-toast-close'), r = b.getBoundingClientRect(), t = __vt.close.getBoundingClientRect();
+    return { label: b.getAttribute('aria-label'), inside: r.right <= t.right && r.top >= t.top && r.bottom <= t.bottom, opacity: +getComputedStyle(b).opacity, w: r.width }; })()`);
+  ok('every toast has a labelled x inside it', x.label === 'Dismiss' && x.inside && x.w >= 20, JSON.stringify(x));
+  ok('the x is faint at rest', x.opacity > 0 && x.opacity < 1, x.opacity);
+  await ev(`__vt.close.querySelector('.vmod-toast-close').click()`);
+  await sleep(400);
+  ok('x closes without the click action', await ev(`!__vt.close.isConnected && !__vt.hits.includes('close-click')`));
+  await ev(`__vt.first = __vt.look2 = VModToast.show('again', { id: 'again', duration: 60000 }); VModToast.dismiss(__vt.first); VModToast.dismiss(__vt.first); __vt.look2 = VModToast.show('again', { id: 'again', duration: 60000 })`);
+  await sleep(500);
+  ok('the same toast shown while the last one fades out stays up', await ev(`__vt.look2 !== __vt.first && __vt.look2.isConnected && !__vt.first.isConnected`));
+  await ev(`VModToast.dismiss(__vt.look2)`);
+
   await ev(`VModToast.dismiss(__vt.long)`);
   ok('icon for every type', await ev(`['info', 'success', 'warning', 'error'].every(type => (__vt.show('t' + type, { type, duration: 1 }), __vt['t' + type].querySelector('.vmod-toast-icon svg')))`));
   await sleep(600);

@@ -24,6 +24,7 @@ Doing it by hand or with a mod manager is covered in [docs/getting-started/js-mo
 - **Theme:** background, shadow, text and corner radius come from Vivaldi's button popup, so the toast follows light and dark themes and the theme's corner radius. The button is Vivaldi's own `FormButton`.
 - **Type:** only the icon changes color (info, success, warning, error).
 - **Size:** messages wrap up to three lines; the toast grows to fit.
+- **Dismiss:** every toast has a small × at its right edge, faint until you point at the toast. It closes the toast without running its click action. Hovering a toast also pauses its timer.
 - **Accessibility:** it doesn't animate with reduced motion or with Vivaldi's *Use Animation* off. In forced colors and high contrast it gets a visible border.
 
 ## Test
