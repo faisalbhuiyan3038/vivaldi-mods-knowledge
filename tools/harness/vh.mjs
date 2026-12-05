@@ -112,32 +112,28 @@ export async function launch({ mode = 'hidden', profile = 'sandbox', fresh = fal
     '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding',
     `--vh-mode=${mode}`]; // ignored by Vivaldi; lets status() and later launches see the mode
   // Never --enable-automation: it sets navigator.webdriver and shows the "controlled by automated software" bar.
-  if (mode === 'offscreen') args.push('--window-position=-32000,-32000');
   if (mode === 'hidden') ps('-File', join(HERE, 'vhdesk.ps1'), '-Launch', '-Exe', EXE, '-Desktop', DESKTOP,
     '-ArgLine', args.map(a => a.includes(' ') ? a.replace(/=(.*)$/, '="$1"') : a).join(' '));
   else spawn(EXE, args, { detached: true, stdio: 'ignore' }).unref();
-  // Ready means the UI is drawn, not just that the port answers.
-  const until = Date.now() + 45000;
-  for (;;) {
-    try { if (await evaluate(`!!document.querySelector('#browser') && document.readyState === 'complete'`, 'ui', { timeout: 3000 })) break; } catch {}
-    if (Date.now() > until) throw new Error(`Vivaldi did not come up within 45s (exe: ${EXE})`);
-    await sleep(400);
-  }
-  if (mode === 'offscreen') await parkOffscreen();
+  try {
+    // Ready means the UI is drawn, not just that the port answers.
+    const until = Date.now() + 45000;
+    for (;;) {
+      try { if (await evaluate(`!!document.querySelector('#browser') && document.readyState === 'complete'`, 'ui', { timeout: 3000 })) break; } catch {}
+      if (Date.now() > until) throw new Error(`Vivaldi did not come up within 45s (exe: ${EXE})`);
+      await sleep(400);
+    }
+    if (mode === 'offscreen') parkOffscreen();
+  } catch (e) { await stop().catch(() => {}); throw e; } // never leave a half-started browser behind
   // visible mode is the user's window (e.g. signing in): they close it, no idle reaper.
   if (mode !== 'visible') spawn(process.execPath, [fileURLToPath(import.meta.url), 'reaper', String(running().pid)], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
   return status();
 }
 
-// Off-screen: beyond every monitor, so even a focus grab shows nothing. Chromium may clamp the launch position.
-async function parkOffscreen() {
-  const b = await session((await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl);
-  try {
-    const ui = (await list()).find(t => t.url.includes('window.html'));
-    const { windowId } = await b.send('Browser.getWindowForTarget', { targetId: ui.id });
-    await b.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal' } });
-    await b.send('Browser.setWindowBounds', { windowId, bounds: { left: -32000, top: -32000, width: 1400, height: 900 } });
-  } finally { b.close(); }
+// Off-screen: beyond every monitor, so even a focus grab shows nothing. Chromium and chrome.windows refuse
+// bounds mostly off-screen, so the window is moved with Win32 (vhdesk.ps1 -Park).
+function parkOffscreen() {
+  if (!+ps('-File', join(HERE, 'vhdesk.ps1'), '-Park', '-ProcessId', String(running().pid))) throw new Error('no harness window found to park off-screen');
 }
 
 // Runs detached next to a harness browser: stops it after IDLE minutes without CDP use; exits when it is gone.
