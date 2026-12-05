@@ -2,7 +2,7 @@
 // SANDBOX ONLY: it closes the window's tabs and resets Tab Shelf's storage. Usage: node test-tab-shelf.mjs
 import { page, check, finish, inject } from '../vivid-menu/test-helpers.mjs';
 
-await inject('tab-shelf/TabShelf.js');
+await inject('tab-shelf/TabShelf.js', 'mod-commands/ModCommands.js');
 
 // 1. Auto-archive: a stacked pair and a loose tab in "Home", idle for 13 h, go to the archive; a tab with
 // no clock yet (first seen now) and a pinned tab stay.
@@ -81,6 +81,99 @@ const ws = await page(async W2 => {
   return { gone, woke: !!woke, ws: woke && VividMenu.ext(woke).workspaceId };
 }, arch.W2);
 check('"Next time I open ▸ Home" reopens the tab when Home opens', ws.gone && ws.woke, ws);
+
+// 5. The toolbar menu: settings, search, remove, background reopen, a deleted workspace, Clear.
+const menu = await page(async W2 => {
+  const { cleanSlate, mk, sleep, ext } = __t;
+  await cleanSlate();
+  const at = Date.now() - 2 * 36e5;
+  const item = (name, o = {}) => ({ url: `https://${name}.test/`, title: name, workspaceId: 0, stackId: null, stackTitle: null, closedAt: at, ...o });
+  await chrome.storage.local.set({ [TabShelf.KEY]: { items: [item('alpha'), item('beta'), item('gone-ws', { workspaceId: 999 }), item('nap', { wakeAt: Date.now() + 36e5 })], lastActive: {} } });
+  const q = s => document.querySelector(s), qa = s => [...document.querySelectorAll(s)];
+  const titles = () => qa('.ts-menu .ts-title').map(n => n.textContent);
+  const r = {};
+  await TabShelf.toggleMenu();
+  await sleep(200);
+  r.open = !!q('.ts-menu:popover-open');
+  r.rows = titles();
+  r.defaults = q('.ts-switch').checked && q('.ts-hours').value === '12' && document.activeElement === q('.ts-search');
+  r.snoozeHint = qa('.ts-menu .ts-hint')[0]?.textContent || '';
+
+  const search = q('.ts-search');
+  search.value = 'alp'; search.dispatchEvent(new Event('input'));
+  await sleep(200);
+  r.filtered = titles();
+  r.filteredButtons = qa('.ts-sec > button').map(b => b.textContent);
+  search.value = ''; search.dispatchEvent(new Event('input'));
+  await sleep(200);
+
+  // × removes beta without opening it.
+  qa('.ts-row').find(n => n.textContent.includes('beta')).querySelector('.ts-del').click();
+  await sleep(300);
+  r.afterDel = { rows: titles(), stored: (await TabShelf.load()).items.map(i => i.title), tabs: (await chrome.tabs.query({})).some(t => (t.url || t.pendingUrl || '').includes('beta.test')) };
+
+  // Ctrl+click reopens alpha in the background; the menu stays open.
+  qa('.ts-row').find(n => n.textContent.includes('alpha')).querySelector('.ts-open').dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+  await sleep(800);
+  const alpha = (await chrome.tabs.query({ windowId: VividMenu.windowId })).find(t => (t.url || t.pendingUrl || '').includes('alpha.test'));
+  r.bg = { opened: !!alpha, active: alpha?.active, open: !!q('.ts-menu:popover-open'), rows: titles() };
+  // The same entry again (a stale menu in another window) doesn't open a second tab.
+  r.again = await TabShelf.restore([item('alpha')], { focus: false });
+
+  // An entry whose workspace was deleted reopens in the current one, where you can see it.
+  qa('.ts-row').find(n => n.textContent.includes('gone-ws')).querySelector('.ts-open').click();
+  await sleep(800);
+  const gone = (await chrome.tabs.query({ windowId: VividMenu.windowId })).find(t => (t.url || t.pendingUrl || '').includes('gone-ws.test'));
+  r.goneWs = { ws: gone && (await ext(gone.id)).workspaceId || 0, active: VividMenu.activeWorkspace(), focused: gone?.active, closed: !q('.ts-menu:popover-open') };
+
+  // Settings: off stops archiving; on again starts every clock from now; a shorter time too; bad input is fixed.
+  const old = await mk('https://example.org/idle');
+  await sleep(400);
+  const setIdle = async () => { const s = await TabShelf.load(); s.lastActive[(await ext(old)).ext_id] = Date.now() - 13 * 36e5; await chrome.storage.local.set({ [TabShelf.KEY]: s }); };
+  const alive = async () => (await chrome.tabs.query({})).some(t => t.id === old);
+  await TabShelf.toggleMenu(); await sleep(200);
+  const sw = q('.ts-switch'), hours = q('.ts-hours');
+  sw.click(); await sleep(300);
+  r.off = { stored: (await TabShelf.load()).settings?.autoArchive, hoursDisabled: hours.disabled };
+  await setIdle(); await TabShelf.sweep(); await sleep(300);
+  r.off.kept = await alive();
+  sw.click(); await sleep(300);
+  await setIdle(); await TabShelf.sweep(); await sleep(300);
+  r.reOn = { stored: (await TabShelf.load()).settings?.autoArchive, kept: await alive() };
+  hours.value = '0'; hours.dispatchEvent(new Event('change')); await sleep(300);
+  r.clamped = { shown: hours.value, stored: (await TabShelf.load()).settings?.hours };
+  await setIdle(); await TabShelf.sweep(); await sleep(300);
+  r.clamped.kept = await alive();
+  hours.value = ''; hours.dispatchEvent(new Event('change')); await sleep(300);
+  r.emptyReverts = hours.value;
+  // With `since` in the past again, the 1 h limit does archive it.
+  const s = await TabShelf.load(); s.settings.since = 0; await chrome.storage.local.set({ [TabShelf.KEY]: s });
+  await setIdle(); await TabShelf.sweep(); await sleep(500);
+  r.archivesAfter = !await alive();
+
+  // Clear asks first, then empties the archive but keeps the snooze.
+  await sleep(300);
+  const clear = () => qa('.ts-sec > button').find(b => /^Clear|^Remove all/.test(b.textContent));
+  clear().click(); await sleep(200);
+  r.armed = { text: clear().textContent, left: (await TabShelf.load()).items.length };
+  clear().click(); await sleep(400);
+  r.cleared = (await TabShelf.load()).items.map(i => i.title);
+  r.emptyText = titles();
+  q('.ts-menu').hidePopover();
+  return r;
+}, arch.W2);
+check('the menu opens with archived and snoozed tabs, and the defaults', menu.open && menu.rows.join() === 'nap,alpha,beta,gone-ws' && menu.defaults && /^wakes /.test(menu.snoozeHint), menu);
+check('search filters the rows and the bulk buttons follow it', menu.filtered.join() === 'alpha' && menu.filteredButtons.join() === 'Reopen 1,Remove 1', menu);
+check('× removes an entry without opening it', !menu.afterDel.rows.includes('beta') && !menu.afterDel.stored.includes('beta') && !menu.afterDel.tabs, menu.afterDel);
+check('Ctrl+click reopens in the background and keeps the menu open', menu.bg.opened && !menu.bg.active && menu.bg.open && !menu.bg.rows.includes('alpha'), menu.bg);
+check('an entry already reopened isn\'t opened twice', menu.again === 0, menu.again);
+check('a deleted workspace reopens in the current one', menu.goneWs.ws === menu.goneWs.active && menu.goneWs.focused && menu.goneWs.closed, menu.goneWs);
+check('switching archiving off keeps idle tabs open', menu.off.stored === false && menu.off.hoursDisabled && menu.off.kept, menu.off);
+check('switching it back on closes nothing at once', menu.reOn.stored === true && menu.reOn.kept, menu.reOn);
+check('0 h is clamped to 1 h, which also counts from now', menu.clamped.shown === '1' && menu.clamped.stored === 1 && menu.clamped.kept, menu.clamped);
+check('an empty time puts the saved one back', menu.emptyReverts === '1', menu.emptyReverts);
+check('the new time archives once its clock runs out', menu.archivesAfter, menu);
+check('Clear asks first, then keeps only snoozed tabs', /\?$/.test(menu.armed.text) && menu.armed.left > 1 && menu.cleared.join() === 'nap', menu);
 
 await page(async () => { await chrome.storage.local.remove(TabShelf.KEY); return 'reset'; });
 finish();
