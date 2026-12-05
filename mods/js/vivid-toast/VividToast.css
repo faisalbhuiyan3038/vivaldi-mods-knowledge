@@ -112,6 +112,53 @@
   padding: 0 12px;
 }
 
+/* Dismiss: a faint x that only comes forward when you point at it. */
+.vmod-toast-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin: 0 -6px 0 -4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radiusHalf, 4px);
+  background: none;
+  color: var(--colorFgFaded);
+  opacity: 0.55;
+  cursor: pointer;
+  transition: opacity 0.12s, background-color 0.12s;
+}
+
+.vmod-toast:hover .vmod-toast-close {
+  opacity: 0.8;
+}
+
+.vmod-toast .vmod-toast-close:hover,
+.vmod-toast .vmod-toast-close:focus-visible {
+  opacity: 1;
+  color: var(--colorFg);
+  background-color: var(--colorBgDark);
+}
+
+.vmod-toast-close:focus-visible {
+  outline: 2px solid var(--colorHighlightBg);
+  outline-offset: -2px;
+}
+
+.vmod-toast-close svg {
+  display: block;
+  width: 10px;
+  height: 10px;
+}
+
+@media (forced-colors: active) {
+  .vmod-toast-close {
+    opacity: 1;
+    color: ButtonText;
+  }
+}
+
 @media (prefers-contrast: more) {
   .vmod-toast {
     border-color: currentColor;
