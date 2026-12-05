@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- Automation-detection probe for test-harness.mjs: the common checks bot detectors run, re-run every 300 ms so
+     anything the harness does later (input, page eval, screenshots) is caught. Results are written into #out
+     (DOM, so the isolated world can read them); a check that ever fails stays failed. -->
+<meta charset="utf-8"><title>vh detect</title>
+<body style="font:14px system-ui;margin:20px">
+<button id="probe" style="font-size:24px;padding:12px 30px">probe</button>
+<input id="field" style="font-size:20px">
+<pre id="out"></pre>
+<script>
+const start = new Set(Object.getOwnPropertyNames(window));
+const bad = {}; let clicks = [];
+window.pageVar = 'page-only';
+probe.addEventListener('click', e => clicks.push(e.isTrusted));
+function run() {
+  const r = {};
+  r.webdriverFalse = navigator.webdriver === false;
+  // (No console-serialization probe for CDP's Runtime.enable: on Vivaldi 8.3 / Chromium 156 none of the known
+  // variants fire even with Runtime enabled, so it couldn't fail. The harness never enables Runtime on pages anyway.)
+  r.noDriverGlobals = !Object.getOwnPropertyNames(window).some(k => /^(cdc_|\$cdc_|__webdriver|__selenium|__playwright|__puppeteer|callPhantom|_phantom|domAutomation)/.test(k))
+    && !Object.getOwnPropertyNames(document).some(k => /^(\$cdc_|cdc_|\$wdc_)/.test(k));
+  r.noNewGlobals = Object.getOwnPropertyNames(window).filter(k => !start.has(k) && !['pageVar', 'run', 'bad', 'clicks', 'start'].includes(k)).length === 0;
+  r.notHeadlessUA = !/Headless/i.test(navigator.userAgent);
+  r.hasPlugins = navigator.plugins.length > 0;
+  r.visible = document.visibilityState === 'visible';
+  r.clicksTrusted = clicks.every(Boolean);
+  for (const [k, v] of Object.entries(r)) if (!v) bad[k] = true;
+  out.textContent = JSON.stringify({ ok: Object.keys(bad).length === 0, failed: Object.keys(bad), clicks: clicks.length, current: r }, null, 1);
+}
+run(); setInterval(run, 300);
+</script>

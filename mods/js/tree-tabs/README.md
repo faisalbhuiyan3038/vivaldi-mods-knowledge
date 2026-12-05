@@ -46,7 +46,7 @@ With the harness Vivaldi running (`node tools/harness/vh.mjs launch <fresh folde
 node mods/js/tree-tabs/test-tree-tabs.mjs
 ```
 
-That builds a parent with a child, grandchild and second child, then checks indents, collapsing (by clicking the arrow), revealing, moving a tab out and closing the parent. Then stop the harness Vivaldi (only the `remote-debugging-port=9333` processes), launch it again on the same folder, and run:
+That builds a parent with a child, grandchild and second child, then checks indents, collapsing (by clicking the arrow), revealing, moving a tab out and closing the parent. Then restart the harness Vivaldi on the same folder (`node tools/harness/vh.mjs launch <same folder> --restart`) and run:
 
 ```
 node mods/js/tree-tabs/test-tree-tabs.mjs --after-restart
