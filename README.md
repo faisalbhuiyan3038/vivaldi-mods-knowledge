@@ -40,7 +40,7 @@ _template/               copy this to start a new mod
 | [tab-overview](mods/js/tab-overview/README.md) | Full-screen tab overview: thumbnail cards grouped by stack, type to filter. Open it from a toolbar button, Quick Commands or a shortcut |
 | [tree-tabs](mods/js/tree-tabs/README.md) | Vertical tabs indent under the tab that opened them; collapse a branch; survives restarts |
 | [stack-tools](mods/js/stack-tools/README.md) | "Move to stack ▸" in the tab menu (stacks from every workspace), bookmark folder → stack, paste links → stack |
-| [extension-toggles](mods/js/extension-toggles/README.md) | Toolbar button with its own menu: a switch and Site access per extension, and Turn all off / back on |
+| [extension-toggles](mods/js/extension-toggles/README.md) | Toolbar button with its own menu: a switch and Site access per extension, and Turn all off / back on; finds the extension that breaks a site |
 | [auto-stack](mods/js/auto-stack/README.md) | One click (toolbar button or Quick Commands) stacks the workspace's loose tabs by topic with AI, or by site without |
 | [tab-shelf](mods/js/tab-shelf/README.md) | Idle tabs close into a searchable archive; "Snooze ▸" reopens a tab later, back in its workspace and stack. Toolbar menu to reopen, remove or clear, and to switch archiving off or change its time |
 | [tab-heat](mods/js/tab-heat/README.md) | Tabs fade the longer you haven't used them; hover shows how long ago |
@@ -61,6 +61,9 @@ _template/               copy this to start a new mod
 | [search-engine-selector](mods/js/search-engine-selector/README.md) | Quick search-engine picker |
 | [yandex-address-bar](mods/js/yandex-address-bar/README.md) | Domain + title address bar, Yandex style |
 | [firefox-status-panel](mods/js/firefox-status-panel/README.md) | Firefox-style link status panel |
+| [status-panel-under-cursor](mods/js/status-panel-under-cursor/README.md) | Add-on: hovered links show under the pointer |
+| [smart-throbber](mods/js/smart-throbber/README.md) | Tab icon pops when a page finishes; red ring when it fails |
+| [page-transitions](mods/js/page-transitions/README.md) | New pages rise in; Back and Forward slide in from their side |
 | [colorful-loading-bar](mods/js/colorful-loading-bar/README.md) | Animated page-load bar |
 | [monochrome-icons](mods/js/monochrome-icons/README.md) | Monochrome web panel icons |
 | [custom-lock](mods/js/custom-lock/README.md) | Password lock overlay |
@@ -84,6 +87,8 @@ _template/               copy this to start a new mod
 | [tab-hover-effects](mods/css/tab-hover-effects/README.md) | Tab hover effects |
 | [tab-switch-transition](mods/css/tab-switch-transition/README.md) | Tab switch animation |
 | [tab-separators](mods/css/tab-separators/README.md) | Edge-style lines between tabs, hidden next to the active and hovered tab |
+| [compact-tabs](mods/css/compact-tabs/README.md) | Shorter tabs, less space between them |
+| [tab-throbbers](mods/css/tab-throbbers/README.md) | Classic tab loading spinners |
 
 ### Themes
 

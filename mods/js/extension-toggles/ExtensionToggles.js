@@ -2,7 +2,7 @@
 // small menu where every extension, on or off, gets a switch (on/off everywhere) and a "Site access" button that
 // opens its Chromium details page (On click / On specific sites / On all sites).
 // "Turn all off" remembers what it switched off, so "Turn back on" restores just those.
-// Requires ModCommands (mods/js/mod-commands). Optional: VividToast (error toast).
+// Requires ModCommands (mods/js/mod-commands). Optional: VividToast (error toast), FindProblemExtension.js (its button).
 (() => {
   'use strict';
 
@@ -87,6 +87,9 @@
       el('button', { className: 'et-manage', textContent: 'Manage extensions', title: 'Open the extensions page', onclick: act(() => { menu.hidePopover(); return openTab('chrome://extensions/'); }) }));
     if (saved.length && !anyOn) head.append(el('button', { textContent: 'Turn back on', title: `Turn on the ${saved.length} you turned off`, onclick: act(turnBackOn) }));
     else if (anyOn) head.append(el('button', { textContent: 'Turn all off', onclick: act(turnAllOff) }));
+
+    if (anyOn && window.FindProblemExtension) head.append(el('button', { textContent: 'Find problem', title: 'Find the extension that breaks this site',
+      onclick: act(() => { menu.hidePopover(); return window.FindProblemExtension.start(); }) }));
 
     const rows = all.map(x => {
       const icon = (x.icons || []).find(i => i.size >= 16) || x.icons?.at(-1);

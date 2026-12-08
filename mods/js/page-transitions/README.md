@@ -1,0 +1,26 @@
+# Page Transitions
+
+WinUI 3 style page transitions: a new page rises into place, Back slides it in from the left and Forward from the right.
+
+| | |
+|---|---|
+| **Type** | JS mod |
+| **Tested on** | Vivaldi 8.3.4191.52, Windows 11 (`test-page-transitions.mjs`) |
+| **Author** | Faisal Bhuiyan |
+| **Upstream** | Port of `firefox-page-transitions` and `firefox-connected-page-transitions` |
+
+## Install
+
+1. Copy `PageTransitions.js` into the [patcher](../../../tools/patcher/README.md)'s `js/` folder.
+2. Run `python tools/patcher/vivaldi_patcher.py patch` and restart Vivaldi.
+
+## Options
+
+`STYLE` at the top of the file: `'entrance'` (default) or `'connected'`, where a snapshot of the old page also slides out.
+
+## Known issues
+
+- Switching tabs isn't animated; use [tab-switch-transition](../../css/tab-switch-transition/README.md) for that.
+- The animation starts when the navigation commits, so a slow page can finish sliding in before it has painted.
+- `connected` skips the old page when its snapshot isn't ready within 120 ms. Its snapshot step is tested on its own, not through a real navigation.
+- Does nothing with reduced motion on.

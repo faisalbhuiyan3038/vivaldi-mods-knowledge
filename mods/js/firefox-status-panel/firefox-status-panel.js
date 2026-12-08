@@ -163,7 +163,7 @@
       _hoverTimer = setTimeout(() => {
         if (e.newUrl) {
           _isHoverMode = true;
-          show(e.newUrl);
+          show(e.newUrl, ["hover"]);
         } else {
           _isHoverMode = false;
           // Restore loading state or hide
