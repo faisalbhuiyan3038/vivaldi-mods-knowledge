@@ -10,8 +10,10 @@ Twelve native Vivaldi themes: six painted from original art with see-through tab
 
 ## Install
 
-1. Get the zips: run `python tools/themes/build_themes.py` (Python 3, no packages). They land in `themes/dist/`.
-2. In Vivaldi: **Settings → Themes → Import** (the button below the theme list) and pick a zip.
+1. Get a theme's zip. Either:
+   - open the [Vivaldi Mods installer](../docs/getting-started/install-mods.md), go to its **Themes** tab and press **Download** under the theme, or
+   - run `python tools/themes/build_themes.py` (Python 3, no packages); the zips land in `themes/dist/`.
+2. In Vivaldi: **Settings → Themes → Import** (the button below the theme list) and pick the zip.
 3. Vivaldi shows a short preview; click **Install**.
 
 If your Vivaldi follows the system's light/dark mode (**Settings → Themes → Schedule**), set the new theme for the mode you're in, or turn the schedule off.

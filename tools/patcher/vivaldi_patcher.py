@@ -12,6 +12,7 @@ update to re-apply, run `unpatch` to revert.
     python vivaldi_patcher.py order      reorder / enable / disable mods
     python vivaldi_patcher.py status     show what is patched
     python vivaldi_patcher.py ui         browse and install mods in your web browser
+    python vivaldi_patcher.py list       list the repo's mods (install with patch --select a,b)
 
 Vivaldi is found on its own (installed, standalone or custom folder, on Windows,
 macOS and Linux). Use --vivaldi to point at a specific one.
@@ -568,7 +569,14 @@ def admin_hint():
     if os.name == "nt":
         return ("Close Vivaldi and try again. If Vivaldi is installed under Program Files, "
                 "run this from an Administrator terminal.")
+    if sys.platform == "darwin":
+        return (MAC_APP_MANAGEMENT_HINT + " If Vivaldi.app belongs to another user, "
+                "run the same command again with sudo in front.")
     return "Vivaldi's folder belongs to the system: run the same command again with sudo in front."
+
+
+MAC_APP_MANAGEMENT_HINT = ("macOS may block changes to apps: open System Settings > Privacy & Security > "
+                           "App Management, switch on your terminal app (Terminal or iTerm), then try again.")
 
 
 def check_legacy(ctx):

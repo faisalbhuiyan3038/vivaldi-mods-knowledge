@@ -23,6 +23,24 @@ body:
       options: [Windows, macOS, Linux, Android, Other]
     validations:
       required: true
+  - type: dropdown
+    id: install-type
+    attributes:
+      label: Vivaldi install
+      options: [Normal install, Snapshot, Standalone, Custom folder, Snap or Flatpak, Not sure]
+    validations:
+      required: true
+  - type: dropdown
+    id: how
+    attributes:
+      label: How you installed the mod
+      options:
+        - Vivaldi Mods page (the one-line installer)
+        - Patcher from the command line
+        - CSS folder (Custom UI Modifications)
+        - By hand or with a mod manager
+    validations:
+      required: true
   - type: textarea
     id: what
     attributes:
@@ -34,6 +52,12 @@ body:
     attributes:
       label: Console errors
       description: UI DevTools console output, if any (see docs/tips/inspect-vivaldi-ui.md)
+      render: text
+  - type: textarea
+    id: details
+    attributes:
+      label: Installer details
+      description: If you used the Vivaldi Mods page, press Apply, open "Details" in the result and paste it here. From the command line, paste the output of `vivaldi_patcher.py status`.
       render: text
   - type: checkboxes
     id: clean

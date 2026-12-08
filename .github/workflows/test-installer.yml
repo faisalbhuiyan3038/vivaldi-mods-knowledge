@@ -1,0 +1,115 @@
+name: Installer
+
+on:
+  push:
+    paths: [install.ps1, install.sh, 'tools/patcher/**', 'mods/**', 'themes/**', .github/workflows/test-installer.yml]
+  pull_request:
+    paths: [install.ps1, install.sh, 'tools/patcher/**', 'mods/**', 'themes/**', .github/workflows/test-installer.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Mod READMEs, Python 3.8, shell
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.8'   # the oldest Python the patcher supports
+      - name: Mod READMEs follow the pattern the installer reads
+        run: python tools/patcher/lint_mods.py
+      - name: Patcher compiles on Python 3.8
+        run: python -m py_compile tools/patcher/*.py tools/themes/build_themes.py
+      - name: Web page server (no Vivaldi)
+        run: python tools/patcher/smoke_test.py
+      - name: shellcheck install.sh
+        run: shellcheck -s sh install.sh
+
+  linux:
+    name: Linux (.deb Vivaldi)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Vivaldi from Vivaldi's apt repository
+        run: |
+          curl -fsSL https://repo.vivaldi.com/archive/linux_signing_key.pub | sudo gpg --dearmor -o /usr/share/keyrings/vivaldi.gpg
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/vivaldi.gpg] https://repo.vivaldi.com/archive/deb/ stable main" | sudo tee /etc/apt/sources.list.d/vivaldi.list
+          sudo apt-get update -q
+          sudo apt-get install -y -q vivaldi-stable
+      - name: One-line installer (this checkout, no page)
+        env:
+          VIVALDI_MODS_SOURCE: ${{ github.workspace }}
+          VIVALDI_MODS_HOME: ${{ runner.temp }}/vm
+          VIVALDI_MODS_NO_UI: '1'
+        run: |
+          sh install.sh
+          test -f "$VIVALDI_MODS_HOME/repo/tools/patcher/vivaldi_patcher.py"
+      - name: Finds Vivaldi, patches, unpatches (/opt needs root)
+        run: sudo python3 "${{ runner.temp }}/vm/repo/tools/patcher/smoke_test.py" --expect-install --roundtrip tab-shelf,diabar
+      - name: Private Python when none is installed
+        env:
+          VIVALDI_MODS_SOURCE: ${{ github.workspace }}
+          VIVALDI_MODS_HOME: ${{ runner.temp }}/vm-nopy
+          VIVALDI_MODS_NO_UI: '1'
+        run: |
+          mkdir -p "$RUNNER_TEMP/nopy"
+          for t in sh curl tar find mkdir rm mv cp sed grep head uname cat chmod touch gzip env; do
+            ln -sf "$(command -v $t)" "$RUNNER_TEMP/nopy/$t"
+          done
+          PATH="$RUNNER_TEMP/nopy" sh install.sh
+          "$VIVALDI_MODS_HOME/python/bin/python3" "$VIVALDI_MODS_HOME/repo/tools/patcher/smoke_test.py" --expect-install
+
+  macos:
+    name: macOS (Vivaldi.app)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Vivaldi
+        run: brew install --cask vivaldi
+      - name: One-line installer (this checkout, no page)
+        env:
+          VIVALDI_MODS_SOURCE: ${{ github.workspace }}
+          VIVALDI_MODS_HOME: ${{ runner.temp }}/vm
+          VIVALDI_MODS_NO_UI: '1'
+        run: |
+          sh install.sh
+          test -f "$VIVALDI_MODS_HOME/repo/tools/patcher/vivaldi_patcher.py"
+      - name: Finds Vivaldi, patches, unpatches
+        run: python3 "${{ runner.temp }}/vm/repo/tools/patcher/smoke_test.py" --expect-install --roundtrip tab-shelf,diabar
+
+  windows:
+    name: Windows (Windows PowerShell 5.1)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Vivaldi
+        run: choco install vivaldi -y --no-progress
+      - name: One-line installer, run the way irm | iex runs it, with the private Python
+        shell: powershell
+        env:
+          VIVALDI_MODS_SOURCE: ${{ github.workspace }}
+          VIVALDI_MODS_HOME: ${{ runner.temp }}\vm
+          VIVALDI_MODS_NO_UI: '1'
+          VIVALDI_MODS_PRIVATE_PYTHON: '1'
+        run: |
+          Get-Content -Raw install.ps1 | Invoke-Expression
+          if (-not (Test-Path "$env:VIVALDI_MODS_HOME\repo\tools\patcher\vivaldi_patcher.py")) { throw 'project not set up' }
+          if (-not (Test-Path "$env:VIVALDI_MODS_HOME\python\python.exe")) { throw 'private Python not downloaded' }
+      - name: Finds Vivaldi, patches, unpatches (embeddable Python)
+        shell: powershell
+        run: |
+          & "${{ runner.temp }}\vm\python\python.exe" "${{ runner.temp }}\vm\repo\tools\patcher\smoke_test.py" --expect-install --roundtrip tab-shelf,diabar
+          if ($LASTEXITCODE -ne 0) { throw "smoke test failed ($LASTEXITCODE)" }
+      - name: One-line installer with the installed Python
+        shell: powershell
+        env:
+          VIVALDI_MODS_SOURCE: ${{ github.workspace }}
+          VIVALDI_MODS_HOME: ${{ runner.temp }}\vm2
+          VIVALDI_MODS_NO_UI: '1'
+        run: |
+          Get-Content -Raw install.ps1 | Invoke-Expression
+          if (-not (Test-Path "$env:VIVALDI_MODS_HOME\repo\tools\patcher\vivaldi_patcher.py")) { throw 'project not set up' }
+          if (Test-Path "$env:VIVALDI_MODS_HOME\python") { throw 'downloaded Python although one is installed' }

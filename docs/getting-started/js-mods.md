@@ -2,11 +2,22 @@
 
 JS mods run inside Vivaldi's UI by being referenced from `window.html` in the install folder. **Every Vivaldi update replaces that folder**, so JS mods have to be re-applied after updates.
 
-## Option 1: the repo's patcher (recommended)
+## Option 1: the installer (recommended)
 
-[`tools/patcher`](../../tools/patcher/README.md) is a single Python script with no dependencies. It bundles your chosen CSS/JS into Vivaldi, controls load order, isolates errors per mod, and fully reverts with `unpatch`. Run it once after each update.
+The [Vivaldi Mods installer](install-mods.md) is one line to paste. It opens a page where you switch mods on, adds the libraries they need, and tells you when an update has switched them off. It works on Windows, macOS and Linux.
 
-## Option 2: a mod manager
+## Option 2: the patcher from the command line
+
+The installer runs [`tools/patcher`](../../tools/patcher/README.md), a Python script with no dependencies, and you can run it yourself. It bundles your chosen CSS/JS into Vivaldi, controls load order, isolates errors per mod, and fully reverts with `unpatch`:
+
+```
+python tools/patcher/vivaldi_patcher.py patch --select tab-shelf,tab-heat
+python tools/patcher/vivaldi_patcher.py unpatch
+```
+
+Run `patch` again after each Vivaldi update.
+
+## Option 3: a mod manager
 
 | Platform | Tool |
 |---|---|
@@ -15,9 +26,12 @@ JS mods run inside Vivaldi's UI by being referenced from `window.html` in the in
 | macOS | [upviv patch script](https://github.com/PaRr0tBoY/Vivaldi-Mods/blob/8a1e9f8a63f195f67f27ab2e5b86c4aff0081096/macOS_Patch_Scripts/upviv), as a reference |
 | Any | [Patching Vivaldi with batch scripts](https://forum.vivaldi.net/topic/10592/patching-vivaldi-with-batch-scripts/21?page=2) (forum thread) |
 
-## Option 3: by hand
+## Option 4: by hand
 
-1. Go to `<Vivaldi>/Application/<version>/resources/vivaldi/`. On Windows that's usually `%LOCALAPPDATA%\Vivaldi\Application\<version>\resources\vivaldi\`.
+1. Go to Vivaldi's UI folder:
+   - Windows: `%LOCALAPPDATA%\Vivaldi\Application\<version>\resources\vivaldi\`
+   - macOS: `/Applications/Vivaldi.app/Contents/Frameworks/Vivaldi Framework.framework/Versions/<version>/Resources/vivaldi/`
+   - Linux: `/opt/vivaldi/resources/vivaldi/`
 2. **Back up `window.html`.**
 3. Create a `custom-js/` folder there and copy your mods into it.
 4. Before `</body>` in `window.html`, add one line per mod:
@@ -26,4 +40,4 @@ JS mods run inside Vivaldi's UI by being referenced from `window.html` in the in
    ```
 5. Restart Vivaldi.
 
-If a mod needs a library (VividAI, VividToast, …), load the library first.
+If a mod needs a library (its README lists it under **Requires**), load the library first.
