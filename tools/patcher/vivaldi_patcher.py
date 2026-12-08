@@ -11,6 +11,10 @@ update to re-apply, run `unpatch` to revert.
     python vivaldi_patcher.py unpatch    revert to stock
     python vivaldi_patcher.py order      reorder / enable / disable mods
     python vivaldi_patcher.py status     show what is patched
+    python vivaldi_patcher.py ui         browse and install mods in your web browser
+
+Vivaldi is found on its own (installed, standalone or custom folder, on Windows,
+macOS and Linux). Use --vivaldi to point at a specific one.
 
 If <mods dir>/picture-in-picture/picture-in-picture.js exists, `patch` also
 replaces Vivaldi's own components/picture-in-picture/picture-in-picture.js with
@@ -18,8 +22,9 @@ it (original kept as a .vmp-orig backup). Remove the file to go back to stock.
 """
 
 # ============================ USER CONFIG ===================================
-# Full path to vivaldi.exe on this machine.
-VIVALDI_EXE = r"C:\Users\YOUR_NAME\AppData\Local\Vivaldi\Application\vivaldi.exe"
+# Vivaldi to patch: vivaldi.exe, its Application folder, a standalone folder,
+# Vivaldi.app or /opt/vivaldi. None = find it automatically.
+VIVALDI_EXE = None
 
 # Folder containing the `css` and `js` mod folders. None = next to this script.
 MODS_DIR = None
@@ -33,13 +38,18 @@ INIT_DELAY_MS = 60
 # ============================================================================
 
 import argparse
+import json
 import os
 import re
-import subprocess
+import shutil
 import sys
 from pathlib import Path
 
-VERSION_RE = re.compile(r"^\d+(\.\d+){3}$")
+# The embeddable Python on Windows doesn't put the script's folder on sys.path.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import locate  # noqa: E402
+from catalog import Catalog, parse_selection  # noqa: E402
 
 BUNDLE_CSS = "vivaldi-mods.css"
 BUNDLE_JS = "vivaldi-mods.js"
@@ -104,16 +114,12 @@ def ask(prompt):
         return ""
 
 
-def version_key(name):
-    return tuple(int(p) for p in name.split("."))
-
-
 # ---------------------------------------------------------------- discovery
 
 class Target:
-    def __init__(self, version_dir):
-        self.version = version_dir.name
-        self.resources = version_dir / "resources" / "vivaldi"
+    def __init__(self, resources, version):
+        self.version = version
+        self.resources = Path(resources)
         self.window_html = self.resources / "window.html"
         self.bundle_js = self.resources / "bundle.js"
         self.pip_js = self.resources / "components" / PIP_DIR / PIP_JS
@@ -153,28 +159,25 @@ class Target:
         return "replaced (differs from mod file, re-patch to update)"
 
 
-def find_targets(app_dir):
-    if not app_dir.is_dir():
-        raise PatchError(f"Vivaldi Application folder not found: {app_dir}\n"
-                         f"  Set VIVALDI_EXE at the top of this script or pass --vivaldi.")
-    targets = [Target(d) for d in app_dir.iterdir()
-               if d.is_dir() and VERSION_RE.match(d.name)]
-    targets = [t for t in targets if t.window_html.is_file()]
-    targets.sort(key=lambda t: version_key(t.version), reverse=True)
+def find_targets(location):
+    if location is None:
+        raise PatchError("Vivaldi not found. Pass --vivaldi with the path to vivaldi.exe, "
+                         "its folder, Vivaldi.app or /opt/vivaldi.")
+    targets = [Target(res, ver) for res, ver in locate.resource_dirs(location)]
     if not targets:
-        raise PatchError(f"No Vivaldi version folders (e.g. 7.5.2.3) with "
-                         f"resources\\vivaldi\\window.html found in {app_dir}")
+        reason = locate.unsupported_reason(location)
+        raise PatchError(reason or f"No Vivaldi UI folder (resources/vivaldi/window.html) found in {location}")
     return targets
 
 
-def choose_target(targets, wanted_version, action):
+def choose_target(targets, wanted_version, action, assume_yes=False):
     if wanted_version:
         for t in targets:
             if t.version == wanted_version:
                 return t
         raise PatchError(f"Version {wanted_version} not found. Available: "
                          + ", ".join(t.version for t in targets))
-    if len(targets) == 1:
+    if len(targets) == 1 or assume_yes:
         return targets[0]
 
     info(f"\nMultiple Vivaldi versions found (an update is probably pending). Which one to {action}?")
@@ -398,7 +401,7 @@ def apply_pip(target, mod_file):
 # ---------------------------------------------------------------- actions
 
 def do_patch(ctx):
-    target = choose_target(find_targets(ctx.app_dir), ctx.version, "patch")
+    target = choose_target(find_targets(ctx.location), ctx.version, "patch", ctx.assume_yes)
     css, js = load_mods(ctx.mods_dir)
     css_files, js_files = css.enabled(), js.enabled()
     pip_file = ctx.pip_file if ctx.pip_file.is_file() else None
@@ -432,12 +435,13 @@ def do_patch(ctx):
         warn("window.html also contains the old Rust interceptor hook (inject_bundle.js). "
              "Mods may load twice. Run `interceptor unpatch` to remove it.")
     info(f"\nDone. {len(css_files)} CSS + {len(js_files)} JS mods applied to {target.version}.")
-    if vivaldi_running():
+    if vivaldi_running(ctx):
         info("Vivaldi is running: restart it to see the changes.")
+    return {"version": target.version, "css": len(css_files), "js": len(js_files)}
 
 
 def do_unpatch(ctx):
-    target = choose_target(find_targets(ctx.app_dir), ctx.version, "unpatch")
+    target = choose_target(find_targets(ctx.location), ctx.version, "unpatch", ctx.assume_yes)
     info(f"\nUnpatching Vivaldi {target.version}")
 
     html_path = target.window_html
@@ -467,7 +471,7 @@ def do_unpatch(ctx):
     apply_stretch_tabs(target, enable=False)
     apply_pip(target, None)
     info(f"\nDone. Vivaldi {target.version} is back to stock.")
-    if vivaldi_running():
+    if vivaldi_running(ctx):
         info("Vivaldi is running: restart it to see the changes.")
 
 
@@ -482,12 +486,12 @@ def print_mod_lists(css, js, indent=""):
 
 
 def do_status(ctx):
-    info(f"vivaldi.exe : {ctx.vivaldi_exe}")
+    info(f"Vivaldi     : {ctx.location}")
     info(f"Mods folder : {ctx.mods_dir}")
     info(f"Stretch tabs: {'enabled' if ctx.stretch_tabs else 'disabled'} (config)")
     info(f"PiP mod     : {ctx.pip_file if ctx.pip_file.is_file() else '(none)'}")
     info("")
-    for t in find_targets(ctx.app_dir):
+    for t in find_targets(ctx.location):
         line = f"  {t.version}: {'PATCHED' if t.is_patched() else 'not patched'}"
         line += f", stretch tabs {t.stretch_tabs_state()}"
         line += f", PiP {t.pip_state(ctx.pip_file)}"
@@ -556,15 +560,15 @@ def edit_order(mods, label):
 
 # ---------------------------------------------------------------- environment checks
 
-def vivaldi_running():
-    if os.name != "nt":
-        return False
-    try:
-        out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq vivaldi.exe", "/NH"],
-                             capture_output=True, text=True, timeout=10).stdout
-        return "vivaldi.exe" in out.lower()
-    except (OSError, subprocess.SubprocessError):
-        return False
+def vivaldi_running(ctx):
+    return locate.vivaldi_running(ctx.location)
+
+
+def admin_hint():
+    if os.name == "nt":
+        return ("Close Vivaldi and try again. If Vivaldi is installed under Program Files, "
+                "run this from an Administrator terminal.")
+    return "Vivaldi's folder belongs to the system: run the same command again with sudo in front."
 
 
 def check_legacy(ctx):
@@ -578,29 +582,139 @@ def check_legacy(ctx):
                  "Remove it with: interceptor uninstall-hook")
         except OSError:
             pass
-    if (ctx.app_dir / "vivaldi_real.exe").exists():
+    if ctx.location and (Path(ctx.location) / "vivaldi_real.exe").exists():
         warn("vivaldi_real.exe (old interceptor hardlink) exists. "
              "`interceptor uninstall-hook` removes it.")
+
+
+# ---------------------------------------------------------------- picking mods from the repo
+
+MANAGED_FILE = "managed.json"
+
+
+def read_managed(mods_dir):
+    try:
+        data = json.loads(read_text(Path(mods_dir) / MANAGED_FILE))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def stage_selection(catalog, selected, variants, mods_dir):
+    """Copy the chosen repo mods, plus the mods they require, into mods_dir's css/, js/ and
+    picture-in-picture/ folders. Files staged last time but no longer wanted are removed;
+    files the user put there by hand are kept (they load after the repo mods).
+    Returns the mod ids in load order."""
+    unknown = [m for m in selected if m not in catalog]
+    if unknown:
+        raise PatchError("Unknown mod(s): " + ", ".join(unknown) + ". `list` shows the names.")
+    ids = catalog.resolve(selected)
+    mods_dir = Path(mods_dir)
+
+    wanted, owner = [], {}
+    for mod_id in ids:
+        for src, slot in catalog[mod_id].files_for(variants.get(mod_id)):
+            rel = f"{PIP_DIR}/{PIP_JS}" if slot == "pip" else f"{slot}/{src.name}"
+            if rel in owner:
+                raise PatchError(f"{owner[rel]} and {mod_id} both have a file called {rel}; "
+                                 "turn one of them off.")
+            owner[rel] = mod_id
+            wanted.append((rel, src))
+    wanted_rels = {rel for rel, _ in wanted}
+
+    for rel in read_managed(mods_dir).get("files", []):
+        if rel not in wanted_rels and (mods_dir / rel).is_file():
+            (mods_dir / rel).unlink()
+    for rel, src in wanted:
+        dest = mods_dir / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dest)
+
+    mods_dir.mkdir(parents=True, exist_ok=True)
+    write_text_atomic(mods_dir / MANAGED_FILE, json.dumps({
+        "mods": ids,
+        "selected": list(selected),
+        "variants": {k: v for k, v in variants.items() if k in ids},
+        "files": sorted(wanted_rels),
+    }, indent=2) + "\n")
+
+    for folder, ext in (("css", ".css"), ("js", ".js")):
+        mods = ModList(mods_dir / folder, ext).load()
+        managed = [[rel.split("/", 1)[1], True] for rel, _ in wanted if rel.startswith(folder + "/")]
+        custom = [e for e in mods.entries if f"{folder}/{e[0]}" not in wanted_rels]
+        mods.entries = managed + custom
+        mods.save()
+    return ids
+
+
+def do_list(ctx):
+    catalog = Catalog()
+    for kind in ("js", "css"):
+        info(f"\n{kind.upper()} mods:")
+        for mod in catalog.mods.values():
+            if mod.kind != kind:
+                continue
+            tag = " (library)" if mod.library else ""
+            info(f"  {mod.id}{tag}: {mod.description}")
+            if mod.requires:
+                info(f"      needs {', '.join(mod.requires)}")
+            if mod.variants:
+                labels = mod.variant_labels()
+                info("      pick one with " + mod.id + ":<file>, e.g. "
+                     + f"{mod.id}:{mod.default_variant}  ({', '.join(labels.values())})")
+    info("\nInstall: python vivaldi_patcher.py patch --select tab-shelf,tab-heat")
 
 
 # ---------------------------------------------------------------- entry point
 
 class Context:
-    def __init__(self, args):
-        self.vivaldi_exe = Path(args.vivaldi or VIVALDI_EXE)
-        self.app_dir = self.vivaldi_exe.parent
-        mods = args.mods or MODS_DIR
-        self.mods_dir = Path(mods) if mods else Path(__file__).resolve().parent
+    def __init__(self, location=None, mods_dir=None, version=None, stretch_tabs=None, assume_yes=False):
+        self.location = Path(location) if location else None
+        self.mods_dir = Path(mods_dir) if mods_dir else Path(__file__).resolve().parent
         self.pip_file = self.mods_dir / PIP_DIR / PIP_JS
-        self.version = args.version
-        self.stretch_tabs = STRETCH_TABS if args.stretch_tabs is None else args.stretch_tabs
+        self.version = version
+        self.stretch_tabs = STRETCH_TABS if stretch_tabs is None else stretch_tabs
+        self.assume_yes = assume_yes
+
+
+def find_location(wanted, assume_yes=False):
+    """The Vivaldi location to work on: the one asked for, or the one found."""
+    if wanted:
+        loc = locate.resolve_location(wanted)
+        if loc is None:
+            raise PatchError(locate.unsupported_reason(wanted) or f"No Vivaldi found at {wanted}")
+        return loc
+    installs, unsupported = locate.detect()
+    if not installs:
+        msg = ("Vivaldi wasn't found. Pass --vivaldi with the path to vivaldi.exe, "
+               "its folder, Vivaldi.app or /opt/vivaldi.")
+        if unsupported:
+            msg += "\n  " + unsupported[0]["unsupported"]
+        raise PatchError(msg)
+    if len(installs) == 1 or assume_yes:
+        return Path(installs[0]["location"])
+    info("\nMore than one Vivaldi found. Which one?")
+    for i, inst in enumerate(installs, 1):
+        running = "  (running)" if inst["running"] else ""
+        info(f"  {i}. {inst['label']}: {inst['location']}{running}")
+    while True:
+        choice = ask(f"Select [1-{len(installs)}, Enter = 1, q = cancel]: ")
+        if choice == "":
+            return Path(installs[0]["location"])
+        if choice.lower() == "q":
+            raise PatchError("Cancelled.")
+        if choice.isdigit() and 1 <= int(choice) <= len(installs):
+            return Path(installs[int(choice) - 1]["location"])
+        info("  Invalid choice.")
 
 
 def menu(ctx):
     actions = {"1": do_patch, "2": do_unpatch, "3": do_order, "4": do_status}
     while True:
         info("\n=== Vivaldi mod patcher ===")
+        info(f"Vivaldi: {ctx.location}")
         info("  1. Patch\n  2. Unpatch\n  3. Reorder / toggle mods\n  4. Status\n  q. Quit")
+        info("  (To pick mods with a mouse instead, run: python vivaldi_patcher.py ui)")
         choice = ask("> ").lower()
         if choice in ("q", ""):
             return
@@ -617,30 +731,69 @@ def run(action, ctx):
         print(f"\nError: {e}")
     except PermissionError as e:
         print(f"\nPermission denied: {e.filename or e}")
-        print("Close Vivaldi, or run this script from an Administrator terminal "
-              "if Vivaldi is installed under Program Files.")
+        print(admin_hint())
     return 1
 
 
-def main():
+def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
     parser = argparse.ArgumentParser(description="One-shot Vivaldi mod patcher.")
-    parser.add_argument("command", nargs="?", choices=["patch", "unpatch", "order", "status"],
-                        help="omit for the interactive menu")
-    parser.add_argument("--vivaldi", help="path to vivaldi.exe (overrides VIVALDI_EXE)")
+    parser.add_argument("command", nargs="?",
+                        choices=["patch", "unpatch", "order", "status", "list", "ui"],
+                        help="omit for the interactive menu; `ui` opens the mod browser")
+    parser.add_argument("--vivaldi", "--install", dest="vivaldi",
+                        help="Vivaldi to patch: vivaldi.exe, its folder, a standalone folder, "
+                             "Vivaldi.app or /opt/vivaldi (default: found automatically)")
     parser.add_argument("--mods", help="folder containing css/, js/ and picture-in-picture/ (overrides MODS_DIR)")
     parser.add_argument("--version", help="Vivaldi version folder to use, e.g. 7.5.2.3")
+    parser.add_argument("--select", help="with patch: install these repo mods (and what they need) "
+                                         "into the mods folder first, e.g. tab-shelf,tab-throbbers:TabThrobberChrome.css")
+    parser.add_argument("-y", "--yes", action="store_true",
+                        help="never ask: use the newest version and the first Vivaldi found")
+    parser.add_argument("--log", help=argparse.SUPPRESS)
+    parser.add_argument("--no-browser", action="store_true", help="with ui: print the address, don't open it")
     stretch = parser.add_mutually_exclusive_group()
     stretch.add_argument("--stretch-tabs", dest="stretch_tabs", action="store_true", default=None)
     stretch.add_argument("--no-stretch-tabs", dest="stretch_tabs", action="store_false")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
-    ctx = Context(args)
+    if args.log:
+        log = open(args.log, "w", encoding="utf-8", errors="replace")
+        sys.stdout = sys.stderr = log
+
+    if args.command == "ui":
+        import webui
+        return webui.serve(open_browser=not args.no_browser)
+    if args.command == "list":
+        do_list(None)
+        return 0
+
+    try:
+        location = find_location(args.vivaldi or VIVALDI_EXE, args.yes)
+    except PatchError as e:
+        print(f"Error: {e}")
+        return 1
+    ctx = Context(location, args.mods or MODS_DIR, args.version, args.stretch_tabs, args.yes)
+
     if args.command is None:
         check_legacy(ctx)
         menu(ctx)
         return 0
     if args.command in ("patch", "unpatch"):
         check_legacy(ctx)
+    if args.command == "patch" and args.select is not None:
+        ids, variants = parse_selection(args.select)
+        try:
+            staged = stage_selection(Catalog(), ids, variants, ctx.mods_dir)
+        except PatchError as e:
+            print(f"Error: {e}")
+            return 1
+        info("Selected: " + (", ".join(staged) or "(none)"))
     commands = {"patch": do_patch, "unpatch": do_unpatch, "order": do_order, "status": do_status}
     return run(commands[args.command], ctx)
 

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vivaldi Mods</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ef3939'/%3E%3Cpath d='M9 10l7 13 7-13' stroke='white' stroke-width='3.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M9 10l7 13 7-13"/></svg></span>
+    <div>
+      <h1>Vivaldi Mods</h1>
+      <p class="sub">Switch on what you like, press <b>Apply</b>, then restart Vivaldi.</p>
+    </div>
+  </div>
+  <div class="install" id="install-box">
+    <label for="install">Your Vivaldi</label>
+    <div class="install-row">
+      <select id="install"></select>
+      <span id="pill" class="pill"></span>
+    </div>
+    <button id="add-install" class="link">Not the right one? Add a Vivaldi folder</button>
+  </div>
+</header>
+
+<div id="banners" class="banners" aria-live="polite"></div>
+
+<nav class="tabs" role="tablist" aria-label="Sections">
+  <button role="tab" data-tab="mods" aria-selected="true">Features <span class="count" data-count="mods"></span></button>
+  <button role="tab" data-tab="css" aria-selected="false">Look tweaks <span class="count" data-count="css"></span></button>
+  <button role="tab" data-tab="themes" aria-selected="false">Themes</button>
+  <button role="tab" data-tab="more" aria-selected="false">More</button>
+</nav>
+
+<div class="toolbar" id="toolbar">
+  <div class="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+    <input id="search" type="search" placeholder="Search everything…" autocomplete="off" aria-label="Search mods">
+  </div>
+  <label class="check"><input type="checkbox" id="only-on"> Only show what's on</label>
+</div>
+
+<main id="view" class="view"><div class="loading">Loading…</div></main>
+
+<footer class="foot">
+  <button id="remove-all" class="danger-link">Remove all mods from this Vivaldi</button>
+  <span class="sep"></span>
+  <a id="repo-link" target="_blank" rel="noopener">Project page</a>
+  <span id="ref" class="muted"></span>
+  <button id="quit" class="link">Close this page</button>
+</footer>
+
+<div id="bar" class="bar" hidden>
+  <div class="bar-inner">
+    <span id="bar-text"></span>
+    <button id="discard" class="ghost">Undo changes</button>
+    <button id="apply" class="primary">Apply</button>
+  </div>
+</div>
+
+<dialog id="drawer" class="drawer" aria-labelledby="drawer-title">
+  <div class="drawer-head">
+    <h2 id="drawer-title"></h2>
+    <div id="drawer-actions"></div>
+    <button class="icon-btn" data-close aria-label="Close">✕</button>
+  </div>
+  <div id="drawer-extra"></div>
+  <article id="drawer-body" class="md"></article>
+</dialog>
+
+<dialog id="add-dialog" class="modal" aria-labelledby="add-title">
+  <form method="dialog" id="add-form">
+    <h2 id="add-title">Add a Vivaldi folder</h2>
+    <p>Use this for a standalone Vivaldi or one installed somewhere unusual. Paste the folder that holds Vivaldi, or the path of the program itself.</p>
+    <p class="muted" id="add-examples"></p>
+    <input id="add-path" type="text" placeholder="Paste a folder path" required spellcheck="false">
+    <p class="error" id="add-error" hidden></p>
+    <div class="actions">
+      <button value="cancel" class="ghost" formnovalidate>Cancel</button>
+      <button id="add-ok" class="primary" value="ok">Add</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="result" class="modal" aria-labelledby="result-title">
+  <h2 id="result-title"></h2>
+  <div id="result-body"></div>
+  <details id="result-log-box"><summary>Details</summary><pre id="result-log"></pre></details>
+  <div class="actions"><button class="primary" data-close>OK</button></div>
+</dialog>
+
+<div id="busy" class="busy" hidden><div class="busy-card"><div class="spinner"></div><p id="busy-text">Applying…</p></div></div>
+
+<script src="markdown.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
