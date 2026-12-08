@@ -1,0 +1,1025 @@
+ ▐▛███▛█   Claude Code v2.1.339
+▝▜██████▀  Opus 5.5 · Claude Pro
+ ▝▝   ▝▝   E:\Programming\vivaldi-mods-knowledge
+
+
+❯ When people come to this repo, I want people who are non-technical to easily  
+  be able to make use of this repo. What is the best way to do that?            
+
+  Searched for 2 patterns, read 4 files, ran 4 shell commands (ctrl+o to expand)
+
+● The main obstacles for a non-technical user are the themes (the zips aren't in
+  the repo), the JS mods (clone, Python, hardcoded path, load order), the CSS
+  download, and a README full of developer terms. I'm asking you one choice that
+  changes the plan before I write it up. · summary
+
+● Answered Claude's questions:
+  ⎿  · For JS mods (the hardest part for non-technical users), how far should 
+     the installer go? Today it needs Python, a manual path edit in 
+     vivaldi_patcher.py, and copying files plus their 'Requires' libraries by 
+     hand. → I like the idea of the exe, but it can't be an exe. Goal is to make
+     the patcher work in linux and macos too. Python does that. The python 
+     patcher works great, only issue is its not great for non technical user.
+
+● The patcher stays in Python so it runs on Linux and macOS, and I'll check how
+  it locates Vivaldi's folders, since that is what has to change per OS. 
+  · summary
+
+  Read 1 file (ctrl+o to expand)
+
+● Updated plan
+  ⎿  /plan to preview
+  ⎿  Rejected Claude's plan:
+     ╭─────────────────────────────────────────────────────────────────────────╮
+     │ Make the repo usable by non-technical people                            │
+     │                                                                         │
+     │ Context                                                                 │
+     │                                                                         │
+     │ Today every path into the repo assumes a developer:                     │
+     │ - Themes: you must run python tools/themes/build_themes.py              │
+     │   (themes/dist/ is gitignored), so nothing can be downloaded            │
+     │   ready-made.                                                           │
+     │ - JS mods: you must clone, install Python, edit VIVALDI_EXE (hardcoded  │
+     │   C:\Users\YOUR_NAME\..., tools/patcher/vivaldi_patcher.py:22), copy    │
+     │   files into tools/patcher/js/, read each README's Requires line and    │
+     │   copy those libraries too, and know libraries load first.              │
+     │ - The patcher only understands the Windows layout                       │
+     │   (<App>\<version>\resources\vivaldi, find_targets at                   │
+     │   vivaldi_patcher.py:156), and its permission advice is Windows-only    │
+     │   (run, line 612).                                                      │
+     │ - The README opens with jargon and a folder layout.                     │
+     │                                                                         │
+     │ Goal: someone who has never used a terminal can download one thing,     │
+     │ double-click, tick the mods they want, and be done, on Windows, macOS   │
+     │ and Linux. The patcher stays Python (user's decision: it must stay      │
+     │ cross-platform, no exe).                                                │
+     │                                                                         │
+     │ Approach                                                                │
+     │                                                                         │
+     │ 1. Patcher: cross-platform and self-configuring                         │
+     │ (tools/patcher/vivaldi_patcher.py)                                      │
+     │                                                                         │
+     │ - Auto-detect Vivaldi; VIVALDI_EXE defaults to None, and --vivaldi      │
+     │   still overrides.                                                      │
+     │   - Windows:                                                            │
+     │     %LOCALAPPDATA%\Vivaldi\Application\<ver>\resources\vivaldi, then    │
+     │     Program Files.                                                      │
+     │   - macOS: /Applications/Vivaldi.app/Contents/Frameworks/Vivaldi        │
+     │     Framework.framework/Versions/<ver>/Resources/vivaldi (plus          │
+     │     ~/Applications).                                                    │
+     │   - Linux: /opt/vivaldi/resources/vivaldi and /opt/vivaldi-snapshot/... │
+     │     (no version folder there, so the version is read from the vivaldi   │
+     │     --version output or the folder name).                               │
+     │   - If several installs are found, ask which one (reuse the             │
+     │     choose_target prompt style).                                        │
+     │   - Snap and Flatpak are read-only: say clearly they are unsupported    │
+     │     and point to the .deb/.rpm.                                         │
+     │ - Refactor Target so it takes a resolved resources dir plus a version   │
+     │   label, instead of assuming version_dir/resources/vivaldi. Keep        │
+     │   .vmp-orig backups, markers and the bundle logic unchanged.            │
+     │ - Make vivaldi_running() and the permission-error advice OS-aware       │
+     │   (Admin on Windows, sudo on macOS/Linux).                              │
+     │ - Built-in mod picker, new menu item 1, "Choose mods":                  │
+     │   - Reads a new mods/catalog.json and shows a numbered list with        │
+     │     one-line descriptions, grouped into JS and CSS. Toggle with         │
+     │     numbers, Enter to apply.                                            │
+     │   - Adds required libraries on its own and tells the user ("Tab Shelf   │
+     │     needs VividMenu, added").                                           │
+     │   - Copies the files from mods/ into the patcher's css/ and js/ folders │
+     │     and writes order.txt with libraries first (reuse ModList /          │
+     │     load_mods). It never touches files the user added by hand.          │
+     │   - Then offers "Apply now?", which runs do_patch.                      │
+     │ - Plain-language main menu: 1. Choose mods  2. Apply / re-apply after a │
+     │   Vivaldi update  3. Remove all mods (back to normal)  4. Status  5.    │
+     │   Advanced (order).                                                     │
+     │ - Non-interactive flags for CI and power users: --select                │
+     │   diabar,tab-shelf, --yes.                                              │
+     │                                                                         │
+     │ 2. mods/catalog.json (new, single source of mod metadata)               │
+     │                                                                         │
+     │ - One entry per mod: id, name, kind (js/css/library), description (from │
+     │   the README catalog row), files, requires, optional and readme.        │
+     │ - tools/catalog/check_catalog.py (new): fails if a folder under mods/js │
+     │   or mods/css is missing from the catalog, a listed file doesn't        │
+     │   exist, or a requires id is unknown. archived/ is excluded. Add it to  │
+     │   the PR checklist in CONTRIBUTING.md and _template/README.md.          │
+     │                                                                         │
+     │ 3. Double-click launchers (tools/patcher/launchers/)                    │
+     │                                                                         │
+     │ - Windows Install Vivaldi Mods.bat:                                     │
+     │   - Finds py -3 or python; if neither, offers winget install            │
+     │     Python.Python.3.12, else opens python.org.                          │
+     │   - If Vivaldi is under Program Files, relaunches itself elevated.      │
+     │   - Runs the patcher menu.                                              │
+     │ - macOS Install Vivaldi Mods.command: uses python3; if it's missing,    │
+     │   macOS shows the Command Line Tools prompt and the script explains it. │
+     │   Runs with sudo only when needed (the app bundle is usually            │
+     │   root-owned).                                                          │
+     │ - Linux install-vivaldi-mods.sh: python3 is always present; re-runs     │
+     │   itself with sudo for /opt.                                            │
+     │ - All three keep the window open at the end ("Press Enter to close").   │
+     │                                                                         │
+     │ 4. GitHub Releases (.github/workflows/release.yml, new)                 │
+     │                                                                         │
+     │ - Runs on a tag v*.                                                     │
+     │ - Builds themes with build_themes.py and attaches each theme .zip.      │
+     │ - Builds Vivaldi-Mods.zip:                                              │
+     │   - contents: mods/ (minus archived), the patcher, the launchers at the │
+     │     top level, catalog.json and a short START HERE.txt.                 │
+     │   - permissions: zipped on Linux so .command and .sh keep their exec    │
+     │     bit.                                                                │
+     │ - Builds CSS-Mods.zip: every CSS mod in one folder, ready to point      │
+     │   Vivaldi at.                                                           │
+     │ - The release body links to the step-by-step guide.                     │
+     │                                                                         │
+     │ 5. Docs for people, not developers                                      │
+     │                                                                         │
+     │ - README.md: new top section, "Use it (no coding needed)", with three   │
+     │   cards linking to releases/latest:                                     │
+     │   - Themes: download, then Settings → Themes → Import.                  │
+     │   - Look tweaks (CSS): download the CSS pack, turn on the experiment,   │
+     │     pick the folder.                                                    │
+     │   - Mods: download Vivaldi-Mods.zip, double-click the file for your     │
+     │     system, tick mods.                                                  │
+     │                                                                         │
+     │   Move "Layout" and the patcher command lines down under a "For         │
+     │   developers" heading. Add the existing screenshots/thumbnails to       │
+     │   catalog rows where mods have them.                                    │
+     │ - New docs/getting-started/install-mods.md: numbered steps per OS with  │
+     │   screenshots, including:                                               │
+     │   - the expected security prompts: Windows "Windows protected your PC"  │
+     │     → More info → Run anyway; macOS right-click → Open for an           │
+     │     unidentified developer;                                             │
+     │   - "After a Vivaldi update, mods disappear: double-click the same file │
+     │     and choose 2";                                                      │
+     │   - "How to remove everything".                                         │
+     │ - Rewrite docs/getting-started/css-mods.md and js-mods.md in the same   │
+     │   plain style; JS points to the new guide first.                        │
+     │ - themes/README.md: download link first; building from source becomes a │
+     │   footnote.                                                             │
+     │ - .github/ISSUE_TEMPLATE/bug.yml: add an OS dropdown and "paste what    │
+     │   the Status screen shows".                                             │
+     │                                                                         │
+     │ Critical files                                                          │
+     │                                                                         │
+     │ - Modify: tools/patcher/vivaldi_patcher.py, tools/patcher/README.md,    │
+     │   README.md, docs/getting-started/*.md, themes/README.md,               │
+     │   CONTRIBUTING.md, _template/README.md, .github/ISSUE_TEMPLATE/bug.yml  │
+     │ - New: mods/catalog.json, tools/catalog/check_catalog.py,               │
+     │   tools/patcher/launchers/*, .github/workflows/release.yml,             │
+     │   docs/getting-started/install-mods.md                                  │
+     │                                                                         │
+     │ Risks / notes                                                           │
+     │                                                                         │
+     │ - macOS: editing files inside Vivaldi.app breaks its code signature.    │
+     │   Community scripts (upviv) do it and Vivaldi still runs, but an        │
+     │   auto-update restores stock. Document it the same way as on Windows.   │
+     │ - Testing limits: I can only test Windows locally; macOS and Linux are  │
+     │   covered by CI below.                                                  │
+     │ - Unsigned launchers trigger OS warnings; the guide shows screenshots   │
+     │   of how to proceed.                                                    │
+     │                                                                         │
+     │ Verification                                                            │
+     │                                                                         │
+     │ 1. Windows, local:                                                      │
+     │    - Run the .bat from a fresh unzip of the built release; choose Tab   │
+     │      Shelf and confirm VividMenu is added.                              │
+     │    - Apply, then check that window.html has the vivaldi-patcher markers │
+     │      and vivaldi-mods.js contains both mods, with the library first.    │
+     │    - Run Remove and confirm the files are stock again.                  │
+     │    - Load the patched build in the test harness (vivaldi_launch /       │
+     │      vivaldi_logs) and confirm the mods load without errors.            │
+     │ 2. CI matrix (ubuntu-latest, macos-latest, windows-latest): install     │
+     │    Vivaldi (.deb / brew install --cask vivaldi / installer), then run   │
+     │    patch --select tab-shelf --yes, status, unpatch --yes, and assert    │
+     │    the markers appear and disappear.                                    │
+     │ 3. check_catalog.py passes, and CI fails it when a mod folder is added  │
+     │    without a catalog entry.                                             │
+     │ 4. Tag a test release on a fork and confirm every asset downloads and   │
+     │    the theme zips import in Vivaldi.                                    │
+     ╰─────────────────────────────────────────────────────────────────────────╯
+
+● Answered Claude's questions:
+  ⎿  · After the one-line paste command (e.g. `irm …/install.ps1 | iex` on 
+     Windows, `curl -fsSL …/install.sh | sh` on macOS/Linux), where should 
+     people browse and install mods? → Local web page (Recommended)
+
+● Updated plan
+  ⎿  /plan to preview
+
+● Approved Claude's plan
+  ⎿  Plan saved to: C:\Users\islam\.claude-secondary\plans\when-people-come-to-f
+     rolicking-pond-of-4f0344fd-2c3a-4958-8bb7-60d55597bd2f.md · /plan to edit
+     Make the repo usable by non-technical people
+
+     Context
+
+     Today every path into the repo assumes a developer: you clone, install
+     Python, edit VIVALDI_EXE (hardcoded C:\Users\YOUR_NAME\...,
+     tools/patcher/vivaldi_patcher.py:22), copy mod files plus their Requires
+     libraries into tools/patcher/js/ by hand, and know libraries load first.
+     Themes need build_themes.py run first (themes/dist/ is gitignored). The
+     patcher only understands the Windows layout (find_targets,
+     vivaldi_patcher.py:156).
+
+     Goal, per the user's decisions:
+     - One line to paste in a terminal, like agent-skill installers: irm 
+       <url>/install.ps1 | iex on Windows, curl -fsSL <url>/install.sh | sh on
+       macOS/Linux.
+     - That line opens a local web page to browse mods (cards, screenshots,
+       search) and install or remove them with one click.
+     - No hand-kept catalog: mods and their dependencies are worked out from the
+       existing folder pattern and README tables.
+     - Works on Windows, macOS and Linux, including standalone and 
+       custom-location Vivaldi installs. It stays Python (cross-platform, no
+       exe).
+
+     Approach
+
+     1. One-line bootstrap (install.ps1, install.sh at the repo root)
+
+     - Small, readable scripts.
+     - Data folder: %LOCALAPPDATA%\vivaldi-mods\ or
+       ~/.local/share/vivaldi-mods/; on macOS, ~/Library/Application 
+       Support/vivaldi-mods/.
+     - Get the code: download the latest release zip from GitHub, falling back
+       to main, and unpack it to <data>/repo/, replacing the old copy. Every run
+       therefore picks up new and fixed mods.
+     - Find Python 3.8+:
+       - Windows: py -3 / python; if neither exists, download the official
+         embeddable Python zip into <data>/python/. No admin, no system change,
+         no installer.
+       - macOS: python3, used only if it really runs (the Xcode stub prompts
+         instead of running); otherwise download a standalone CPython into
+         <data>/python/.
+       - Linux: python3.
+     - Run python <data>/repo/tools/patcher/vivaldi_patcher.py ui.
+     - First run offers a "Vivaldi Mods" shortcut (Start menu / .command on the
+       Desktop / .desktop file) that does the same thing, so users never need
+       the terminal again.
+
+     2. Auto-discovery of mods (new tools/patcher/catalog.py, stdlib only)
+
+     - Folders scanned: mods/js/<id>/ and mods/css/<id>/. mods/archived/ is
+       skipped, and bundle-patches and command-chains are shown as "manual — see
+       README" links.
+     - Files: every .js and .css directly in the folder, minus README.md.
+     - Name: the README's # H1. Description: the first paragraph. Tested on: the
+       table row. Screenshot: the first ![…](…) image in the README, or else
+       screenshot.* in the folder.
+     - Dependencies: taken from the **Requires** row.
+       - Each link to ../<id>/README.md gives a mod id. Bare text such as "an
+         OpenAI-compatible endpoint" is shown as a note.
+       - Split the row on ; and on Optional:. A clause containing "optional"
+         holds optional dependencies; anything else is required.
+     - Library: any mod another mod requires is a library. Libraries are added
+       and removed automatically and appear in a collapsed "Libraries" section.
+     - Load order: topological sort (libraries first), then alphabetical. Same
+       input always gives the same order.
+     - New tools/patcher/lint_mods.py: run in CI and from CONTRIBUTING.md. It is
+       not a manifest; it only warns when a README breaks the pattern: no H1, a
+       Requires link to a missing folder, a dependency cycle.
+
+     3. Vivaldi detection, including standalone and custom installs 
+     (vivaldi_patcher.py)
+
+     - Refactor Target to take a resolved resources/vivaldi dir plus a version
+       label; markers, backups and the bundle logic stay unchanged.
+     - Sources, merged and de-duplicated:
+       a. Installs saved in <data>/config.json.
+       b. The running Vivaldi's executable path: Windows via tasklist/WMIC
+          through PowerShell, macOS/Linux via ps. This finds standalone installs
+          anywhere.
+       c. Windows registry: the Uninstall and App Paths keys (HKCU and HKLM).
+       d. Default locations: %LOCALAPPDATA%\Vivaldi\Application, Program Files,
+          /Applications and ~/Applications/Vivaldi*.app, /opt/vivaldi*.
+     - "Add a Vivaldi folder" in the UI: accepts the vivaldi.exe path, an
+       Application folder, a standalone root, a .app bundle or /opt/..., and
+       resolves each to the resources dir.
+     - Layouts:
+       - Windows <App>/<ver>/resources/vivaldi
+       - macOS …/Vivaldi Framework.framework/Versions/<ver>/Resources/vivaldi
+       - Linux <root>/resources/vivaldi; the version comes from vivaldi 
+         --version.
+     - Snap and Flatpak are reported as read-only/unsupported, with a pointer to
+       the .deb/.rpm.
+     - If an update is pending (several version folders), patch the newest and
+       show the rest.
+
+     4. Local web UI (vivaldi_patcher.py ui + 
+     tools/patcher/ui/index.html|app.js|style.css)
+
+     - Server: http.server on 127.0.0.1, random port, and a random token in the
+       URL that every API call needs. Other websites therefore can't trigger a
+       patch through localhost. It opens with webbrowser.open and shuts down
+       when the tab closes (heartbeat) or on Quit.
+     - API: GET /api/state (installs, patch status, selected mods, any "Vivaldi
+       was updated, re-apply" warning), GET /api/mods, POST /api/apply {install,
+       mods}, POST /api/remove {install}, POST /api/installs (add a custom
+       path). Screenshots are served from the repo folders.
+     - Page:
+       - Install picker at the top, with a status pill (Patched / Not patched /
+         Vivaldi updated, mods need re-applying).
+       - Search box and filter chips (JS / CSS / Themes).
+       - Mod cards: screenshot, name, description, tested-on, an "Installed"
+         toggle and a "Read more" link to the README on GitHub.
+       - Toggling a mod shows "also adds VividMenu"; turning off a library that
+         something needs is blocked, with the reason.
+       - A sticky Apply bar, a Remove all mods button, and a "Restart Vivaldi to
+         see changes" note after applying.
+       - Advanced: reorder, the stretch-tabs option.
+     - CSS mods go through the same bundle (vivaldi-mods.css), so users never
+       touch vivaldi://experiments.
+     - Themes tab: build the zips in-process (reuse
+       tools/themes/build_themes.py), serve them for download, and show the
+       3-step Import instructions; Vivaldi has no API for importing them.
+     - Selection storage: per install in config.json. The .css/.js files are
+       copied into <data>/installs/<hash>/css|js with order.txt, so the existing
+       ModList/do_patch code works as it is. Hand-added files in those folders
+       are kept and shown as "Custom".
+     - Admin rights: when the target folder isn't writable (Program Files, /opt,
+       a root-owned .app), Apply runs vivaldi_patcher.py patch --install … 
+       --yes elevated:
+       - Windows: ShellExecuteW "runas" via ctypes.
+       - macOS: osascript … with administrator privileges.
+       - Linux: pkexec, falling back to telling the user to run the sudo
+         command.
+
+       The server itself never runs as root.
+     - Existing CLI (patch/unpatch/order/status) stays for power users. Add
+       --install PATH, --select a,b and --yes.
+
+     5. Docs
+
+     - README.md: new top section, "Install mods (no coding)", with the two
+       copy-paste lines, a GIF of the web UI, and "run it again after a Vivaldi
+       update (or use the shortcut)". Developer material (Layout, CLI) moves
+       under "For developers". The catalog tables stay.
+     - New docs/getting-started/install-mods.md: per-OS steps with screenshots:
+       what the password/UAC prompt is for, how to remove everything, and what
+       to do on a Snap/Flatpak install.
+     - Shorten docs/getting-started/css-mods.md / js-mods.md: both point to the
+       installer first, with the manual steps kept below. themes/README.md
+       points to the Themes tab.
+     - CONTRIBUTING.md + _template/README.md: spell out the pattern the
+       installer relies on (H1, first-paragraph description, **Requires** links
+       with Optional:, a screenshot) and mention lint_mods.py.
+     - .github/ISSUE_TEMPLATE/bug.yml: add an OS + install-type field.
+
+     Critical files
+
+     - Modify: tools/patcher/vivaldi_patcher.py, tools/patcher/README.md,
+       README.md, docs/getting-started/*.md, themes/README.md, CONTRIBUTING.md,
+       _template/README.md, .github/ISSUE_TEMPLATE/bug.yml
+     - New: install.ps1, install.sh, tools/patcher/catalog.py,
+       tools/patcher/lint_mods.py, tools/patcher/ui/*,
+       docs/getting-started/install-mods.md,
+       .github/workflows/test-installer.yml
+     - Reuse: ModList/load_mods/do_patch/do_unpatch/choose_target in
+       vivaldi_patcher.py; tools/themes/build_themes.py
+
+     Risks / notes
+
+     - macOS: editing inside Vivaldi.app breaks its signature. Community scripts
+       do it and Vivaldi still runs; an auto-update restores stock (the same
+       "re-apply" message as on Windows).
+     - Testing limits: I can only test Windows locally; macOS and Linux are
+       covered by CI.
+     - README parsing: a few current READMEs may not fit the dependency rules.
+       lint_mods.py will list them, and I'll fix those READMEs rather than add
+       special cases.
+     - Trust: the one-liner downloads code from GitHub. The bootstrap scripts
+       stay short, and the README links to them so people can read them first.
+
+     Verification
+
+     1. catalog.py: run it on the repo and check that tab-shelf → VividMenu is
+        required and vivid-toast/ModCommands are optional, diabar → vivid-ai,
+        vivid-markdown and vivid-toast are required, and the libraries come
+        first. lint_mods.py exits clean.
+     2. Windows, local:
+        - Run install.ps1 from a local path (env override for the download URL)
+          and confirm the UI opens.
+        - Add the harness Vivaldi (a standalone install) through "Add a Vivaldi
+          folder", select Tab Shelf (VividMenu comes along) and Apply.
+        - Check the markers in window.html and the order inside vivaldi-mods.js,
+          then use vivaldi_launch + vivaldi_logs to confirm the mods load
+          without errors.
+        - Remove all mods and confirm the files are stock again.
+        - Also test with the embeddable-Python fallback by hiding py from PATH.
+     3. Security: an API call without the token returns 403.
+     4. CI matrix (ubuntu-latest, macos-latest, windows-latest): install Vivaldi
+        (.deb / brew install --cask vivaldi / installer), run
+        install.sh/install.ps1 with a --no-ui test flag, then patch --install … 
+        --select tab-shelf --yes, status, unpatch --yes, and assert the markers
+        appear and disappear.
+
+● Plan approved. First I'll save your two design decisions to memory, then read
+  the full patcher before refactoring it.
+
+  Ran 1 shell command, wrote 1 memory (ctrl+o to expand)
+
+● Next, a survey of every mod's README and files, so the catalog parser fits the
+  real data.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Some mods hold variant files or font add-ons, and some replace Vivaldi's
+  picture-in-picture script, so they don't fit the one-folder-one-mod pattern.
+  I'm reading their READMEs to see how they describe this. · summary
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● The patcher will treat a folder of several CSS files as a choice of one, read
+  Requires/Needs/Optional from the README tables, and slot picture-in-picture.js
+  into Vivaldi's PiP spot. I'm adding a Conflicts row to the Halo and Prism
+  READMEs, then checking the harness, theme builder and repo size. · summary
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● The harness runs against your real Vivaldi install, so I'll test on a copied
+  synthetic install and inject the built bundle instead. Next I'm checking
+  whether Vivaldi's resources folder records its version. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● No version file there, so on Linux I'll fall back to vivaldi --version. Your
+  real Vivaldi is already patched from tools/patcher/js/ and I won't touch it.
+  Now writing the mod-discovery module.
+
+● Write(tools\patcher\catalog.py)
+  ⎿  Wrote 312 lines to tools\patcher\catalog.py
+       1 """Discover the repo's mods from their folders and READMEs. No m
+         anifest file.
+       2 
+       3 A mod is a folder `mods/js/<id>/` or `mods/css/<id>/` with a REA
+         DME.md:
+       4 
+       5   # Name                       -> name ("(library)" at the end m
+         arks a library)
+       6   first paragraph              -> description
+       7   | **Tested on** | ... |      -> tested
+     … +305 lines (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Discovery works on all 48 mods without errors. I'll make the three README
+  fixes it pointed to: mark ModConfig as a library, and add Conflicts rows to
+  Halo and Prism.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Bash(cd "E:/Programming/vivaldi-mods-knowledge/mods/js" && sed -i '1s/^#
+      ModConfig$/# ModConfig (library)/' mod-config/README.md && sed -i 's#^|
+      \*\*Author\*\* | Fai…)
+  ⎿  # ModConfig (library)
+     | | |
+     |---|---|
+     … +8 lines (ctrl+o to expand)
+  ⎿  Updated mods\js\halo\README.md +1
+       7  | **Type** | JS mod + CSS (the CSS works on its own) |
+       8  | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (33-scenario
+          matrix, see *Testing*) |
+       9  | **Author** | Faisal Bhuiyan |
+      10 +| **Conflicts** | [prism](../prism/README.md): it restyles the 
+         +same surfaces, use one or the other |                          
+      11 
+      12  ![Halo at rest: only the page and a small pill](screenshot.png)
+      13  ![Settings with Halo](screenshot-settings.png)
+  ⎿  Updated mods\js\mod-config\README.md +1 -1
+      1 -# ModConfig                                                     
+      1 +# ModConfig (library)                                           
+      2 
+      3  Adds shared AI settings (endpoint, key, model) to Vivaldi Settin
+         gs for the AI mods. Also polyfills the file-picker APIs used for
+          import/export.
+      4 
+  ⎿  Updated mods\js\prism\README.md +1
+       8  | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (33-scenario
+          matrix, see *Testing*) |
+       9  | **Author** | Faisal Bhuiyan |
+      10  | **Upstream** | Port of the Prism look from Lumen, the Firefox
+           kit in `firefox-mods-knowledge/mods/kits/lumen` |
+      11 +| **Conflicts** | [halo](../halo/README.md): it restyles the sa
+         +me surfaces, use one or the other |                            
+      12 
+      13  ![Prism on Vivaldi](screenshot.png)
+      14 
+  ⎿  (files that changed while this command ran, by the command or by 
+     another process; a convenience view, not a review or audit of the 
+     command)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Now the italics fix in strip_md, then the Vivaldi locator.
+● Update(tools\patcher\catalog.py)
+  ⎿  Added 1 line
+      34      text = IMAGE_RE.sub("", text)
+      35      text = LINK_RE.sub(r"\1", text)
+      36      text = re.sub(r"\*\*|__|`", "", text)
+      37 +    text = re.sub(r"(?<![\w*])\*(?=\S)(.+?)(?<=\S)\*(?![\w*])",
+         + r"\1", text)                                                  
+      38      return re.sub(r"\s+", " ", text).strip()
+      39 
+      40 
+
+● Write(tools\patcher\locate.py)
+  ⎿  Wrote 317 lines to tools\patcher\locate.py
+       1 """Find Vivaldi installs (installed, standalone, custom location
+         ) on Windows, macOS and Linux.
+       2 
+       3 A *location* is the folder a user would point at: the Windows `A
+         pplication` folder,
+       4 a macOS `Vivaldi.app`, or the Linux install root (`/opt/vivaldi`
+         ). Each location holds
+       5 one or more `resources/vivaldi` folders (one per version while a
+         n update is pending).
+       6 """
+     … +311 lines (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The label is wrong: a normal install also has User Data next to Application.
+  The default-location check has to come first.
+
+● Update(tools\patcher\locate.py)
+  ⎿  Added 4 lines, removed 5 lines
+      125      loc = Path(location)
+      126      text = str(loc).lower()
+      127      kind = "Snapshot" if "snapshot" in text else "Vivaldi"
+      128 -    if IS_WIN and (loc.parent / "User Data").is_dir():        
+      129 -        return f"{kind} (standalone)"                         
+      128      if IS_WIN:
+      131 -        local = os.environ.get("LOCALAPPDATA", "").lower()    
+      132 -        pf = [os.environ.get(k, "").lower() for k in ("Program
+          -Files", "ProgramFiles(x86)")]                                 
+      133 -        if (local and text.startswith(local)) or any(x and tex
+          -t.startswith(x) for x in pf):                                 
+      129 +        defaults = {os.path.normcase(str(p)) for p in _default
+          +_paths()}                                                     
+      130 +        if os.path.normcase(str(loc)) in defaults:            
+      131              return kind
+      132 +        if (loc.parent / "User Data").is_dir():               
+      133 +            return f"{kind} (standalone)"                     
+      134          return f"{kind} (custom folder)"
+      135      return kind
+      136 
+
+● Detection works (about 0.1 s). Now the patcher refactor: location-based
+  targets, OS-aware messages, selection staging and the new CLI flags.
+
+  Ran 1 shell command · 1 failed (ctrl+o to expand)
+
+● The heredoc mangled the backslashes, so I'll use direct edits instead.
+
+● Update(tools\patcher\vivaldi_patcher.py)
+  ⎿  Added 4 lines
+      11      python vivaldi_patcher.py unpatch    revert to stock
+      12      python vivaldi_patcher.py order      reorder / enable / dis
+          able mods
+      13      python vivaldi_patcher.py status     show what is patched
+      14 +    python vivaldi_patcher.py ui         browse and install mod
+         +s in your web browser                                          
+      15 
+      16 +Vivaldi is found on its own (installed, standalone or custom fo
+         +lder, on Windows,                                              
+      17 +macOS and Linux). Use --vivaldi to point at a specific one.    
+      18 +                                                               
+      19  If <mods dir>/picture-in-picture/picture-in-picture.js exists,
+          `patch` also
+      20  replaces Vivaldi's own components/picture-in-picture/picture-in
+          -picture.js with
+      21  it (original kept as a .vmp-orig backup). Remove the file to go
+           back to stock.
+
+● Update(tools\patcher\vivaldi_patcher.py)
+  ⎿  Added 3 lines, removed 2 lines
+      22  """
+      23 
+      24  # ============================ USER CONFIG ====================
+          ===============
+      25 -# Full path to vivaldi.exe on this machine.                    
+      26 -VIVALDI_EXE = r"C:\Users\YOUR_NAME\AppData\Local\Vivaldi\Applic
+         -ation\vivaldi.exe"                                             
+      25 +# Vivaldi to patch: vivaldi.exe, its Application folder, a stan
+         +dalone folder,                                                 
+      26 +# Vivaldi.app or /opt/vivaldi. None = find it automatically.   
+      27 +VIVALDI_EXE = None                                             
+      28 
+      29  # Folder containing the `css` and `js` mod folders. None = next
+           to this script.
+      30  MODS_DIR = None
+
+● Update(tools\patcher\vivaldi_patcher.py)
+  ⎿  Added 7 lines, removed 2 lines
+      38  # =============================================================
+          ===============
+      39 
+      40  import argparse
+      41 +import json                                                    
+      42  import os
+      43  import re
+      43 -import subprocess                                              
+      44 +import shutil                                                  
+      45  import sys
+      46  from pathlib import Path
+      47 
+      47 -VERSION_RE = re.compile(r"^\d+(\.\d+){3}$")                    
+      48 +# The embeddable Python on Windows doesn't put the script's fol
+         +der on sys.path.                                               
+      49 +sys.path.insert(0, str(Path(__file__).resolve().parent))       
+      50 
+      51 +import locate  # noqa: E402                                    
+      52 +from catalog import Catalog, parse_selection  # noqa: E402     
+      53 +                                                               
+      54  BUNDLE_CSS = "vivaldi-mods.css"
+      55  BUNDLE_JS = "vivaldi-mods.js"
+      56  BACKUP_SUFFIX = ".vmp-orig"
+
+● Update(tools\patcher\vivaldi_patcher.py)
+  ⎿  Removed 4 lines
+      114          return ""
+      115 
+      116 
+      117 -def version_key(name):                                        
+      118 -    return tuple(int(p) for p in name.split("."))             
+      119 -                                                              
+      120 -                                                              
+      117  # ------------------------------------------------------------
+           ---- discovery
+      118 
+      119  class Target:
+
+● Update(tools\patcher\vivaldi_patcher.py)
+  ⎿  Added 3 lines, removed 3 lines
+      117  # ------------------------------------------------------------
+           ---- discovery
+      118 
+      119  class Target:
+      120 -    def __init__(self, version_dir):                          
+      121 -        self.version = version_dir.name                       
+      122 -        self.resources = version_dir / "resources" / "vivaldi"
+      120 +    def __init__(self, resources, version):                   
+      121 +        self.version = version                                
+      122 +        self.resources = Path(resources)                      
+      123          self.window_html = self.resources / "window.html"
+      124          self.bundle_js = self.resources / "bundle.js"
+      125          self.pip_js = self.resources / "components" / PIP_DIR
+           / PIP_JS
+
+● Update(tools\patcher\vivaldi_patcher.py)
+  ⎿  Added 8 lines, removed 11 lines
+      159          return "replaced (differs from mod file, re-patch to u
+           pdate)"
+      160 
+      161 
+      162 -def find_targets(app_dir):                                    
+      163 -    if not app_dir.is_dir():                                  
+      164 -        raise PatchError(f"Vivaldi Application folder not foun
+          -d: {app_dir}\n"                                               
+      165 -                         f"  Set VIVALDI_EXE at the top of thi
+          -s script or pass --vivaldi.")                                 
+      166 -    targets = [Target(d) for d in app_dir.iterdir()           
+      167 -               if d.is_dir() and VERSION_RE.match(d.name)]    
+      168 -    targets = [t for t in targets if t.window_html.is_file()] 
+      169 -    targets.sort(key=lambda t: version_key(t.version), reverse
+          -=True)                                                        
+      162 +def find_targets(location):                                   
+      163 +    if location is None:                                      
+      164 +        raise PatchError("Vivaldi not found. Pass --vivaldi wi
+          +th the path to vivaldi.exe, "                                 
+      165 +                         "its folder, Vivaldi.app or /opt/viva
+          +ldi.")                                                        
+      166 +    targets = [Target(res, ver) for res, ver in locate.resourc
+          +e_dirs(location)]                                             
+      167      if not targets:
+      171 -        raise PatchError(f"No Vivaldi version folders (e.g. 7.
+          -5.2.3) with "                                                 
+      172 -                         f"resources\\vivaldi\\window.html fou
+          -nd in {app_dir}")                                             
+      168 +        reason = locate.unsupported_reason(location)          
+      169 +        raise PatchError(reason or f"No Vivaldi UI folder (res
+          +ources/vivaldi/window.html) found in {location}")             
+      170      return targets
+      171 
+      172 
+      176 -def choose_target(targets, wanted_version, action):           
+      173 +def choose_target(targets, wanted_version, action, assume_yes=
+          +False):                                                       
+      174      if wanted_version:
+      175          for t in targets:
+      176              if t.version == wanted_version:
+
+● Update(tools\patcher\vivaldi_patcher.py)
+  ⎿  Added 1 line, removed 1 line
+      177                  return t
+      178          raise PatchError(f"Version {wanted_version} not found.
+            Available: "
+      179                           + ", ".join(t.version for t in target
+           s))
+      180 -    if len(targets) == 1:                                     
+      180 +    if len(targets) == 1 or assume_yes:                       
+      181          return targets[0]
+      182 
+      183      info(f"\nMultiple Vivaldi versions found (an update is pro
+           bably pending). Which one to {action}?")
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Next, the patcher's tail (environment checks, staging, CLI). I'll write it to
+  the scratchpad and splice it in.
+
+  Made 1 scratchpad edit +242, ran 2 shell commands · 1 failed (ctrl+o to expand)
+
+● Bash(cd "E:/Programming/vivaldi-mods-knowledge/tools/patcher" && python
+      --version && file vivaldi_patcher.py && python -c "
+      from pathlib import Path…)
+  ⎿  Python 3.9.13
+     vivaldi_patcher.py: HTML document, ASCII text, with CRLF line terminat
+     ors
+     … +5 lines (ctrl+o to expand)
+  ⎿  1 file changed (binary, mode only, too large, or hidden by a Read 
+     rule)
+     tools\patcher\vivaldi_patcher.py
+
+● Python here is 3.9, which is a useful check that nothing needs 3.10+. Now
+  updating the action functions.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Same backslash problem, so I'll switch to the Edit tool.
+
+  Read 1 file (ctrl+o to expand)
+
+● Update(tools\patcher\vivaldi_patcher.py)
+  ⎿  Added 1 line, removed 1 line
+      401  # ------------------------------------------------------------
+           ---- actions
+      402 
+      403  def do_patch(ctx):
+      404 -    target = choose_target(find_targets(ctx.app_dir), ctx.vers
+          -ion, "patch")                                                 
+      404 +    target = choose_target(find_targets(ctx.location), ctx.ver
+          +sion, "patch", ctx.assume_yes)                                
+      405      css, js = load_mods(ctx.mods_dir)
+      406      css_files, js_files = css.enabled(), js.enabled()
+      407      pip_file = ctx.pip_file if ctx.pip_file.is_file() else Non
+           e
+
+● Update(tools\patcher\vivaldi_patcher.py)
+  ⎿  Added 1 line, removed 1 line
+      440 
+      441 
+      442  def do_unpatch(ctx):
+      443 -    target = choose_target(find_targets(ctx.app_dir), ctx.vers
+          -ion, "unpatch")                                               
+      443 +    target = choose_target(find_targets(ctx.location), ctx.ver
+          +sion, "unpatch", ctx.assume_yes)                              
+      444      info(f"\nUnpatching Vivaldi {target.version}")
+      445 
+      446      html_path = target.window_html
+
+● Update(tools\patcher\vivaldi_patcher.py)
+  ⎿  Added 2 lines, removed 1 line
+      435          warn("window.html also contains the old Rust intercept
+           or hook (inject_bundle.js). "
+      436               "Mods may load twice. Run `interceptor unpatch` t
+           o remove it.")
+      437      info(f"\nDone. {len(css_files)} CSS + {len(js_files)} JS m
+           ods applied to {target.version}.")
+      438 -    if vivaldi_running():                                     
+      438 +    if vivaldi_running(ctx):                                  
+      439          info("Vivaldi is running: restart it to see the change
+           s.")
+      440 +    return {"version": target.version, "css": len(css_files), 
+          +"js": len(js_files)}                                          
+      441 
+      442 
+      443  def do_unpatch(ctx):
+● Update(tools\patcher\vivaldi_patcher.py)
+  ⎿  Added 1 line, removed 1 line
+      471      apply_stretch_tabs(target, enable=False)
+      472      apply_pip(target, None)
+      473      info(f"\nDone. Vivaldi {target.version} is back to stock."
+           )
+      474 -    if vivaldi_running():                                     
+      474 +    if vivaldi_running(ctx):                                  
+      475          info("Vivaldi is running: restart it to see the change
+           s.")
+      476 
+      477 
+
+● Update(tools\patcher\vivaldi_patcher.py)
+  ⎿  Added 1 line, removed 1 line
+      486 
+      487 
+      488  def do_status(ctx):
+      489 -    info(f"vivaldi.exe : {ctx.vivaldi_exe}")                  
+      489 +    info(f"Vivaldi     : {ctx.location}")                     
+      490      info(f"Mods folder : {ctx.mods_dir}")
+      491      info(f"Stretch tabs: {'enabled' if ctx.stretch_tabs else '
+           disabled'} (config)")
+      492      info(f"PiP mod     : {ctx.pip_file if ctx.pip_file.is_file
+           () else '(none)'}")
+
+● Update(tools\patcher\vivaldi_patcher.py)
+  ⎿  Added 1 line, removed 1 line
+      491      info(f"Stretch tabs: {'enabled' if ctx.stretch_tabs else '
+           disabled'} (config)")
+      492      info(f"PiP mod     : {ctx.pip_file if ctx.pip_file.is_file
+           () else '(none)'}")
+      493      info("")
+      494 -    for t in find_targets(ctx.app_dir):                       
+      494 +    for t in find_targets(ctx.location):                      
+      495          line = f"  {t.version}: {'PATCHED' if t.is_patched() e
+           lse 'not patched'}"
+      496          line += f", stretch tabs {t.stretch_tabs_state()}"
+      497          line += f", PiP {t.pip_state(ctx.pip_file)}"
+
+● Now a smoke test of the CLI against a synthetic Windows-style install in the
+  scratchpad, built from a stock copy of window.html (the .vmp-orig backup).
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The CLI now works end to end on the synthetic install, with VividMenu pulled
+  in, the Green throbber variant selected, the PiP file placed, and only the
+  newest version folder patched. Next I'm building the web UI server, which will
+  read an already-patched Vivaldi bundle to pre-select the mods you have so
+  they aren't lost. · summary
+
+● Write(tools\patcher\webui.py)
+  ⎿  Wrote 543 lines to tools\patcher\webui.py
+       1 """Local web page for browsing and installing mods. Standard lib
+         rary only.
+       2 
+       3     python vivaldi_patcher.py ui
+       4 
+       5 Listens on 127.0.0.1 at a random port. The page gets a random to
+         ken in the URL
+       6 fragment and sends it with every API call, so other websites can
+         't drive it.
+       7 The server stops when the page has been closed for a while, or o
+     … +537 lines (~23 KB) (ctrl+o to expand)
+
+● Now the front end: the page, a small markdown renderer for README details, the
+  app script and the styles.
+
+● Write(tools\patcher\ui\index.html)
+  ⎿  Wrote 100 lines to tools\patcher\ui\index.html
+       1 <!DOCTYPE html>
+       2 <html lang="en">
+       3 <head>
+       4 <meta charset="utf-8">
+       5 <meta name="viewport" content="width=device-width, initial-scale
+         =1">
+       6 <title>Vivaldi Mods</title>
+       7 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://w
+         ww.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' hei
+         ght='32' rx='8' fill='%23ef3939'/%3E%3Cpath d='M9 10l7 13 7-13' 
+     … +94 lines (~4 KB) (ctrl+o to expand)
+
+● Write(tools\patcher\ui\markdown.js)
+  ⎿  Wrote 145 lines to tools\patcher\ui\markdown.js
+       1 // Small Markdown renderer for the mod READMEs: headings, paragr
+         aphs, lists, tables,
+       2 // code, quotes, images and links. All text is escaped first, so
+          README HTML shows as text.
+       3 (function () {
+       4   'use strict';
+       5 
+       6   const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;'
+         ).replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+       7 
+     … +138 lines (ctrl+o to expand)
+
+● Write(tools\patcher\ui\app.js)
+  ⎿  Wrote 631 lines to tools\patcher\ui\app.js
+       1 (function () {
+       2   'use strict';
+       3 
+       4   const token = new URLSearchParams(location.hash.slice(1)).get(
+         't') || '';
+       5   history.replaceState(null, '', location.pathname); // keep the
+          token out of the address bar
+       6   sessionStorage.setItem('vm-token', token || sessionStorage.get
+         Item('vm-token') || '');
+       7   const TOKEN = token || sessionStorage.getItem('vm-token');
+     … +624 lines (ctrl+o to expand)
+
+● Write(tools\patcher\ui\style.css)
+  ⎿  Wrote 227 lines to tools\patcher\ui\style.css
+       1 :root {
+       2   --accent: #ef3939;
+       3   --accent-ink: #fff;
+       4   --bg: #f6f6f8;
+       5   --surface: #ffffff;
+       6   --surface-2: #f0f0f3;
+       7   --ink: #1b1b20;
+       8   --muted: #6a6a75;
+       9   --line: #e2e2e8;
+      10   --ok: #1f9d55;
+     … +217 lines (ctrl+o to expand)
+
+● Next I'll start the UI server against a scratch data folder and test the API,
+  including the token check.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● The API checks pass, and the gap I found, the tab-switch-transition variant
+  that the page would reset, is now being read from the bundle. I'm fixing that
+  next, then checking the page in the hidden harness browser. · summary
+
+● Update(tools\patcher\webui.py)
+  ⎿  Added 3 lines, removed 1 line
+      172          sel = self.store.selection(location) or {}
+      173          stage = self.store.stage_dir(location)
+      174 
+      175 -        current_ids, unknown = [], []                         
+      175 +        current_ids, unknown, current_variants = [], [], {}   
+      176          if newest.is_patched():
+      177              for name in self._bundle_files(newest):
+      178                  mod_id = index.get(name)
+      179 +                if mod_id and catalog[mod_id].variants:       
+      180 +                    current_variants.setdefault(mod_id, name) 
+      181                  if mod_id and mod_id not in current_ids:
+      182                      current_ids.append(mod_id)
+      183                  elif not mod_id and name not in unknown:
+
+● Update(tools\patcher\webui.py)
+  ⎿  Added 1 line, removed 1 line
+      210              "appliedMods": applied,
+      211              "appliedVersion": sel.get("appliedVersion"),
+      212              "needsReapply": bool(applied) and not newest.is_pa
+           tched(),
+      213 -            "current": {"mods": current_ids, "unknown": unknow
+          -n},                                                           
+      213 +            "current": {"mods": current_ids, "unknown": unknow
+          +n, "variants": current_variants},                             
+      214              "custom": custom,
+      215              "stageDir": str(stage),
+      216          }
+
+● Update(tools\patcher\ui\app.js)
+  ⎿  Added 1 line, removed 1 line
+      75      }
+      76      return {
+      77        mods: new Set(mods.filter(id => S.byId[id])),
+      78 -      variants: { ...(sel.variants || {}) },                   
+      78 +      variants: { ...(inst.current.variants || {}), ...(sel.var
+         +iants || {}) },                                                
+      79        stretchTabs: !!sel.stretchTabs,
+      80        note,
+      81      };
+
+● Update(tools\patcher\ui\app.js)
+  ⎿  Added 2 lines, removed 1 line
+      84    function baselineFor(inst) {
+      85      const sel = inst.selection || {};
+      86      const live = inst.patched ? new Set(inst.current.mods) : ne
+          w Set();
+      87 -    return { effective: live, variants: { ...(sel.variants || {
+         -}) }, stretchTabs: inst.patched && !!sel.stretchTabs };        
+      87 +    // What Vivaldi runs now comes from its bundle, not from wh
+         +at was saved here.                                             
+      88 +    return { effective: live, variants: { ...(sel.variants || {
+         +}), ...(inst.current.variants || {}) }, stretchTabs: inst.patch
+         +ed && !!sel.stretchTabs };                                     
+      89    }
+      90 
+      91    function variantOf(mod, variants) {
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Background command "Start the web UI server in background" completed (exit
+  code 0)
+
+  Searched for 1 pattern, called vivaldi 2 times (ctrl+o to expand)
+
+∷ Interrupted · What should Claude do instead?
+
+❯ You lost internet access. Continue from where you got cut off.                
+
+● Background shell command didn't finish before the previous session ended
+
+❯ You lost internet access. Continue from where you got cut off.                
+
+∷ Interrupted · What should Claude do instead?
+❯ You lost internet access. Continue from where you got cut off.                
+
+❯ You lost internet access. Continue from where you got cut off.                
+
+❯ /remote-control 
+
+∷ Remote Control disconnected — Session creation failed — see debug log 
+  — run /remote-control to reconnect
+
+❯ claude doctor                                                                 
+  ⎿  3 skills available
+
+❯ /remote-control 
+
+❯ You lost internet access. Continue from where you got cut off.                
+
+❯ Continue                                                                      
+
+❯ You lost internet access. Continue from where you got cut off.                

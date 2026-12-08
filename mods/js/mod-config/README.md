@@ -1,4 +1,4 @@
-# ModConfig
+# ModConfig (library)
 
 Adds shared AI settings (endpoint, key, model) to Vivaldi Settings for the AI mods. Also polyfills the file-picker APIs used for import/export.
 

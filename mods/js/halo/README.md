@@ -7,6 +7,7 @@ The browser frame steps back: tabs and the address bar fold into a floating isla
 | **Type** | JS mod + CSS (the CSS works on its own) |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (33-scenario matrix, see *Testing*) |
 | **Author** | Faisal Bhuiyan |
+| **Conflicts** | [prism](../prism/README.md): it restyles the same surfaces, use one or the other |
 
 ![Halo at rest: only the page and a small pill](screenshot.png)
 ![Settings with Halo](screenshot-settings.png)

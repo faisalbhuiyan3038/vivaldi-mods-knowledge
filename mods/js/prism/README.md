@@ -8,6 +8,7 @@ The browser takes on each site's colour: the frame glows in it, tabs become glas
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (33-scenario matrix, see *Testing*) |
 | **Author** | Faisal Bhuiyan |
 | **Upstream** | Port of the Prism look from Lumen, the Firefox kit in `firefox-mods-knowledge/mods/kits/lumen` |
+| **Conflicts** | [halo](../halo/README.md): it restyles the same surfaces, use one or the other |
 
 ![Prism on Vivaldi](screenshot.png)
 
