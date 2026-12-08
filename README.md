@@ -2,19 +2,30 @@
 
 JavaScript mods, CSS modifications, bundle.js patches, command chains, plus the workarounds and tricks for keeping them alive across Vivaldi updates. Each mod lives in its own folder with its own install steps.
 
-**New here?** Start with [Use CSS mods](docs/getting-started/css-mods.md) (easy) or [Use JS mods](docs/getting-started/js-mods.md) (more powerful).
-**Want to add something?** Read [CONTRIBUTING.md](CONTRIBUTING.md). Small tips are as welcome as big mods.
+If you're new, start with [Get started](#get-started). To add a mod or a tip, read [CONTRIBUTING.md](CONTRIBUTING.md). Small tips are as welcome as big mods.
+
+## Get started
+
+There are three ways in, from least to most setup:
+
+1. **Themes**: run `python tools/themes/build_themes.py`, then import a zip from `themes/dist/` in **Settings → Themes → Import**. Nothing is patched.
+2. **CSS mods**: turn on **Allow for using CSS modifications** in `vivaldi://experiments`, then point **Settings → Appearance → Custom UI Modifications** at a folder holding the mod's `.css` file. See [Use CSS mods](docs/getting-started/css-mods.md).
+3. **JS mods**: copy the mod's files, plus any library its README lists under **Requires**, into `tools/patcher/js/`. Then run `python tools/patcher/vivaldi_patcher.py patch` and restart Vivaldi. Run the patcher again after each Vivaldi update. See [Use JS mods](docs/getting-started/js-mods.md).
+
+The patcher and the test harness are tested on Windows 11 only. On macOS or Linux, use a mod manager or install JS mods by hand, as [Use JS mods](docs/getting-started/js-mods.md) describes.
 
 ## Layout
 
-```
+```text
 mods/
   css/<mod>/             CSS for Settings → Appearance → Custom UI Modifications
   js/<mod>/              JS (+ its CSS) injected into window.html
   bundle-patches/<mod>/  scripts that patch bundle.js
   command-chains/<name>/ exported Command Chains
+  archived/<mod>/        mods dropped as unusable; not maintained
 themes/<name>/           native Vivaldi themes (settings.json + art), built into importable zips
 tools/themes/            theme art generator, zip builder, sandbox preview
+tools/harness/           drives a test Vivaldi for mod tests (Node 22+)
 tools/patcher/           one-time patcher: bundles your chosen mods into Vivaldi, fully reversible
 docs/                    getting started, tips, troubleshooting, reference
 _template/               copy this to start a new mod
@@ -26,17 +37,10 @@ _template/               copy this to start a new mod
 
 | Mod | What it does |
 |---|---|
-| [ai-tab-stack](mods/js/ai-tab-stack/README.md) | AI groups tabs into stacks (OpenAI-compatible or Ollama) |
-| [tidy-tabs](mods/js/tidy-tabs/README.md) | AI tab grouping and cleanup |
-| [tidy-titles](mods/js/tidy-titles/README.md) | AI-generated tab titles |
-| [tidy-downloads](mods/js/tidy-downloads/README.md) | AI renames downloads |
-| [ask-on-page](mods/js/ask-on-page/README.md) | Ctrl+F asks the page with AI, with citations |
 | [diabar](mods/js/diabar/README.md) | AI chat sidebar: page Q&A, summaries, rewrites |
 | [vivid-peek](mods/js/vivid-peek/README.md) | Arc-style link peek panel |
-| [fav-dock](mods/js/fav-dock/README.md) | Arc-like favorites dock |
 | [halo](mods/js/halo/README.md) | Full UI theme: chrome folds into a floating island, page edge glows in the page's color, restyled Settings |
 | [prism](mods/js/prism/README.md) | Full UI theme (port of Lumen's Prism): frame in the site's colour, glass pill tabs, round buttons, floating page. `Prism-fonts.css` alone applies just its UI font |
-| [tab-manager](mods/js/tab-manager/README.md) | Tab board across all workspaces |
 | [tab-overview](mods/js/tab-overview/README.md) | Full-screen tab overview: thumbnail cards grouped by stack, type to filter. Open it from a toolbar button, Quick Commands or a shortcut |
 | [tree-tabs](mods/js/tree-tabs/README.md) | Vertical tabs indent under the tab that opened them; collapse a branch; survives restarts |
 | [stack-tools](mods/js/stack-tools/README.md) | "Move to stack ▸" in the tab menu (stacks from every workspace), bookmark folder → stack, paste links → stack |
@@ -52,11 +56,8 @@ _template/               copy this to start a new mod
 | [mod-doctor](mods/js/mod-doctor/README.md) | Toast and status bar dot when a mod broke (failed to load, missing UI or API, later errors), with a copyable report |
 | [adaptive-accent](mods/js/adaptive-accent/README.md) | Better "Accent from page": picks what the page shows at its top, never a tab behind, and paints the tab bar and toolbars with it |
 | [workspace-themes](mods/js/workspace-themes/README.md) | A theme per workspace (Edge-style): pick it from the tab menu, share one theme between workspaces, works with a theme schedule |
-| [workspace-theme-switcher](mods/js/workspace-theme-switcher/README.md) *(deprecated)* | A theme per workspace; does nothing while a theme schedule is on. Use workspace-themes |
 | [auto-hide-panel](mods/js/auto-hide-panel/README.md) | Panels open on hover |
 | [interaction-feedback](mods/js/interaction-feedback/README.md) | Gesture trails, tiled-tab indicators |
-| [vivid-player](mods/js/vivid-player/README.md) | Media controller in the sidebar |
-| [quick-capture](mods/js/quick-capture/README.md) | Capture the hovered element |
 | [easy-files](mods/js/easy-files/README.md) | Recent downloads and clipboard in the file picker |
 | [search-engine-selector](mods/js/search-engine-selector/README.md) | Quick search-engine picker |
 | [yandex-address-bar](mods/js/yandex-address-bar/README.md) | Domain + title address bar, Yandex style |
@@ -68,7 +69,6 @@ _template/               copy this to start a new mod
 | [monochrome-icons](mods/js/monochrome-icons/README.md) | Monochrome web panel icons |
 | [custom-lock](mods/js/custom-lock/README.md) | Password lock overlay |
 | [pip-firefox-style](mods/js/pip-firefox-style/README.md) | Firefox/Yandex-style PiP: keeps playing on tab switch, captions, fullscreen on any monitor |
-| [advanced-pip](mods/js/advanced-pip/README.md) | PiP button, auto-PiP, boss key, seek controls |
 | [markdown-editor-for-notes](mods/js/markdown-editor-for-notes/README.md) | Markdown editor for Notes |
 | [import-export-command-chains](mods/js/import-export-command-chains/README.md) | Import/export Command Chains |
 | [vivid-ai](mods/js/vivid-ai/README.md) · [vivid-menu](mods/js/vivid-menu/README.md) · [vivid-markdown](mods/js/vivid-markdown/README.md) · [vivid-toast](mods/js/vivid-toast/README.md) · [mod-config](mods/js/mod-config/README.md) · [mod-commands](mods/js/mod-commands/README.md) | Shared libraries and settings for the mods above |
@@ -79,16 +79,28 @@ _template/               copy this to start a new mod
 |---|---|
 | [vertical-extension-menu](mods/css/vertical-extension-menu/README.md) | Extensions dropdown as a vertical list |
 | [remove-clutter](mods/css/remove-clutter/README.md) | Hides scrollbars and clutter |
-| [line-break](mods/css/line-break/README.md) | Toolbars can wrap |
-| [download-panel](mods/css/download-panel/README.md) | Restyled downloads panel |
-| [better-animation](mods/css/better-animation/README.md) | Smoother auto-hide animations |
-| [btn-hover-anime](mods/css/btn-hover-anime/README.md) | Button highlight animation |
 | [interactive-mainbar-icons](mods/css/interactive-mainbar-icons/README.md) | Animated main bar icons |
 | [tab-hover-effects](mods/css/tab-hover-effects/README.md) | Tab hover effects |
 | [tab-switch-transition](mods/css/tab-switch-transition/README.md) | Tab switch animation |
 | [tab-separators](mods/css/tab-separators/README.md) | Edge-style lines between tabs, hidden next to the active and hovered tab |
 | [compact-tabs](mods/css/compact-tabs/README.md) | Shorter tabs, less space between them |
 | [tab-throbbers](mods/css/tab-throbbers/README.md) | Classic tab loading spinners |
+
+### Archived JS mods
+
+I dropped these as unusable and no longer use or maintain them. They stay here for reference and for anyone who wants to revive one.
+
+| Mod | What it does |
+|---|---|
+| [ai-tab-stack](mods/archived/ai-tab-stack/README.md) | AI groups tabs into stacks (OpenAI-compatible or Ollama) |
+| [tidy-tabs](mods/archived/tidy-tabs/README.md) | AI tab grouping and cleanup |
+| [tidy-downloads](mods/archived/tidy-downloads/README.md) | AI renames downloads |
+| [ask-on-page](mods/archived/ask-on-page/README.md) | Ctrl+F asks the page with AI, with citations |
+| [fav-dock](mods/archived/fav-dock/README.md) | Arc-like favorites dock |
+| [workspace-theme-switcher](mods/archived/workspace-theme-switcher/README.md) | A theme per workspace; does nothing while a theme schedule is on. Use workspace-themes |
+| [vivid-player](mods/archived/vivid-player/README.md) | Media controller in the sidebar |
+| [quick-capture](mods/archived/quick-capture/README.md) | Capture the hovered element |
+| [advanced-pip](mods/archived/advanced-pip/README.md) | PiP button, auto-PiP, boss key, seek controls |
 
 ### Themes
 
