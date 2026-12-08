@@ -10,8 +10,25 @@ Thanks for helping! A one-line tip and a whole new mod are equally welcome.
    - `mods/bundle-patches/<mod-name>/` for scripts that patch `bundle.js`
    - `mods/command-chains/<chain-name>/` for exported Command Chains
 2. Fill in its `README.md`. Every field matters, **Tested on** most of all, because private APIs change between Vivaldi versions.
-3. Add a screenshot or GIF (`screenshot.png`, under 1 MB) for anything visual.
+3. Add a screenshot or GIF (`screenshot.png`, under 1 MB) for anything visual. The installer page shows it on the mod's card.
 4. Add a row to the catalog in the root [README](README.md).
+5. Run `python tools/patcher/lint_mods.py`. It must say *All READMEs follow the pattern*.
+
+### How the installer reads your README
+
+The [installer page](docs/getting-started/install-mods.md) has no list of mods to update: it reads every folder under `mods/js/` and `mods/css/`. Write the README like `_template/` and your mod appears there with the right name, description and helpers:
+
+| Write | The installer uses it as |
+|---|---|
+| `# Tab Shelf` as the first heading | the mod's name. End it with `(library)` for a mod that only serves other mods, e.g. `# VividMenu (library)` |
+| One plain paragraph right under the title | the description on the card. Keep it to what changes for the user |
+| `\| **Requires** \| [VividMenu](../vivid-menu/README.md) \|` | mods switched on along with yours. Link them; a name without a link is ignored |
+| `... ; [vivid-toast](../vivid-toast/README.md) for notes (optional)` | an optional extra: put "optional" before the link or "(optional)" after it, in the same `;`-separated part. Or use an `\| **Optional** \|` row |
+| `\| **Conflicts** \| [prism](../prism/README.md): ... \|` | mods that can't be on with yours |
+| `\| **Tested on** \| Vivaldi 8.3..., Windows 11 \|` | shown on the card |
+| `![...](screenshot.png)` | the card picture (the first image in the README, else `screenshot.*`) |
+
+Every `.js` and `.css` file directly in the folder is installed, so keep tests and tools out of it or give them another extension (`.mjs`). A CSS-only folder with several `.css` files is offered as a choice of styles. File names must be unique across all mods.
 
 ### Rules
 

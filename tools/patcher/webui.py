@@ -345,7 +345,10 @@ def run_elevated(args):
             pass
         if r.returncode != 0:
             detail = (r.stderr or "").strip().splitlines()[-1:] or [""]
-            raise vp.PatchError("Admin permission was refused or the patch failed. " + detail[0])
+            msg = "Admin permission was refused or the patch failed. " + detail[0]
+            if locate.IS_MAC:
+                msg += "\n" + vp.MAC_APP_MANAGEMENT_HINT
+            raise vp.PatchError(msg)
     finally:
         with contextlib.suppress(OSError):
             os.unlink(log)
@@ -528,8 +531,11 @@ def serve(open_browser=True, port=0):
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     server.daemon_threads = True
     url = f"http://127.0.0.1:{server.server_address[1]}/#t={app.token}"
-    print("\nVivaldi Mods is open in your web browser.")
-    print(f"If it didn't open, copy this address into your browser:\n  {url}\n")
+    if open_browser:
+        print("\nVivaldi Mods is opening in your web browser.")
+        print(f"If it didn't open, copy this address into your browser:\n  {url}\n")
+    else:
+        print(f"\nOpen this address in your web browser:\n  {url}\n")
     print("Leave this window open while you use the page. It closes by itself when you close the page.")
     sys.stdout.flush()
     threading.Thread(target=_watchdog, args=(app, server), daemon=True).start()

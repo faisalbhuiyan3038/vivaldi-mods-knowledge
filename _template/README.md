@@ -8,6 +8,8 @@ One sentence: what changes for the user.
 | **Tested on** | Vivaldi 8.2, Windows 11 (add every version/OS you checked) |
 | **Author** | [your-name](https://github.com/your-name) |
 | **Upstream** | Link to the original if you adapted someone's work (delete this row if not) |
+| **Requires** | [VividMenu](../vivid-menu/README.md); [vivid-toast](../vivid-toast/README.md) for notes (optional). Link every mod you need; delete this row if none |
+| **Conflicts** | [other-mod](../other-mod/README.md): why they can't be on together (delete this row if none) |
 
 ![Screenshot](screenshot.png)
 

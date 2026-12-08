@@ -88,6 +88,10 @@
     return { effective: live, variants: { ...(sel.variants || {}), ...(inst.current.variants || {}) }, stretchTabs: inst.patched && !!sel.stretchTabs };
   }
 
+  function sameSet(a, b) {
+    return a.size === b.size && [...a].every(x => b.has(x));
+  }
+
   function variantOf(mod, variants) {
     return mod.variants.length ? (variants[mod.id] || mod.defaultVariant) : null;
   }
@@ -204,7 +208,12 @@
     if (!inst) { pill.textContent = ''; return; }
     if (inst.error) { pill.textContent = 'Problem'; pill.classList.add('bad'); return; }
     if (inst.needsReapply) { pill.textContent = 'Mods switched off by an update'; pill.classList.add('warn'); }
-    else if (inst.patched) { pill.textContent = `${inst.current.mods.length} mods on`; pill.classList.add('ok'); }
+    else if (inst.patched) {
+      // Count what people picked, not the helper libraries that came along.
+      const n = inst.current.mods.filter(id => !(S.byId[id] && S.byId[id].library)).length;
+      pill.textContent = n === 1 ? '1 mod on' : `${n} mods on`;
+      pill.classList.add('ok');
+    }
     else { pill.textContent = 'No mods yet'; }
   }
 
@@ -264,7 +273,14 @@
     if (ch.remove.length) parts.push(`${ch.remove.length} to remove`);
     if (ch.changed.length) parts.push(`${ch.changed.length} changed`);
     if (ch.stretch) parts.push('tab width changed');
-    if (!parts.length && ch.reapply) parts.push('Your mods need re-applying');
+    // After a Vivaldi update with nothing else changed, say so plainly; there is nothing to undo.
+    const onlyReapply = ch.reapply && !ch.remove.length && !ch.changed.length && !ch.stretch &&
+      sameSet(S.pending.mods, startSelection(install()).mods);
+    if (onlyReapply) {
+      const n = [...closure(S.pending.mods)].filter(id => !S.byId[id].library).length;
+      parts.splice(0, parts.length, n === 1 ? 'Re-apply your mod' : `Re-apply your ${n} mods`);
+    }
+    $('#discard').hidden = onlyReapply;
     const t = $('#bar-text');
     t.textContent = parts.join(' · ');
     t.title = [...(ch.add.length ? ['Add: ' + names(ch.add).join(', ')] : []),
@@ -485,6 +501,8 @@
           el('button', { class: 'ghost', text: 'Add', onclick: () => { opt.forEach(o => S.pending.mods.add(o)); render(); openDrawer(id); } })));
       }
       if (mod.needs) extra.append(el('p', { class: 'muted needs' }, el('b', { text: 'Needs: ' }), mod.needs));
+      extra.append(el('p', { class: 'muted needs' },
+        'The ', el('b', { text: 'Install' }), ' steps below are for doing it by hand. You can skip them: the switch above does all of it, helpers included.'));
     }
     const body = $('#drawer-body');
     body.innerHTML = '<p class="muted">Loading…</p>';

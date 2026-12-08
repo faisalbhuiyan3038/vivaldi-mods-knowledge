@@ -1,35 +1,94 @@
-# Vivaldi one-shot mod patcher (Python)
+# Vivaldi mod patcher (Python)
 
-A single stdlib-only script (Python 3.8+) that patches Vivaldi with your CSS/JS mods **once, when you run it**. It installs no hook and runs nothing in the background, so other apps launching Vivaldi are unaffected. After a Vivaldi update, run it again.
+Stdlib-only Python (3.8+) that patches Vivaldi with your CSS/JS mods **once, when you run it**. It installs no hook and runs nothing in the background, so other apps launching Vivaldi are unaffected. After a Vivaldi update, run it again.
 
-Tested on Windows. It's written around `vivaldi.exe`, so other platforms are untested.
+It runs on Windows, macOS and Linux, and finds Vivaldi by itself: normal installs, Snapshot, standalone copies and custom folders. Most people use it through the [one-line installer](../../docs/getting-started/install-mods.md), which runs `vivaldi_patcher.py ui`. This page is for using it directly.
 
-## Setup
-
-1. Edit the config block at the top of `vivaldi_patcher.py`, or pass `--vivaldi` / `--mods` on the command line:
-   ```python
-   VIVALDI_EXE = r"C:\Users\you\AppData\Local\Vivaldi\Application\vivaldi.exe"
-   MODS_DIR = None      # None = folder next to the script
-   STRETCH_TABS = False # built-in: tabs stretch to fill the tab bar
-   ```
-2. Pick mods from this repo's [`mods/`](../../mods/) and copy their files into `css/` and `js/` inside `MODS_DIR`. By default that's `tools/patcher/css/` and `tools/patcher/js/`, which git ignores, so your selection stays local. The script creates these folders if they are missing. Libraries such as VividAI must load before the mods that use them (see *Load order*).
-3. Optional: to replace Vivaldi's built-in picture-in-picture script, put your version at `picture-in-picture/picture-in-picture.js` inside `MODS_DIR`. Delete it and run `patch` again to go back to stock.
+| File | What it is |
+|---|---|
+| `vivaldi_patcher.py` | the patcher: command line, menu, bundling, backups |
+| `locate.py` | finds Vivaldi installs on each system |
+| `catalog.py` | reads the repo's mods from their folders and READMEs (no manifest) |
+| `webui.py`, `ui/` | the local web page (`ui` command) |
+| `lint_mods.py` | checks that every mod README follows the pattern `catalog.py` reads |
 
 ## Usage
 
 ```
 python vivaldi_patcher.py            interactive menu
+python vivaldi_patcher.py ui         browse and install mods in your web browser
+python vivaldi_patcher.py list       list the repo's mods and what they need
 python vivaldi_patcher.py patch      apply mods (re-run any time to rebuild)
 python vivaldi_patcher.py unpatch    revert to stock
 python vivaldi_patcher.py order      reorder / enable / disable mods
 python vivaldi_patcher.py status     show patch state per version folder
 ```
 
-Options: `--vivaldi PATH`, `--mods PATH`, `--version 7.5.2.3`, `--stretch-tabs` / `--no-stretch-tabs`.
+| Option | Meaning |
+|---|---|
+| `--vivaldi PATH` (or `--install`) | Which Vivaldi: `vivaldi.exe`, its `Application` folder, a standalone folder, `Vivaldi.app` or `/opt/vivaldi`. Default: found automatically; if there are several, it asks |
+| `--mods PATH` | Folder holding `css/`, `js/` and `picture-in-picture/` (default: next to the script) |
+| `--select a,b` | With `patch`: copy these repo mods, plus the libraries they need, into the mods folder first. Pick a style of a multi-style CSS mod with `id:file`, e.g. `tab-throbbers:TabThrobberGreen.css` |
+| `--version 7.5.2.3` | Which version folder, when an update is pending and two exist |
+| `--yes` | Never ask: first Vivaldi found, newest version folder |
+| `--stretch-tabs` / `--no-stretch-tabs` | Built-in: tabs stretch to fill the tab bar |
+| `--no-browser` | With `ui`: print the page's address instead of opening it |
 
-If more than one version folder exists (Vivaldi keeps the old and new folders side by side while an update is pending), the script asks which one to patch or unpatch. `--version` skips the prompt.
+Examples:
 
-If Vivaldi is installed under Program Files, run the script from an Administrator terminal.
+```
+python vivaldi_patcher.py patch --select tab-shelf,diabar --yes
+python vivaldi_patcher.py status --vivaldi "D:\VivaldiPortable"
+python vivaldi_patcher.py unpatch --vivaldi /opt/vivaldi-snapshot
+```
+
+If Vivaldi's folder belongs to the system (Program Files, `/opt`, a root-owned `Vivaldi.app`), run the command from an Administrator terminal or with `sudo`. The `ui` page asks for permission by itself (UAC, the macOS password prompt or pkexec) and never runs as admin itself.
+
+### Where Vivaldi's files are
+
+| System | UI folder the patcher changes |
+|---|---|
+| Windows | `<Application>\<version>\resources\vivaldi\` |
+| macOS | `Vivaldi.app/Contents/Frameworks/Vivaldi Framework.framework/Versions/<version>/Resources/vivaldi/` |
+| Linux | `/opt/vivaldi/resources/vivaldi/` (the version comes from `vivaldi --version`) |
+
+Snap and Flatpak installs are read-only and reported as unsupported.
+
+## Picking mods by hand
+
+Instead of `--select`, copy files from this repo's [`mods/`](../../mods/) into `css/` and `js/` inside the mods folder (by default `tools/patcher/css/` and `tools/patcher/js/`, which git ignores). Libraries must load before the mods that use them (see *Load order*). To replace Vivaldi's built-in picture-in-picture script, put your version at `picture-in-picture/picture-in-picture.js` in the mods folder; delete it and run `patch` again to go back to stock.
+
+`--select` keeps files you added by hand: it records the files it copied in `managed.json` and only ever removes those. Your own files load after the selected mods.
+
+## The `ui` page
+
+`python vivaldi_patcher.py ui` serves a page on `127.0.0.1` at a random port. The address carries a random token that every API call must send, and requests with another `Host` are refused, so other websites can't drive it. The server stops a few seconds after the page is closed.
+
+It keeps its state in a per-user folder (`%LOCALAPPDATA%\vivaldi-mods`, `~/Library/Application Support/vivaldi-mods` or `~/.local/share/vivaldi-mods`; `VIVALDI_MODS_HOME` overrides it):
+
+- `config.json`: Vivaldi folders you added, and your picks per Vivaldi
+- `installs/<id>/css|js`: the mods folder for each Vivaldi, filled by the page and passed to `patch`
+
+When it opens a Vivaldi that is already patched, it reads the bundle's `mod:` markers to switch on the mods you already have. When the newest version folder isn't patched but your picks are saved, it offers **Re-apply**.
+
+## How mods are found
+
+There's no manifest. `catalog.py` reads each `mods/js/<id>/` and `mods/css/<id>/` folder (`mods/archived` is skipped):
+
+| From | It takes |
+|---|---|
+| `# Title` | the name; `# Name (library)` marks a library, shown under *Helper libraries* |
+| the first paragraph under the title | the description |
+| `\| **Requires** \|` or `\| **Needs** \|` row | links to `../<id>/README.md` are required mods; a link after the word "optional", or followed by "(optional)", is optional |
+| `\| **Optional** \|` row | optional mods |
+| `\| **Conflicts** \|` row | mods that can't be on together (both ways) |
+| `\| **Tested on** \|` row | shown on the card |
+| the first image in the README, else `screenshot.*` | the card picture |
+| every `.js` / `.css` directly in the folder | the files to install; `picture-in-picture.js` replaces Vivaldi's own PiP script |
+
+A CSS-only folder with several `.css` files offers them as styles; you pick one. The default is the first style the README names in backticks, else the file without a suffix.
+
+Load order: a mod's requirements (and optional extras that are on) load before it; otherwise libraries first, then by id. Run `python lint_mods.py` after changing a README.
 
 ## Load order
 
@@ -45,18 +104,18 @@ Tabs.css
 - A line starting with `#` is a disabled mod.
 - New files are appended automatically. Entries for deleted files are dropped.
 
-You can edit `order.txt` by hand or use `python vivaldi_patcher.py order` (`m 3 1` moves mod 3 to position 1, `t 2` toggles mod 2, `s` saves). Then run `patch` again to apply the new order.
+You can edit `order.txt` by hand or use `python vivaldi_patcher.py order` (`m 3 1` moves mod 3 to position 1, `t 2` toggles mod 2, `s` saves). Then run `patch` again to apply the new order. `--select` rewrites the order of the files it manages.
 
 ## What it changes
 
-In `<Application>\<version>\resources\vivaldi\`:
+In Vivaldi's UI folder (see the table above):
 
 | File | Change | Reverted by `unpatch` |
 | --- | --- | --- |
 | `window.html` | one `<script src="vivaldi-mods.js">` line between `vivaldi-patcher` markers, with a backup in `window.html.vmp-orig` | marker block removed, backup deleted |
 | `vivaldi-mods.css` / `vivaldi-mods.js` | compiled bundles (each JS mod runs in its own try/catch). The JS also records how each mod loaded (`window.__vivaldiMods`) and which bundle lines belong to which mod (`window.__vivaldiModLines`), so [mod-doctor](../../mods/js/mod-doctor/README.md) can name a broken mod. Mod files are joined with LF line endings to keep that line map exact | deleted |
 | `bundle.js` (only with stretch tabs) | `=180` → `=5200` max tab width, with a backup in `bundle.js.vmp-orig` | restored from backup |
-| `components/picture-in-picture/picture-in-picture.js` (only if `MODS_DIR/picture-in-picture/picture-in-picture.js` exists) | replaced by your file, with a backup in `picture-in-picture.js.vmp-orig` | restored from backup |
+| `components/picture-in-picture/picture-in-picture.js` (only if `picture-in-picture/picture-in-picture.js` is in the mods folder) | replaced by your file, with a backup in `picture-in-picture.js.vmp-orig` | restored from backup |
 
 ## Migrating from the Rust interceptor
 

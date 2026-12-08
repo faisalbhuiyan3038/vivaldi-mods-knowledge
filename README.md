@@ -1,35 +1,36 @@
 # Vivaldi Mods & Knowledge
 
-JavaScript mods, CSS modifications, bundle.js patches, command chains, plus the workarounds and tricks for keeping them alive across Vivaldi updates. Each mod lives in its own folder with its own install steps.
+Mods that add features to the Vivaldi browser, look tweaks, themes, and the know-how to keep them working across Vivaldi updates.
 
-If you're new, start with [Get started](#get-started). To add a mod or a tip, read [CONTRIBUTING.md](CONTRIBUTING.md). Small tips are as welcome as big mods.
+## Install mods (no coding needed)
 
-## Get started
+Copy one line, paste it, press Enter. A page opens in your web browser where you switch mods on and off.
 
-There are three ways in, from least to most setup:
+**Windows**: open the Start menu, type `PowerShell`, press Enter, then paste:
 
-1. **Themes**: run `python tools/themes/build_themes.py`, then import a zip from `themes/dist/` in **Settings → Themes → Import**. Nothing is patched.
-2. **CSS mods**: turn on **Allow for using CSS modifications** in `vivaldi://experiments`, then point **Settings → Appearance → Custom UI Modifications** at a folder holding the mod's `.css` file. See [Use CSS mods](docs/getting-started/css-mods.md).
-3. **JS mods**: copy the mod's files, plus any library its README lists under **Requires**, into `tools/patcher/js/`. Then run `python tools/patcher/vivaldi_patcher.py patch` and restart Vivaldi. Run the patcher again after each Vivaldi update. See [Use JS mods](docs/getting-started/js-mods.md).
-
-The patcher and the test harness are tested on Windows 11 only. On macOS or Linux, use a mod manager or install JS mods by hand, as [Use JS mods](docs/getting-started/js-mods.md) describes.
-
-## Layout
-
-```text
-mods/
-  css/<mod>/             CSS for Settings → Appearance → Custom UI Modifications
-  js/<mod>/              JS (+ its CSS) injected into window.html
-  bundle-patches/<mod>/  scripts that patch bundle.js
-  command-chains/<name>/ exported Command Chains
-  archived/<mod>/        mods dropped as unusable; not maintained
-themes/<name>/           native Vivaldi themes (settings.json + art), built into importable zips
-tools/themes/            theme art generator, zip builder, sandbox preview
-tools/harness/           drives a test Vivaldi for mod tests (Node 22+)
-tools/patcher/           one-time patcher: bundles your chosen mods into Vivaldi, fully reversible
-docs/                    getting started, tips, troubleshooting, reference
-_template/               copy this to start a new mod
+```powershell
+irm https://raw.githubusercontent.com/faisalbhuiyan3038/vivaldi-mods-knowledge/main/install.ps1 | iex
 ```
+
+**macOS and Linux**: open Terminal, then paste:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/faisalbhuiyan3038/vivaldi-mods-knowledge/main/install.sh | sh
+```
+
+![The Vivaldi Mods page: switch mods on, press Apply](docs/images/installer-page.jpg)
+
+Then:
+
+1. Switch on what you like. Mods that need a helper bring it along by themselves.
+2. Press **Apply**, then restart Vivaldi.
+3. **After a Vivaldi update** your mods switch off. Open **Vivaldi Mods** from your Start menu, Desktop or app menu (the installer offers to add it), or paste the line again, and press **Re-apply**.
+
+**Remove all mods from this Vivaldi** at the bottom of the page puts Vivaldi back to normal. The **Themes** tab has the themes, ready to import.
+
+The installer works with normal, standalone and custom-folder installs of Vivaldi. It needs no admin rights unless Vivaldi is installed for all users, and then your computer asks first. If you don't have Python, it downloads a private copy and changes nothing else on your system. You can read [install.ps1](install.ps1) and [install.sh](install.sh) before you run them. The [step-by-step guide](docs/getting-started/install-mods.md) covers each system, the permission prompts, and how to remove everything.
+
+To add a mod or a tip, read [CONTRIBUTING.md](CONTRIBUTING.md). Small tips are as welcome as big mods.
 
 ## Catalog
 
@@ -116,6 +117,32 @@ I dropped these as unusable and no longer use or maintain them. They stay here f
 | [tab-width](mods/bundle-patches/tab-width/README.md) | Wider max tab width (full-width tabs) |
 | [web-panel-enhancements](mods/bundle-patches/web-panel-enhancements/README.md) | Edge-like web panels: wider, real close, shortcuts reach web apps |
 | [command-chains](mods/command-chains/README.md) | Ready-made Command Chains (restart browser, …) |
+
+## For developers
+
+Other ways in, if you'd rather not use the installer:
+
+- **Themes**: run `python tools/themes/build_themes.py`, then import a zip from `themes/dist/` in **Settings → Themes → Import**. Nothing is patched.
+- **CSS mods**: point Vivaldi at a folder of `.css` files. See [Use CSS mods](docs/getting-started/css-mods.md).
+- **JS mods**: the [patcher](tools/patcher/README.md) behind the installer also works from the command line, e.g. `python tools/patcher/vivaldi_patcher.py patch --select tab-shelf,tab-heat`. See [Use JS mods](docs/getting-started/js-mods.md).
+
+The installer finds mods by reading each mod's folder and README; there is no list to keep up to date. `python tools/patcher/lint_mods.py` checks that a README follows the pattern it reads (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+
+```text
+install.ps1, install.sh  one-line installers (download, find Python, open the page)
+mods/
+  css/<mod>/             CSS for the Vivaldi UI
+  js/<mod>/              JS (+ its CSS) injected into window.html
+  bundle-patches/<mod>/  scripts that patch bundle.js
+  command-chains/<name>/ exported Command Chains
+  archived/<mod>/        mods dropped as unusable; not maintained
+themes/<name>/           native Vivaldi themes (settings.json + art), built into importable zips
+tools/patcher/           the patcher, the mod catalog reader and the local web page
+tools/themes/            theme art generator, zip builder, sandbox preview
+tools/harness/           drives a test Vivaldi for mod tests (Node 22+)
+docs/                    getting started, tips, troubleshooting, reference
+_template/               copy this to start a new mod
+```
 
 ## Compatibility
 
