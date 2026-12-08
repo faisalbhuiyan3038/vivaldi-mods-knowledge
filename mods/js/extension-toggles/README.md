@@ -5,6 +5,7 @@ Adds its own **Extension Toggles** toolbar button that opens a small menu for ma
 - **A switch per extension**, on or off, including ones already turned off (Vivaldi's own dropdown only shows enabled ones). Same as the toggle on `vivaldi://extensions`: off everywhere.
 - **Site access** (globe button): opens that extension's details page at Chromium's own **Site access** setting: *On click*, *On specific sites* (add or remove sites) or *On all sites*.
 - **Turn all off / Turn back on**: switches off every extension that's on and remembers which ones, so *Turn back on* restores exactly those.
+- **Find problem** (needs `FindProblemExtension.js`, also the **Find Problem Extension** Quick Command): when a site is broken, it turns extensions off in halves, reloads the tab and asks *Does the site work now?* until it names the culprit. They go off **everywhere** while you search and come back when it ends, or at the next start if the browser closed mid-search. Ported from VivaldiFox (MPL-2.0); tested with `test-find-problem-extension.mjs` against stand-in extensions.
 - **Manage extensions** opens `vivaldi://extensions`.
 
 | | |
@@ -16,7 +17,7 @@ Adds its own **Extension Toggles** toolbar button that opens a small menu for ma
 
 ## Install
 
-1. Copy `ExtensionToggles.js` and `ModCommands.js` into the patcher's `js/` folder.
+1. Copy `ExtensionToggles.js`, `ModCommands.js` and (optional) `FindProblemExtension.js` into the patcher's `js/` folder.
 2. Run `python tools/patcher/vivaldi_patcher.py patch` and restart Vivaldi.
 
 The button is added to the address bar toolbar on first run. Move or remove it like any other (right-click the toolbar → **Customize Toolbar**); once removed it stays removed, and **Extension Toggles** in Quick Commands still opens the menu.

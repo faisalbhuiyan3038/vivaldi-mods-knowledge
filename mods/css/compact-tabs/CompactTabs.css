@@ -1,0 +1,21 @@
+/* Compact Tabs: shorter tabs with less space between them.
+   Vivaldi lays tabs out in JS and writes --Height and --PositionY on each .tab-position, so we override
+   the first and, in a vertical tab bar, scale the second by the same amount. */
+
+/* Horizontal tab bar (top or bottom): 30px tabs become 24px. */
+#browser:is(.tabs-top, .tabs-bottom) #tabs-tabbar-container .tab-position { --Height: 24px !important; }
+#browser:is(.tabs-top, .tabs-bottom) #tabs-tabbar-container :is(#tabs-container, .tab-strip) { height: 24px !important; min-height: 24px !important; }
+#browser:is(.tabs-top, .tabs-bottom) #tabs-tabbar-container .tabbar-workspace-button,
+#browser:is(.tabs-top, .tabs-bottom) #tabs-tabbar-container .newtab { height: 24px !important; }
+#browser:is(.tabs-top, .tabs-bottom) #tabs-tabbar-container:not(:has(#tabs-subcontainer)) { height: auto !important; }
+#browser.tabs-top #header { min-height: 0 !important; }
+
+/* Vertical tab bar (left or right): rows become 80% as tall. */
+#browser:is(.tabs-left, .tabs-right) #tabs-tabbar-container .tab-position {
+  height: calc(var(--Height) * 0.8) !important;
+  transform: translateX(var(--PositionX)) translateY(calc(var(--PositionY) * 0.8)) !important;
+}
+#browser:is(.tabs-left, .tabs-right) #tabs-tabbar-container .tab-position .tab:not(.tab-accordion, .tab-in-accordion) {
+  height: calc(var(--Height) * 0.8 - 2px) !important;
+  min-height: 0 !important;
+}
