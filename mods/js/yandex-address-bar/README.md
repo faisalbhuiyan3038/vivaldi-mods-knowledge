@@ -6,7 +6,9 @@ Shows the domain prominently and the page title in the center of the address bar
 |---|---|
 | **Type** | JS mod |
 | **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
-| **Author** | Unknown (please add) |
+| **Author** | Unknown: found on the Vivaldi forum (please add a link to the original post) |
+
+![Yandex-Style Address Bar](screenshot.png)
 
 ## Install
 

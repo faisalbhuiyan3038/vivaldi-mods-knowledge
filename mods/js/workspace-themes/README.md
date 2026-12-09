@@ -6,7 +6,7 @@ Each workspace can have its own theme, like Edge's workspace themes. Switch work
 |---|---|
 | **Type** | JS mod |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (live, `test-workspace-themes.mjs` through `tools/harness`, 9 checks) |
-| **Author** | Faisal Bhuiyan |
+| **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 | **Needs** | [vivid-menu](../vivid-menu/README.md) |
 
 ## Use

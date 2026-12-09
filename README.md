@@ -58,7 +58,7 @@ To add a mod or a tip, read [CONTRIBUTING.md](CONTRIBUTING.md). Small tips are a
 | [adaptive-accent](mods/js/adaptive-accent/README.md) | Better "Accent from page": picks what the page shows at its top, never a tab behind, and paints the tab bar and toolbars with it |
 | [workspace-themes](mods/js/workspace-themes/README.md) | A theme per workspace (Edge-style): pick it from the tab menu, share one theme between workspaces, works with a theme schedule |
 | [auto-hide-panel](mods/js/auto-hide-panel/README.md) | Panels open on hover |
-| [interaction-feedback](mods/js/interaction-feedback/README.md) | Gesture trails, tiled-tab indicators |
+| [interaction-feedback](mods/js/interaction-feedback/README.md) | An auto-hidden tab bar peeks out when tabs change; gesture trails and tiled-tab indicators (off by default) |
 | [easy-files](mods/js/easy-files/README.md) | Recent downloads and clipboard in the file picker |
 | [search-engine-selector](mods/js/search-engine-selector/README.md) | Quick search-engine picker |
 | [yandex-address-bar](mods/js/yandex-address-bar/README.md) | Domain + title address bar, Yandex style |
@@ -79,7 +79,7 @@ To add a mod or a tip, read [CONTRIBUTING.md](CONTRIBUTING.md). Small tips are a
 | Mod | What it does |
 |---|---|
 | [vertical-extension-menu](mods/css/vertical-extension-menu/README.md) | Extensions dropdown as a vertical list |
-| [remove-clutter](mods/css/remove-clutter/README.md) | Hides scrollbars and clutter |
+| [remove-clutter](mods/css/remove-clutter/README.md) | Hides tab bar scrollbars, the tab lock button and the update button |
 | [interactive-mainbar-icons](mods/css/interactive-mainbar-icons/README.md) | Animated main bar icons |
 | [tab-hover-effects](mods/css/tab-hover-effects/README.md) | Tab hover effects |
 | [tab-switch-transition](mods/css/tab-switch-transition/README.md) | Tab switch animation |

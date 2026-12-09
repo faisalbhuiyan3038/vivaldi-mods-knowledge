@@ -1,6 +1,6 @@
 # Picture-in-Picture reference mods
 
-Third-party PiP projects kept as reference material for [advanced-pip](../../../mods/js/advanced-pip/README.md) and [pip-firefox-style](../../../mods/js/pip-firefox-style/README.md). They are not maintained here.
+Third-party PiP projects kept as reference material for [advanced-pip](../../../mods/archived/advanced-pip/README.md) and [pip-firefox-style](../../../mods/js/pip-firefox-style/README.md). They are not maintained here.
 
 | Folder | What it is |
 |---|---|

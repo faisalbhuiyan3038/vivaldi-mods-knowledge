@@ -6,8 +6,10 @@ Tabs you haven't opened in 12 hours close into a searchable archive, Arc-style, 
 |---|---|
 | **Type** | JS mod |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (`test-tab-shelf.mjs`, 22 checks) |
-| **Author** | Faisal Bhuiyan |
+| **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 | **Requires** | [VividMenu](../vivid-menu/README.md); [ModCommands](../mod-commands/README.md) for the toolbar button and the **Tab Shelf** Quick Command (optional); [vivid-toast](../vivid-toast/README.md) for the "archived N tabs" and "snoozed until…" notes (optional) |
+
+![Tab Shelf](screenshot.png)
 
 ## What it does
 

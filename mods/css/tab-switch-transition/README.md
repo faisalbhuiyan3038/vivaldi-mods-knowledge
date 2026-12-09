@@ -8,6 +8,8 @@ An animated transition when you switch tabs.
 | **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 
+![Tab Switch Transition](screenshot.png)
+
 ## Versions
 
 Use **one** file. The original is heavy on laptops: it blurs the whole page (`filter: blur`) for half a second, which redraws the page on the GPU every frame, and keeps a full-page `backdrop-filter` overlay that blurs whenever you click inside a page. The light versions animate only `opacity` and `transform`, which the compositor moves without redrawing anything.

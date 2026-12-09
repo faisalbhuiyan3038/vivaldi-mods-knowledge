@@ -6,8 +6,10 @@ One click stacks the loose tabs of the current workspace: a toolbar button, or *
 |---|---|
 | **Type** | JS mod |
 | **Tested on** | Vivaldi 8.3 (Chromium 156), Windows 11 (`test-auto-stack.mjs`, 4 checks) |
-| **Author** | Faisal Bhuiyan (AI prompt adapted from PaRr0tBoY's Tidy Tabs) |
+| **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) (AI prompt adapted from PaRr0tBoY's Tidy Tabs) |
 | **Requires** | [ModCommands](../mod-commands/README.md). Optional: an OpenAI-compatible AI endpoint (or Ollama) for topic grouping, [vivid-toast](../vivid-toast/README.md) for the result toast |
+
+![Auto Stack](screenshot.png)
 
 ## What it does
 

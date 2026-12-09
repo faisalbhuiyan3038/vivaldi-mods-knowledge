@@ -6,7 +6,9 @@ Thin vertical lines between tabs in a horizontal tab bar, like Microsoft Edge, s
 |---|---|
 | **Type** | CSS |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (dark and light themes, live through `tools/harness`) |
-| **Author** | Faisal Bhuiyan |
+| **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
+
+![Tab Separators](screenshot.png)
 
 ## Install
 

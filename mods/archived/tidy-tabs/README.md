@@ -8,7 +8,7 @@ AI-assisted tab grouping and cleanup.
 | **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
 | **Author** | PaRr0tBoY |
 | **Upstream** | [PaRr0tBoY/Awesome-Vivaldi](https://github.com/PaRr0tBoY/Awesome-Vivaldi) |
-| **Requires** | [vivid-ai](../vivid-ai/README.md), [vivid-toast](../vivid-toast/README.md), an OpenAI-compatible endpoint or Ollama, configured in Settings through [mod-config](../mod-config/README.md) |
+| **Requires** | [vivid-ai](../../js/vivid-ai/README.md), [vivid-toast](../../js/vivid-toast/README.md), an OpenAI-compatible endpoint or Ollama, configured in Settings through [mod-config](../../js/mod-config/README.md) |
 
 ## Install
 

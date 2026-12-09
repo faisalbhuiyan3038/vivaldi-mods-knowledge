@@ -6,7 +6,9 @@ In a vertical tab bar, tabs you open from another tab (a link opened in a new ta
 |---|---|
 | **Type** | JS mod |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (live, `test-tree-tabs.mjs` through `tools/harness`, including a browser restart) |
-| **Author** | Faisal Bhuiyan |
+| **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
+
+![Tree Tabs](screenshot.png)
 
 ## What it does
 

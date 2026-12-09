@@ -8,7 +8,7 @@ Press Ctrl+F to ask the page anything. AI-powered page search with inline citati
 | **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
 | **Author** | Ryan (Acid) |
 | **Upstream** | [PaRr0tBoY/Awesome-Vivaldi](https://github.com/PaRr0tBoY/Awesome-Vivaldi) |
-| **Requires** | [vivid-ai](../vivid-ai/README.md), [vivid-markdown](../vivid-markdown/README.md), an OpenAI-compatible endpoint or Ollama, configured in Settings through [mod-config](../mod-config/README.md) |
+| **Requires** | [vivid-ai](../../js/vivid-ai/README.md), [vivid-markdown](../../js/vivid-markdown/README.md), an OpenAI-compatible endpoint or Ollama, configured in Settings through [mod-config](../../js/mod-config/README.md) |
 
 ## Install
 

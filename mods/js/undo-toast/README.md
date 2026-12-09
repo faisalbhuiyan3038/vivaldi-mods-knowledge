@@ -6,8 +6,10 @@ Closing a tab, a tab stack or a window shows a toast with an **Undo** button and
 |---|---|
 | **Type** | JS mod |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (live, `test-undo-toast.mjs` through `tools/harness`) |
-| **Author** | Faisal Bhuiyan |
+| **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 | **Needs** | [vivid-toast](../vivid-toast/README.md). Optional: [vivid-menu](../vivid-menu/README.md), so an undone stack is a stack again |
+
+![Undo Toast](screenshot.png)
 
 ## What it does
 

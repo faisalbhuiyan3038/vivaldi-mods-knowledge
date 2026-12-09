@@ -6,7 +6,7 @@ Close tabs one after another without chasing the close button. When you close a 
 |---|---|
 | **Type** | JS mod |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (live, `test-steady-close.mjs` through `tools/harness`) |
-| **Author** | Faisal Bhuiyan |
+| **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 
 ## What it does
 

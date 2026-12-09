@@ -6,7 +6,7 @@ The workspace's name in the window title, so the taskbar and Alt+Tab tell your w
 |---|---|
 | **Type** | JS mod |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (`test-workspace-tools.mjs`, 7 checks) |
-| **Author** | Faisal Bhuiyan |
+| **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 | **Requires** | [VividMenu](../vivid-menu/README.md) |
 
 ## What it does

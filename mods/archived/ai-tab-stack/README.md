@@ -20,4 +20,4 @@ Doing it by hand or with a mod manager is covered in [docs/getting-started/js-mo
 
 ## Known issues
 
-- **Vivaldi 8.3:** stacks made by writing `vivExtData.group` no longer stick. Vivaldi now stacks tabs through `vivaldi.tabsPrivate.move` (see [VividMenu](../vivid-menu/README.md#how-it-works)), so this mod needs updating before it groups anything on 8.3.
+- **Vivaldi 8.3:** stacks made by writing `vivExtData.group` no longer stick. Vivaldi now stacks tabs through `vivaldi.tabsPrivate.move` (see [VividMenu](../../js/vivid-menu/README.md#how-it-works)), so this mod needs updating before it groups anything on 8.3.

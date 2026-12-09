@@ -6,7 +6,7 @@ The browser frame steps back: tabs and the address bar fold into a floating isla
 |---|---|
 | **Type** | JS mod + CSS (the CSS works on its own) |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (33-scenario matrix, see *Testing*) |
-| **Author** | Faisal Bhuiyan |
+| **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 | **Conflicts** | [prism](../prism/README.md): it restyles the same surfaces, use one or the other |
 
 ![Halo at rest: only the page and a small pill](screenshot.png)
@@ -32,7 +32,7 @@ Manual install and mod managers: [docs/getting-started/js-mods.md](../../../docs
 
 ### Retire overlapping mods
 
-Halo restyles tabs, toolbar buttons and transitions. Disable these visual-only CSS mods in the patcher's `css/order.txt` (prefix with `#`) to avoid fights: `mod-tab-hover-effects.css`, `mod-tab-switch-transition.css`, `mod-interactive-mainbar-icons.css`, `BetterAnimation.css`, `BtnHoverAnime.css`. Functional mods (VividPeek, SearchEngineSelector, EasyFiles, and so on) can stay.
+Halo restyles tabs, toolbar buttons and transitions. Turn off these visual-only CSS mods to avoid fights (on the installer page, or with `#` in front of their line in the patcher's `css/order.txt`): [tab-hover-effects](../../css/tab-hover-effects/README.md), [tab-switch-transition](../../css/tab-switch-transition/README.md) and [interactive-mainbar-icons](../../css/interactive-mainbar-icons/README.md). Functional mods (VividPeek, SearchEngineSelector, EasyFiles, and so on) can stay.
 
 ## Options
 
