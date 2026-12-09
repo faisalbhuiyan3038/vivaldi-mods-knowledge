@@ -10,7 +10,7 @@ Raises Vivaldi's maximum tab width (default 180px), so tabs can stretch further 
 
 ## Install
 
-**Easiest:** the [patcher](../../../tools/patcher/README.md) has this built in. Run `python tools/patcher/vivaldi_patcher.py patch --stretch-tabs`, which sets the width to 5200.
+**Easiest:** the installer page has this built in: **More → Tab width**, with any width in px or *Fill the bar*. From the command line: `python tools/patcher/vivaldi_patcher.py patch --tab-width 300` (or `--stretch-tabs` for 5200, tabs fill the bar).
 
 **With the script** (sets 300; edit `REPLACE_PATTERN` for another value):
 

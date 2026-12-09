@@ -65,6 +65,47 @@
     return [...set].filter(id => !(S.byId[id].library && neededBy(id, set).length));
   }
 
+  // Max tab width: false = Vivaldi's own 180 px, else px. Older saved settings stored true (= fill, 5200).
+  const TAB_FILL = 5200, TAB_MIN = 100, TAB_MAX = 9999;
+  function tabWidth(v) {
+    if (v === true) return TAB_FILL;
+    const n = Math.round(Number(v));
+    return n > 0 ? Math.min(TAB_MAX, Math.max(TAB_MIN, n)) : false;
+  }
+
+  // Card thumbnails. Screenshots are 1280 px wide; a 280 px card would make the browser shrink them 4-5x
+  // in one step, which skips pixels and breaks thin text and lines into jagged dots. So each card gets a
+  // copy shrunk in halving steps (every step averages neighbouring pixels) to about its own size.
+  const sharp = new Map(); // src -> object URL of the shrunk copy
+  function thumb(src, alt) {
+    const img = el('img', { class: 'thumb', src: sharp.get(src) || src, alt, loading: 'lazy', decoding: 'async' });
+    if (!sharp.has(src)) img.addEventListener('load', () => shrink(img, src), { once: true });
+    return img;
+  }
+  async function shrink(img, src) {
+    const box = img.getBoundingClientRect();
+    if (!box.width || sharp.has(src)) return;
+    const dpr = window.devicePixelRatio || 1;
+    const scale = Math.max(box.width * dpr / img.naturalWidth, box.height * dpr / img.naturalHeight) * 1.5; // room for a wider card
+    if (scale >= 0.6) return; // the browser handles a gentle shrink well
+    let from = img, w = img.naturalWidth, h = img.naturalHeight;
+    const tw = Math.round(w * scale), th = Math.round(h * scale);
+    const step = (nw, nh) => {
+      const c = Object.assign(document.createElement('canvas'), { width: nw, height: nh });
+      const g = c.getContext('2d');
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      g.drawImage(from, 0, 0, nw, nh);
+      from = c; w = nw; h = nh;
+    };
+    while (w / 2 >= tw) step(Math.round(w / 2), Math.round(h / 2));
+    step(tw, th);
+    const blob = await new Promise(r => from.toBlob(r, 'image/png'));
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    sharp.set(src, url);
+    document.querySelectorAll('img.thumb').forEach(i => { if (i.getAttribute('src') === src) i.src = url; });
+  }
+
   function startSelection(inst) {
     const sel = inst.selection || {};
     let mods = sel.mods;
@@ -76,7 +117,7 @@
     return {
       mods: new Set(mods.filter(id => S.byId[id])),
       variants: { ...(inst.current.variants || {}), ...(sel.variants || {}) },
-      stretchTabs: !!sel.stretchTabs,
+      stretchTabs: tabWidth(sel.stretchTabs),
       note,
     };
   }
@@ -85,7 +126,7 @@
     const sel = inst.selection || {};
     const live = inst.patched ? new Set(inst.current.mods) : new Set();
     // What Vivaldi runs now comes from its bundle, not from what was saved here.
-    return { effective: live, variants: { ...(sel.variants || {}), ...(inst.current.variants || {}) }, stretchTabs: inst.patched && !!sel.stretchTabs };
+    return { effective: live, variants: { ...(sel.variants || {}), ...(inst.current.variants || {}) }, stretchTabs: inst.patched ? tabWidth(sel.stretchTabs) : false };
   }
 
   function sameSet(a, b) {
@@ -382,7 +423,7 @@
     const open = () => openDrawer(mod.id);
     return el('article', { class: `card${on.has(mod.id) ? ' on' : ''}${mod.library ? ' lib' : ''}` },
       el('button', { class: 'thumb-btn', onclick: open, 'aria-label': `About ${mod.name}` },
-        mod.screenshot ? el('img', { class: 'thumb', src: '/file/' + mod.screenshot, alt: '', loading: 'lazy' }) : placeholder(mod)),
+        mod.screenshot ? thumb('/file/' + mod.screenshot, '') : placeholder(mod)),
       el('div', { class: 'card-body' },
         el('div', { class: 'card-head' },
           el('h3', {}, el('button', { class: 'title-btn', onclick: open, text: mod.name })),
@@ -427,7 +468,7 @@
     const grid = el('div', { class: 'grid themes' });
     for (const t of S.themes) {
       grid.append(el('article', { class: 'card theme' },
-        t.preview ? el('img', { class: 'thumb', src: '/file/' + t.preview, alt: `${t.name} theme`, loading: 'lazy' }) : placeholder({ id: t.id, name: t.name }),
+        t.preview ? thumb('/file/' + t.preview, `${t.name} theme`) : placeholder({ id: t.id, name: t.name }),
         el('div', { class: 'card-body' },
           el('div', { class: 'card-head' },
             el('h3', { text: t.name }),
@@ -442,15 +483,25 @@
     const inst = install();
     const frag = document.createDocumentFragment();
     if (inst && !inst.error && S.pending) {
+      const width = S.pending.stretchTabs;
       const sw = el('label', { class: 'switch' },
-        el('input', { type: 'checkbox', role: 'switch', checked: S.pending.stretchTabs,
-          onchange: e => { S.pending.stretchTabs = e.target.checked; render(); } }),
+        el('input', { type: 'checkbox', role: 'switch', checked: !!width, 'aria-label': 'Change the maximum tab width',
+          onchange: e => { S.pending.stretchTabs = e.target.checked ? (S.lastTabWidth || TAB_FILL) : false; render(); } }),
         el('span', { class: 'track' }));
+      const setWidth = v => { const w = tabWidth(v); if (w) { S.pending.stretchTabs = S.lastTabWidth = w; } render(); };
+      const widthRow = width ? el('div', { class: 'tab-width' },
+        el('label', {}, 'Maximum tab width ',
+          el('input', { type: 'number', min: TAB_MIN, max: TAB_MAX, step: 10, value: width, 'aria-label': 'Maximum tab width in pixels',
+            onchange: e => setWidth(e.target.value), onkeydown: e => { if (e.key === 'Enter') setWidth(e.target.value); } }),
+          ' px'),
+        el('button', { class: 'ghost', text: 'Fill the bar', disabled: width === TAB_FILL, onclick: () => setWidth(TAB_FILL) }),
+        el('span', { class: 'muted', text: width >= 1000 ? 'Tabs fill the whole tab bar.' : `Tabs stop growing at ${width} px.` })) : null;
       frag.append(el('section', { class: 'panel' },
         el('h2', { text: 'Options' }),
         el('div', { class: 'option' },
-          el('div', {}, el('b', { text: 'Stretch tabs' }), el('p', { class: 'muted', text: 'Tabs grow to fill the whole tab bar instead of stopping at 180 px.' })),
-          sw)));
+          el('div', {}, el('b', { text: 'Tab width' }), el('p', { class: 'muted', text: `Vivaldi stops tabs growing at 180 px. Raise the limit, or make tabs fill the whole tab bar (${TAB_FILL} px).` })),
+          sw),
+        widthRow));
       frag.append(el('section', { class: 'panel' },
         el('h2', { text: 'Your own files' }),
         el('p', {}, 'Got a mod from somewhere else? Put its .css file in the ', el('code', { text: 'css' }), ' folder and its .js file in the ',

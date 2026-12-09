@@ -205,7 +205,7 @@ class App:
             "selection": {
                 "mods": sel.get("mods") if "mods" in sel else None,
                 "variants": sel.get("variants", {}),
-                "stretchTabs": sel.get("stretchTabs", False),
+                "stretchTabs": vp.tab_width_value(sel.get("stretchTabs")) or False,  # px, or False
             },
             "appliedMods": applied,
             "appliedVersion": sel.get("appliedVersion"),
@@ -256,6 +256,7 @@ class App:
 
     # ---- apply / remove
     def apply(self, location, mods, variants, stretch_tabs):
+        stretch_tabs = vp.tab_width_value(stretch_tabs) or False  # max tab width in px, or False for Vivaldi's own
         location = self._known_location(location)
         out = io.StringIO()
         with self.lock, contextlib.redirect_stdout(out):
@@ -299,7 +300,7 @@ class App:
             action(ctx)
             return
         args = command + ["--vivaldi", str(location), "--mods", str(stage), "--version", target.version, "--yes",
-                          "--stretch-tabs" if stretch_tabs else "--no-stretch-tabs"]
+                          *([f"--tab-width={vp.tab_width_value(stretch_tabs)}"] if vp.tab_width_value(stretch_tabs) else ["--no-stretch-tabs"])]
         run_elevated(args)
 
 
@@ -469,7 +470,7 @@ class Handler(BaseHTTPRequestHandler):
                 mods = [str(m) for m in body.get("mods", [])]
                 variants = {str(k): str(v) for k, v in (body.get("variants") or {}).items()}
                 return self._send(200, app.apply(body.get("location", ""), mods, variants,
-                                                 bool(body.get("stretchTabs"))))
+                                                 body.get("stretchTabs")))
             if path == "/api/remove":
                 return self._send(200, app.remove(body.get("location", "")))
         except vp.PatchError as e:
@@ -488,7 +489,7 @@ class Handler(BaseHTTPRequestHandler):
         ctype = mimetypes.guess_type(name)[0] or "application/octet-stream"
         if ctype.startswith("text/") or name.endswith(".js"):
             ctype = ("text/javascript" if name.endswith(".js") else ctype) + "; charset=utf-8"
-        csp = ("default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; "
+        csp = ("default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; "
                "script-src 'self'; connect-src 'self'; frame-ancestors 'none'")
         return self._send(200, file.read_bytes(), ctype, {"Content-Security-Policy": csp})
 

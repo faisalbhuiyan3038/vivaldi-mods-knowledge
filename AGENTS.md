@@ -19,6 +19,7 @@ Machine-specific setup, such as running commands on another host, lives in `CLAU
 | `tools/harness/` | Node tool that drives a sandboxed Vivaldi for live mod tests. Has its own `AGENTS.md`. Read it before you launch or change the harness |
 | `install.ps1`, `install.sh` | one-line installers: download the repo, find or fetch Python, then run `vivaldi_patcher.py ui` |
 | `docs/` | getting-started, tips, troubleshooting, reference. `docs/README.md` indexes them |
+| `dev/screenshots/` | takes the installer's card screenshots in the harness sandbox. See its `README.md` |
 | `_template/README.md` | starting point for a new mod's README |
 
 ## How mods are discovered (no manifest)

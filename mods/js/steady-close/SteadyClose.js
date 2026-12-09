@@ -103,5 +103,6 @@
 
   // A drag, or switching to a vertical tab bar, starts from Vivaldi's own layout.
   document.addEventListener('dragstart', release, true);
-  vivaldi.prefs.onChanged.addListener(({ path }) => { if (path === 'vivaldi.tabs.bar.position') release(); });
+  // Vivaldi passes the changed pref's path as a string (older builds: { path }); accept both.
+  vivaldi.prefs.onChanged.addListener(c => { if ((typeof c === 'string' ? c : c?.path) === 'vivaldi.tabs.bar.position') release(); });
 })();

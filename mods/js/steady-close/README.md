@@ -46,3 +46,7 @@ The test closes two tabs in a row at the same spot. It checks the widths, that t
 ## Known issues
 
 - Not tested yet with two-level or accordion tab stacks.
+
+## Changes
+
+- **2026-12:** moving the tab bar (to the side, or top ↔ bottom) now releases a frozen layout right away, as intended. Vivaldi reports a changed pref as a plain string, and the mod expected `{ path }`, so that part never ran.

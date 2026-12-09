@@ -829,7 +829,7 @@
         if (blob) {
           resolve(blob);
         }
-      }, "Image/jpeg");
+      }, "image/jpeg");
     });
   }
 
@@ -870,13 +870,14 @@
             category: "downloaded-file",
           };
 
-          switch (file.mimeType) {
-            case "Image/jpeg":
-            case "Image/png":
-            case "Image/svg+xml":
-            case "Image/webp":
-            case "Image/gif":
-            case "Image/bmp":
+          // MIME types are lower case ("image/png"); the old "Image/..." cases never matched, so downloads never got a preview.
+          switch ((file.mimeType || "").toLowerCase()) {
+            case "image/jpeg":
+            case "image/png":
+            case "image/svg+xml":
+            case "image/webp":
+            case "image/gif":
+            case "image/bmp":
               try {
                 file.previewUrl = await vivaldi.utilities.storeImage({
                   url: file.path,

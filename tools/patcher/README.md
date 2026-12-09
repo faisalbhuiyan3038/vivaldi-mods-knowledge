@@ -31,7 +31,8 @@ python vivaldi_patcher.py status     show patch state per version folder
 | `--select a,b` | With `patch`: copy these repo mods, plus the libraries they need, into the mods folder first. Pick a style of a multi-style CSS mod with `id:file`, e.g. `tab-throbbers:TabThrobberGreen.css` |
 | `--version 7.5.2.3` | Which version folder, when an update is pending and two exist |
 | `--yes` | Never ask: first Vivaldi found, newest version folder |
-| `--stretch-tabs` / `--no-stretch-tabs` | Built-in: tabs stretch to fill the tab bar |
+| `--tab-width PX` | Built-in: Vivaldi's maximum tab width in px (100–9999; Vivaldi's own is 180). Changing it later starts again from Vivaldi's own `bundle.js` |
+| `--stretch-tabs` / `--no-stretch-tabs` | Same, as a switch: `--stretch-tabs` is 5200 px (tabs fill the tab bar), `--no-stretch-tabs` puts back Vivaldi's 180 px |
 | `--no-browser` | With `ui`: print the page's address instead of opening it |
 
 Examples:
@@ -114,7 +115,7 @@ In Vivaldi's UI folder (see the table above):
 | --- | --- | --- |
 | `window.html` | one `<script src="vivaldi-mods.js">` line between `vivaldi-patcher` markers, with a backup in `window.html.vmp-orig` | marker block removed, backup deleted |
 | `vivaldi-mods.css` / `vivaldi-mods.js` | compiled bundles (each JS mod runs in its own try/catch). The JS also records how each mod loaded (`window.__vivaldiMods`) and which bundle lines belong to which mod (`window.__vivaldiModLines`), so [mod-doctor](../../mods/js/mod-doctor/README.md) can name a broken mod. Mod files are joined with LF line endings to keep that line map exact | deleted |
-| `bundle.js` (only with stretch tabs) | `=180` → `=5200` max tab width, with a backup in `bundle.js.vmp-orig` | restored from backup |
+| `bundle.js` (only with a tab width) | `=180` → `=<px>` max tab width (5200 with `--stretch-tabs`), with a backup in `bundle.js.vmp-orig` | restored from backup |
 | `components/picture-in-picture/picture-in-picture.js` (only if `picture-in-picture/picture-in-picture.js` is in the mods folder) | replaced by your file, with a backup in `picture-in-picture.js.vmp-orig` | restored from backup |
 
 ## Migrating from the Rust interceptor

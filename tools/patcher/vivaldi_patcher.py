@@ -30,7 +30,8 @@ VIVALDI_EXE = None
 # Folder containing the `css` and `js` mod folders. None = next to this script.
 MODS_DIR = None
 
-# Built-in mod: let tabs stretch to fill the tab bar (patches Vivaldi's bundle.js).
+# Built-in mod: Vivaldi's max tab width (patches bundle.js). False = Vivaldi's 180 px, True = tabs fill
+# the tab bar (5200 px), or a number of px. --tab-width / --stretch-tabs / --no-stretch-tabs override it.
 STRETCH_TABS = False
 
 # JS mods run once this selector exists in the Vivaldi UI, after this delay.
@@ -72,8 +73,30 @@ IFEO_KEY = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution O
 # Same as src/bundle_patcher.rs: (?<![-+!<>=*/%&^|?])=180(?=[;,].{0,1000}isDraggingPinnedTab)
 TAB_WIDTH_OLD = b"=180"
 TAB_WIDTH_NEW = b"=5200"
+TAB_WIDTH_FILL = 5200          # "stretch tabs": wider than any tab bar, so tabs fill it
+TAB_WIDTH_MIN, TAB_WIDTH_MAX = 100, 9999
 TAB_WIDTH_RE = re.compile(rb"(?<![-+!<>=*/%&^|?])=180(?=[;,].{0,1000}isDraggingPinnedTab)", re.S)
 TAB_WIDTH_PATCHED_RE = re.compile(rb"(?<![-+!<>=*/%&^|?])=5200(?=[;,].{0,1000}isDraggingPinnedTab)", re.S)
+
+
+def tab_width_value(value):
+    """The max tab width to patch in, or None for stock. Accepts False/None (off), True (fill: 5200) or px."""
+    if value is None or value is False:
+        return None
+    if value is True:
+        return TAB_WIDTH_FILL
+    try:
+        px = int(value)
+    except (TypeError, ValueError):
+        return None
+    if px <= 0:
+        return None
+    return max(TAB_WIDTH_MIN, min(TAB_WIDTH_MAX, px))
+
+
+def width_re(px):
+    """The patched max-width assignment for one value, anchored like the stock pattern."""
+    return re.compile(rb"(?<![-+!<>=*/%&^|?])=" + str(px).encode() + rb"(?=[;,].{0,1000}isDraggingPinnedTab)", re.S)
 
 
 class PatchError(Exception):
@@ -144,10 +167,19 @@ class Target:
         if not self.bundle_js.is_file():
             return "bundle.js missing"
         data = self.bundle_js.read_bytes()
-        if TAB_WIDTH_PATCHED_RE.search(data):
-            return "on"
         if TAB_WIDTH_RE.search(data):
             return "off"
+        backup = self.backup_of(self.bundle_js)
+        if backup.is_file():
+            stock = backup.read_bytes()
+            m = TAB_WIDTH_RE.search(stock)
+            if m:
+                tail = data[m.start():m.start() + 12]
+                n = re.match(rb"=(\d+)", tail)
+                if n:
+                    return f"on ({int(n.group(1))} px)"
+        if TAB_WIDTH_PATCHED_RE.search(data):
+            return f"on ({TAB_WIDTH_FILL} px)"
         return "pattern not found"
 
     def pip_state(self, mod_file):
@@ -346,33 +378,43 @@ def remove_hook(html):
 
 # ---------------------------------------------------------------- stretch tabs
 
-def apply_stretch_tabs(target, enable):
-    """Bring bundle.js in line with the desired stretch-tabs state."""
+def apply_stretch_tabs(target, width):
+    """Bring bundle.js's max tab width in line with `width` (px, True = fill, None/False = Vivaldi's 180)."""
+    width = tab_width_value(width)
     bundle = target.bundle_js
     backup = target.backup_of(bundle)
     if not bundle.is_file():
-        if enable:
-            warn(f"Stretch tabs: bundle.js not found in {target.resources}, skipped.")
+        if width:
+            warn(f"Tab width: bundle.js not found in {target.resources}, skipped.")
         return
 
-    if not enable:
+    if not width:
         if backup.is_file():
             os.replace(backup, bundle)
-            info("  Stretch tabs: restored original bundle.js")
+            info("  Tab width: restored original bundle.js")
         return
 
     data = bundle.read_bytes()
-    if TAB_WIDTH_PATCHED_RE.search(data):
-        info("  Stretch tabs: already applied")
+    if TAB_WIDTH_RE.search(data):
+        stock = data                      # unpatched (also after a Vivaldi update replaced bundle.js)
+    elif backup.is_file() and TAB_WIDTH_RE.search(backup.read_bytes()):
+        stock = backup.read_bytes()       # patched before: start again from Vivaldi's own file
+    elif width_re(width).search(data):
+        info(f"  Tab width: already {width} px")
         return
-    match = TAB_WIDTH_RE.search(data)
-    if not match:
-        warn("Stretch tabs: max tab width pattern not found in bundle.js "
+    else:
+        warn("Tab width: max tab width pattern not found in bundle.js "
              "(Vivaldi may have changed its code). Skipped.")
         return
-    backup.write_bytes(data)
-    write_bytes_atomic(bundle, data[:match.start()] + TAB_WIDTH_NEW + data[match.end():])
-    info("  Stretch tabs: applied")
+    match = TAB_WIDTH_RE.search(stock)
+    patched = stock[:match.start()] + b"=" + str(width).encode() + stock[match.end():]
+    if patched == data:
+        info(f"  Tab width: already {width} px")
+        return
+    if stock is data:
+        backup.write_bytes(data)
+    write_bytes_atomic(bundle, patched)
+    info(f"  Tab width: max {width} px")
 
 
 # ---------------------------------------------------------------- picture-in-picture
@@ -411,7 +453,7 @@ def do_patch(ctx):
     info(f"  Mods folder: {ctx.mods_dir}")
     print_mod_lists(css, js, indent="  ")
     info(f"  Picture-in-picture: {pip_file or '(none)'}")
-    if not css_files and not js_files and not ctx.stretch_tabs and not pip_file:
+    if not css_files and not js_files and not tab_width_value(ctx.stretch_tabs) and not pip_file:
         warn("No enabled mods. Bundles will be empty.")
 
     write_text_atomic(target.resources / BUNDLE_CSS, build_css(css_files))
@@ -469,7 +511,7 @@ def do_unpatch(ctx):
             p.unlink()
             info(f"  removed {name}")
 
-    apply_stretch_tabs(target, enable=False)
+    apply_stretch_tabs(target, None)
     apply_pip(target, None)
     info(f"\nDone. Vivaldi {target.version} is back to stock.")
     if vivaldi_running(ctx):
@@ -489,12 +531,13 @@ def print_mod_lists(css, js, indent=""):
 def do_status(ctx):
     info(f"Vivaldi     : {ctx.location}")
     info(f"Mods folder : {ctx.mods_dir}")
-    info(f"Stretch tabs: {'enabled' if ctx.stretch_tabs else 'disabled'} (config)")
+    width = tab_width_value(ctx.stretch_tabs)
+    info(f"Tab width   : {f'max {width} px' if width else 'Vivaldi default (180 px)'}")
     info(f"PiP mod     : {ctx.pip_file if ctx.pip_file.is_file() else '(none)'}")
     info("")
     for t in find_targets(ctx.location):
         line = f"  {t.version}: {'PATCHED' if t.is_patched() else 'not patched'}"
-        line += f", stretch tabs {t.stretch_tabs_state()}"
+        line += f", tab width {t.stretch_tabs_state()}"
         line += f", PiP {t.pip_state(ctx.pip_file)}"
         if t.has_legacy_hook():
             line += ", OLD RUST HOOK PRESENT"
@@ -766,8 +809,12 @@ def main(argv=None):
     parser.add_argument("--log", help=argparse.SUPPRESS)
     parser.add_argument("--no-browser", action="store_true", help="with ui: print the address, don't open it")
     stretch = parser.add_mutually_exclusive_group()
-    stretch.add_argument("--stretch-tabs", dest="stretch_tabs", action="store_true", default=None)
-    stretch.add_argument("--no-stretch-tabs", dest="stretch_tabs", action="store_false")
+    stretch.add_argument("--stretch-tabs", dest="stretch_tabs", action="store_true", default=None,
+                         help=f"tabs fill the tab bar (max tab width {TAB_WIDTH_FILL} px)")
+    stretch.add_argument("--tab-width", dest="stretch_tabs", type=int, metavar="PX",
+                         help=f"max tab width in px ({TAB_WIDTH_MIN}-{TAB_WIDTH_MAX}); Vivaldi's own is 180")
+    stretch.add_argument("--no-stretch-tabs", dest="stretch_tabs", action="store_false",
+                         help="Vivaldi's own max tab width (180 px)")
     args = parser.parse_args(argv)
 
     if args.log:

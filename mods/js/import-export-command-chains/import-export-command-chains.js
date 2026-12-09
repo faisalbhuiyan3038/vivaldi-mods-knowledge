@@ -1014,6 +1014,10 @@
     });
   }
 
+  function isQuickCommandsUrl(url) {
+    return url === urls.quickCommands || /^(vivaldi|chrome):\/\/settings\/qc\b/.test(url || '');
+  }
+
   function getMenuItem(name) {
     const menuItem = document.evaluate(`//div[contains(concat(" ", normalize-space(@class), " "), " tree-row ") and contains(., "${name}")]`, document, null, XPathResult.ANY_TYPE, null);
     return menuItem.iterateNext();
@@ -1139,16 +1143,21 @@
     }, attribute), parent, inner, options);
   }
 
-  function createSettings() {
-    if (timeOut) {
-      timeOut.stop();
-    }
-    timeOut = gnoh.timeOut(chainedCommand => {
-      chainedCommand.dataset.importExportCommandChains = true;
-      const masterToolbar = chainedCommand.querySelector('.master-toolbar:not([data-import-export-command-chains="true"])');
-      masterToolbar.dataset.importExportCommandChains = true;
+  const CHAIN_EDITOR = '.Setting--ChainedCommand.master-detail:not([data-import-export-command-chains="true"])';
 
+  // Adds Import / Export to every Command Chains editor on screen. Vivaldi 8.3 draws Settings inside the
+  // browser UI (address vivaldi://settings/qc), so the editor is found in the DOM, not by the tab's URL.
+  function createSettings() {
+    document.querySelectorAll(CHAIN_EDITOR).forEach(enhanceChainEditor);
+  }
+
+  function enhanceChainEditor(chainedCommand) {
+    {
+      const masterToolbar = chainedCommand.querySelector('.master-toolbar:not([data-import-export-command-chains="true"])');
       const master = chainedCommand.querySelector('.master:not([data-import-export-command-chains="true"])');
+      if (!masterToolbar || !master) return; // not fully drawn yet: the watcher tries again
+      chainedCommand.dataset.importExportCommandChains = true;
+      masterToolbar.dataset.importExportCommandChains = true;
       master.dataset.importExportCommandChains = true;
 
       async function selectedKey() {
@@ -1178,12 +1187,12 @@
           button.index,
         );
       });
-    }, '.Setting--ChainedCommand.master-detail:not([data-import-export-command-chains="true"])');
+    }
   }
 
   chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     if (changeInfo.status === 'complete') {
-      if (tab.url === urls.quickCommands) {
+      if (isQuickCommandsUrl(tab.url)) {
         createSettings();
       } else if (/https:\/\/forum\.vivaldi\.net\/topic\/*/.test(tab.url)) {
         chrome.scripting.executeScript({
@@ -1315,19 +1324,16 @@
     }
   });
 
-  gnoh.timeOut(async () => {
-    if (document.querySelector('#main > .webpageview')) {
-      const menuItemQuickCommandsElement = getMenuItem(langs.quickCommands);
-
-      menuItemQuickCommandsElement.addEventListener('click', createSettings);
-    } else {
-      const tabs = await chrome.tabs.query({ active: true, windowId: vivaldiWindowId });
-      if (tabs.length) {
-        const tab = tabs[0];
-        if (tab.url === urls.quickCommands) {
-          createSettings();
-        }
-      }
-    }
+  gnoh.timeOut(() => {
+    let pending = false;
+    new MutationObserver(() => {
+      if (pending) return;
+      pending = true;
+      requestAnimationFrame(() => {
+        pending = false;
+        createSettings();
+      });
+    }).observe(document.body, { childList: true, subtree: true });
+    createSettings();
   }, '#main');
 })();

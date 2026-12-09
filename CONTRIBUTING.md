@@ -10,7 +10,7 @@ Thanks for helping! A one-line tip and a whole new mod are equally welcome.
    - `mods/bundle-patches/<mod-name>/` for scripts that patch `bundle.js`
    - `mods/command-chains/<chain-name>/` for exported Command Chains
 2. Fill in its `README.md`. Every field matters, **Tested on** most of all, because private APIs change between Vivaldi versions.
-3. Add a screenshot or GIF (`screenshot.png`, under 1 MB) for anything visual. The installer page shows it on the mod's card.
+3. Add a screenshot or GIF (`screenshot.png`, under 1 MB) for anything visual. The installer page shows it on the mod's card. [dev/screenshots](dev/screenshots/README.md) can take it for you in a sandbox Vivaldi.
 4. Add a row to the catalog in the root [README](README.md).
 5. Run `python tools/patcher/lint_mods.py`. It must say *All READMEs follow the pattern*.
 
