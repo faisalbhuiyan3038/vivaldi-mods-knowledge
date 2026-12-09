@@ -140,6 +140,7 @@ themes/<name>/           native Vivaldi themes (settings.json + art), built into
 tools/patcher/           the patcher, the mod catalog reader and the local web page
 tools/themes/            theme art generator, zip builder, sandbox preview
 tools/harness/           drives a test Vivaldi for mod tests (Node 22+)
+dev/screenshots/         takes the installer's card screenshots in that test Vivaldi
 docs/                    getting started, tips, troubleshooting, reference
 _template/               copy this to start a new mod
 ```

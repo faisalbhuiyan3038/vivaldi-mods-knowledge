@@ -17,9 +17,18 @@ const ok = (name, pass, detail = '') => results.push({ name, pass, detail });
 // Windows with "Animation effects" off reports prefers-reduced-motion, and the mod rightly skips the slide.
 await c.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
 await ev(`vivaldi.prefs.set({ path: 'vivaldi.tabs.bar.position', value: 'top' })`);
-await ev(`vivaldi.prefs.set({ path: 'vivaldi.workspaces.list', value: [{ id: 1001, name: 'Work', emoji: '💼' }, { id: 1002, name: 'Home', emoji: '🏠' }] })`);
-await sleep(800);
 if (!(await ev('!!window.VividMenu'))) await ev(readFileSync(new URL('../vivid-menu/VividMenu.js', import.meta.url), 'utf8'));
+// Create the workspaces the way Vivaldi's own "New Workspace" does: through its workspace store. Writing
+// vivaldi.workspaces.list directly leaves the store (what Vivaldi and VividMenu read) without them.
+await ev(`(async () => {
+  const req = chrome.extension.getViews().find(v => v.location.pathname.endsWith('/main.html')).__vividMenuHub.req;
+  const internal = (src, pred) => { for (const id of Object.keys(req.m)) { if (!req.m[id].toString().includes(src)) continue; const ex = req(id); for (const k of Object.keys(ex)) { try { if (ex[k] && pred(ex[k])) return ex[k]; } catch {} } } };
+  const store = internal('addWorkspaceWithId(e,t,n,i)', v => typeof v.addWorkspaceWithId === 'function');
+  const have = (await VividMenu.workspaces()).map(w => w.id);
+  if (!have.includes(1001)) store.addWorkspaceWithId(1001, 'Work', '', '💼');
+  if (!have.includes(1002)) store.addWorkspaceWithId(1002, 'Home', '', '🏠');
+  return 1; })()`);
+await sleep(800);
 if (!(await ev('!!window.WorkspaceSlide'))) await ev(readFileSync(new URL('./WorkspaceSlide.js', import.meta.url), 'utf8'));
 await sleep(800);
 // Record animations on the tab strip as they start.
@@ -39,6 +48,16 @@ await sleep(300);
 const slides = await ev('window.__slides');
 ok('moving right slides in from the right', slides[0] === 'translateX(48px)', JSON.stringify(slides));
 ok('moving left slides in from the left', slides.at(-1) === 'translateX(-48px)', JSON.stringify(slides));
+await sleep(1300);
+// A workspace created after the mod loaded must get its real name (Vivaldi reports the changed pref as a string).
+await ev(`(async () => {
+  const req = chrome.extension.getViews().find(v => v.location.pathname.endsWith('/main.html')).__vividMenuHub.req;
+  const internal = (src, pred) => { for (const id of Object.keys(req.m)) { if (!req.m[id].toString().includes(src)) continue; const ex = req(id); for (const k of Object.keys(ex)) { try { if (ex[k] && pred(ex[k])) return ex[k]; } catch {} } } };
+  if (!(await VividMenu.workspaces()).some(w => w.id === 1003)) internal('addWorkspaceWithId(e,t,n,i)', v => typeof v.addWorkspaceWithId === 'function').addWorkspaceWithId(1003, 'Travel', '', '✈️');
+  return 1; })()`);
+await sleep(1000);
+await switchTo(1003);
+ok('a workspace added later is named', (await overlay())?.includes('✈️ Travel'), JSON.stringify(await overlay()));
 await switchTo(0);
 await c.send('Emulation.setEmulatedMedia', { features: [] });
 c.close();

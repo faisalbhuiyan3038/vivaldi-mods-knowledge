@@ -34,7 +34,7 @@ Switching workspace no longer swaps the whole tab bar in one jump. The tabs slid
 
 ## How it works
 
-The mod notices the switch the way [workspace-tools](../workspace-tools/README.md) does: VividMenu's `activeWorkspace()`, checked when the active tab changes, plus a light 400 ms poll for empty workspaces. It then animates `.tab-strip` with the Web Animations API.
+The mod notices the switch the way [workspace-tools](../workspace-tools/README.md) does: VividMenu's `activeWorkspace()`, checked when the active tab changes, plus a light 400 ms poll for empty workspaces. It re-reads the workspace list when Vivaldi saves it (`vivaldi.workspaces.list`), and before a switch to a workspace it doesn't know yet. It then animates `.tab-strip` with the Web Animations API.
 
 ## Test
 
@@ -49,3 +49,7 @@ The test creates two workspaces and switches with VividMenu. It checks the overl
 ## Known issues
 
 - The swipe isn't covered by the test. Try it on your trackpad before relying on it. With many tabs, a horizontal swipe over the tab bar normally scrolls it, and the swipe option takes over that gesture.
+
+## Changes
+
+- **2026-12:** a workspace created or renamed after Vivaldi started showed as just "Workspace", and its slide could come from the wrong side. Vivaldi reports a changed pref as a plain string, but the mod expected `{ path }`, so it never noticed the workspace list changing and kept the list it read at start-up. It now accepts both and also re-reads the list when it meets an unknown workspace. The test creates its workspaces the way Vivaldi does (through its workspace store) and checks a workspace added after the mod loaded.

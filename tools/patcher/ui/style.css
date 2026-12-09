@@ -225,3 +225,8 @@ dialog::backdrop { background: rgba(10,10,15,.45); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Tab width option */
+.tab-width { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.tab-width input[type=number] { width: 6.5em; font: inherit; padding: .4em .6em; margin: 0 .3em; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.tab-width input[type=number]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

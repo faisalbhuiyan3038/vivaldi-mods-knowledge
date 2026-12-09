@@ -19,7 +19,8 @@
   let list = [];
   const refreshList = async () => { list = await VM.workspaces(); };
   refreshList();
-  vivaldi.prefs.onChanged.addListener(({ path }) => { if (path === 'vivaldi.workspaces.list') refreshList(); });
+  // Vivaldi passes the changed pref's path as a string (older builds: { path }); accept both.
+  vivaldi.prefs.onChanged.addListener(c => { if ((typeof c === 'string' ? c : c?.path) === 'vivaldi.workspaces.list') refreshList(); });
   const indexOf = id => list.findIndex(w => w.id === (id || 0));
   const nameOf = id => list.find(w => w.id === (id || 0))?.name || 'Workspace';
 
@@ -66,11 +67,13 @@
     animate(strip, [{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { duration: SLIDE_MS, easing: 'cubic-bezier(.2,.8,.2,1)' });
   };
 
-  const onMaybeSwitched = () => {
+  const onMaybeSwitched = async () => {
     const now = VM.activeWorkspace();
     if (now === current) return;
-    const dir = Math.sign(indexOf(now) - indexOf(current)) || 1; // later in the list: comes in from the right
-    current = now;
+    const prev = current;
+    current = now; // before the await, so the poll can't report the same switch twice
+    if (indexOf(now) < 0 || indexOf(prev) < 0) await refreshList(); // a workspace the list doesn't know yet (the pref event can lag the switch)
+    const dir = Math.sign(indexOf(now) - indexOf(prev)) || 1; // later in the list: comes in from the right
     slide(dir);
     showOverlay(now, dir);
   };
