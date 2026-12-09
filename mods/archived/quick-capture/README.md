@@ -8,7 +8,7 @@ Capture the hovered element to the clipboard or a file, or use Vivaldi's screens
 | **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
 | **Author** | Tam710562, maubg, PaRr0tBoY |
 | **Upstream** | [PaRr0tBoY/Awesome-Vivaldi](https://github.com/PaRr0tBoY/Awesome-Vivaldi) |
-| **Requires** | [vivid-toast](../vivid-toast/README.md) |
+| **Requires** | [vivid-toast](../../js/vivid-toast/README.md); [mod-config](../../js/mod-config/README.md) for its options (mode, format, quality, save path) |
 
 ## Install
 

@@ -277,7 +277,7 @@
     if (options.button) return options.button;
     if (options.undo) {
       return {
-        text: options.undoText || "撤销",
+        text: options.undoText || "Undo",
         action: options.undo,
       };
     }

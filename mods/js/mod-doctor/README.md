@@ -6,8 +6,10 @@ Tells you when a mod broke (usually after a Vivaldi update) instead of letting i
 |---|---|
 | **Type** | JS mod |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (live, `test-mod-doctor.mjs` through `tools/harness`) |
-| **Author** | Faisal Bhuiyan |
+| **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 | **Optional** | [vivid-toast](../vivid-toast/README.md) for the toast (without it you still get the dot) |
+
+![Mod Doctor](screenshot.png)
 
 ## What it checks
 
@@ -35,7 +37,7 @@ Declare what your mod needs. Any load order works:
 });
 ```
 
-Only declare what is always there when the mod should work. For example, don't list a vertical-tab element for a mod that also supports horizontal tabs, or use `test` to check only in the right state. The new mods in this repo (tab-overview, steady-close, undo-toast, mod-commands) already declare theirs.
+Only declare what is always there when the mod should work. For example, don't list a vertical-tab element for a mod that also supports horizontal tabs, or use `test` to check only in the right state. These mods in this repo already declare theirs: auto-stack, extension-toggles, mod-commands, page-transitions, smart-throbber, status-panel-under-cursor, steady-close, tab-heat, tab-overview, tree-tabs, undo-toast, workspace-slide and workspace-themes.
 
 `window.ModDoctor.problems()` returns what was found. `.recheck()` runs the checks again, and `.open()` opens the panel.
 

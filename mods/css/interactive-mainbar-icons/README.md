@@ -1,12 +1,14 @@
 # Interactive Main Bar Icons
 
-Hover and press animations for main bar icons.
+Main bar and extension toolbar icons grow and glow when you point at them, and drop back to normal size while you press them.
 
 | | |
 |---|---|
 | **Type** | CSS |
 | **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
+
+![Interactive Main Bar Icons](screenshot.png)
 
 ## Install
 
@@ -15,3 +17,5 @@ Hover and press animations for main bar icons.
 3. Restart Vivaldi.
 
 The [patcher](../../../tools/patcher/README.md) can also bundle CSS: put the file in its `css/` folder.
+
+Halo and Prism restyle toolbar buttons themselves; turn this mod off with either of them. With *reduce motion* on in the OS, the animations are off.

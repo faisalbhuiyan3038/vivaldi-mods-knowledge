@@ -9,6 +9,8 @@ Web panel icons turn monochrome to match the theme colors.
 | **Author** | luetage, AltCode |
 | **Upstream** | [PaRr0tBoY/Awesome-Vivaldi](https://github.com/PaRr0tBoY/Awesome-Vivaldi) |
 
+![Monochrome Icons](screenshot.png)
+
 ## Install
 
 JS mods are injected into Vivaldi's `window.html`. The easiest way is the repo's [one-time patcher](../../../tools/patcher/README.md):

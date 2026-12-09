@@ -1,12 +1,14 @@
 # Tab Hover Effects
 
-Hover effects on tabs.
+A hovered tab gets a soft white outline and its icon zooms in. Works with the tab bar in any position.
 
 | | |
 |---|---|
 | **Type** | CSS |
 | **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
+
+![Tab Hover Effects](screenshot.png)
 
 ## Install
 
@@ -15,3 +17,5 @@ Hover effects on tabs.
 3. Restart Vivaldi.
 
 The [patcher](../../../tools/patcher/README.md) can also bundle CSS: put the file in its `css/` folder.
+
+Halo and Prism restyle tabs themselves; turn this mod off with either of them. With *reduce motion* on in the OS, the zoom is off.

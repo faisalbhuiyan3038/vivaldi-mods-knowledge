@@ -1,12 +1,15 @@
 # VividMenu (library)
 
-Lets mods add items to Vivaldi's **native** right-click menus and work with stacks and workspaces. Needed by [stack-tools](../stack-tools/README.md), [tab-shelf](../tab-shelf/README.md), [workspace-tools](../workspace-tools/README.md) and [tab-polish](../tab-polish/README.md).
+Lets mods add items to Vivaldi's **native** right-click menus and work with stacks and workspaces. Needed by [stack-tools](../stack-tools/README.md), [tab-shelf](../tab-shelf/README.md), [tab-polish](../tab-polish/README.md), [workspace-tools](../workspace-tools/README.md), [workspace-slide](../workspace-slide/README.md) and [workspace-themes](../workspace-themes/README.md); [undo-toast](../undo-toast/README.md) uses it when present.
 
 | | |
 |---|---|
 | **Type** | JS library + CSS |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 |
-| **Author** | Faisal Bhuiyan |
+| **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
+| **Optional** | [vivid-toast](../vivid-toast/README.md), for `toast()` and error messages |
+
+![VividMenu](screenshot.png)
 
 ## Install
 
@@ -23,6 +26,9 @@ Copy `VividMenu.js` into the patcher's `js/` folder and `VividMenu.css` into `cs
 | `moveToStack(tabIds, {stackId} \| {title})` | Into an existing stack (in any workspace, moving the tabs there), or a new stack with that title. |
 | `unstack(tabIds)`, `moveToWorkspace(tabIds, id)` | Vivaldi's own calls for these. |
 | `workspaces()`, `activeWorkspace()`, `switchWorkspace(id)` | Workspace list (`id: 0` is the default), the active one, and switching. |
+| `ext(tabId)` | The tab's parsed `vivExtData` (stable `ext_id`, stack, workspace). |
+| `toast(msg)` | A short message through [vivid-toast](../vivid-toast/README.md), if it's installed; otherwise nothing. |
+| `windowId` | The id of the window this copy runs in. |
 
 ## How it works
 

@@ -1,6 +1,16 @@
 # Firefox-style Picture-in-Picture for Vivaldi
 
-Firefox / Yandex-style picture-in-picture for Vivaldi:
+Firefox / Yandex-style picture-in-picture: videos keep playing in PiP when you switch tabs, with captions, a full player, fullscreen on any monitor, and a window that opens where you last left it.
+
+| | |
+|---|---|
+| **Type** | Replacement for Vivaldi's own PiP script (`picture-in-picture.js`) + JS mod (`pip-window-helper.js`, the UI helper) |
+| **Tested on** | Vivaldi 8.3.4191.47 (Chromium 156), Windows 11 (see *Tested*) |
+| **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
+| **Upstream** | PiP Plus player ported from the Firefox mod `firefox-pip-fix` in faisalbhuiyan3038's own Firefox repo `firefox-mods-knowledge` |
+| **Conflicts** | [advanced-pip](../../archived/advanced-pip/README.md) (archived): both replace Vivaldi's PiP script |
+
+## What it does
 
 - **Keeps videos playing in PiP when you switch tabs**, and closes PiP when you come back. This is on by default, like in Yandex.
 - **No stuck title.** Vivaldi's native video PiP shows the video title at the top until you hover over it and move away. This mod opens a *Document Picture-in-Picture* window instead, so that overlay is gone.
@@ -35,7 +45,6 @@ Firefox / Yandex-style picture-in-picture for Vivaldi:
   - Live streams show a pulsing LIVE badge. When you're behind the live edge it turns into "Go live".
   - The layout adapts to tiny windows.
   - The browser's own video controls are switched off while the video is in the player, so they don't show through.
-- Its own controls: play/pause, ±seek, progress bar, volume, playback speed, back to tab and close. The controls hide automatically.
 - **The PiP Plus player** (ported from the Firefox mod in `firefox-pip-fix`). It has the same look and options:
   - Accent-colored play button, round glass buttons, compact mode, and an accent color you pick.
   - **Speed panel:** click the `1×` button for a 0.25–3× slider and presets. Use `[` `]` to step and `\` to reset.
@@ -55,8 +64,8 @@ Firefox / Yandex-style picture-in-picture for Vivaldi:
   - The reloaded player has no click to start it with sound, so Chromium may only let it play muted. The first click or key press in the window then brings the sound back; that click only unmutes.
   - Prefer the site's own player? Turn on **Embedded players: keep the site's own player and controls in the PiP window**: the frame still moves into the PiP window (position, sound and native subtitle tracks carry over), but without the enhanced controls on top. Subtitles the player draws itself stay off there; pick them again in the player.
   - Expect a few seconds of rebuffering each way. The player may also forget the server or subtitle language you picked.
-  - **⚙ settings panel** inside the PiP window. Changes apply right away and reach other tabs' PiP windows.
 - A hover button on videos, like stock Vivaldi. **Right-click it for settings.** `Alt+P` toggles PiP for the best video on the page.
+- **⚙ settings panel** inside the PiP window. Changes apply right away and reach other tabs' PiP windows (see *Settings*).
 - **Works in extension pages too.** Some extensions play video in their own tab (a `chrome-extension://` page). Vivaldi never injects its PiP component there, so those videos normally get no PiP at all. The UI helper injects the mod into those pages itself, once a page has a video, so you get the same button, auto-PiP on tab switch, captions and fullscreen. Needs the UI helper.
 
 ## Install
@@ -189,4 +198,4 @@ Fixtures (the `firefox-pip-fix` pages with LF line endings): Playerjs DOM captio
 - Videos inside closed shadow DOMs or cross-origin iframes are only handled when the script runs in that frame.
 - **Auto-PiP for players embedded from another site (arrowtv):** Chromium never offers auto-PiP to a player inside a cross-origin frame. It didn't ask either the frame's handler or the top page's, even with the site allowed and `#browser-initiated-automatic-picture-in-picture` on. So auto-PiP there only works through the `visibilitychange` fallback, within a few seconds of clicking in the player. Native PiP has the same limit.
 - The site's own PiP button opens the enhanced window: the mod catches the page's `requestPictureInPicture()` calls. A page whose CSP blocks inline scripts keeps its native PiP.
-- Uninstall: put your backed-up original `picture-in-picture.js` back.
+- Uninstall: with the patcher, run `python tools/patcher/vivaldi_patcher.py unpatch` (or switch the mod off on the installer page and press Apply). By hand, put your backed-up original `picture-in-picture.js` back and remove the `pip-window-helper.js` line from `window.html`.

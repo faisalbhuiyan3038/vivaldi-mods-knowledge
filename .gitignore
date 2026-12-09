@@ -8,3 +8,5 @@ themes/dist/
 
 # local bug screenshots
 /*.png
+_tmp_shots/
+

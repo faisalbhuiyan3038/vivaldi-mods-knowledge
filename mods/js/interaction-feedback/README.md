@@ -1,6 +1,6 @@
 # Interaction Feedback
 
-Mouse-gesture trails, tiled-tab indicators with a Zen-style merge, and drag-to-split avoidance.
+Briefly shows an auto-hidden tab bar when you open, close or switch tabs. Mouse-gesture trails, tiled-tab indicators with a Zen-style merge and drag-to-split avoidance are included too, but off until you turn them on.
 
 | | |
 |---|---|
@@ -8,6 +8,8 @@ Mouse-gesture trails, tiled-tab indicators with a Zen-style merge, and drag-to-s
 | **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
 | **Author** | PaRr0tBoY |
 | **Upstream** | [PaRr0tBoY/Awesome-Vivaldi](https://github.com/PaRr0tBoY/Awesome-Vivaldi) |
+
+![Interaction Feedback](screenshot.png)
 
 ## Install
 
@@ -18,3 +20,16 @@ JS mods are injected into Vivaldi's `window.html`. The easiest way is the repo's
 3. Restart Vivaldi. Run the patcher again after every Vivaldi update.
 
 Doing it by hand or with a mod manager is covered in [docs/getting-started/js-mods.md](../../../docs/getting-started/js-mods.md).
+
+## Options
+
+`CONFIG` at the top of `InteractionFeedback.js` turns each feature on or off:
+
+| Feature | Default | What it does |
+|---|---|---|
+| `autoHidePulse` | **on** | With the tab bar auto-hidden, it shows the bar for 600 ms when a tab opens, closes or is switched to (at most every 800 ms) |
+| `gestureTrail` | off | Draws a trail while you make a mouse gesture (right-drag) |
+| `tiledTabIndicator` | off | Tiled (split-view) tabs are drawn as one merged tab, Zen-style. With `autoPinMixedGroups` (on), if one tab of a tiled group is pinned, the others get pinned too |
+| `dragAvoidance` | off | Animates the page out of the way while you drag a tab to split the view |
+
+Set `enabled: true` on a feature, then run `patch` again.

@@ -6,8 +6,8 @@ The browser takes on each site's colour: the frame glows in it, tabs become glas
 |---|---|
 | **Type** | JS mod + CSS (the CSS works on its own) |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (33-scenario matrix, see *Testing*) |
-| **Author** | Faisal Bhuiyan |
-| **Upstream** | Port of the Prism look from Lumen, the Firefox kit in `firefox-mods-knowledge/mods/kits/lumen` |
+| **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
+| **Upstream** | Port of the Prism look from Lumen, the Firefox kit in faisalbhuiyan3038's own Firefox repo `firefox-mods-knowledge` (`mods/kits/lumen`) |
 | **Conflicts** | [halo](../halo/README.md): it restyles the same surfaces, use one or the other |
 
 ![Prism on Vivaldi](screenshot.png)
@@ -42,13 +42,13 @@ The values are Lumen's Prism spec (`lumen/docs/05-concept-spec.md`), 1:1.
 
 ### Just the font
 
-To get only Prism's interface font (Sora, with DM Mono for shortcuts) on your own theme, install `Prism-fonts.css` alone, without `Prism.css` and `Prism.js`. It embeds the fonts and applies them to the browser UI; web pages are untouched.
+To get only Prism's interface font (Sora, with DM Mono for shortcuts) on your own theme, copy `Prism-fonts.css` alone into the patcher's `css/` folder (or your Custom UI Modifications folder), without `Prism.css` and `Prism.js`. The installer page always installs all three. It embeds the fonts and applies them to the browser UI; web pages are untouched. Both fonts are under the SIL Open Font License (`OFL-Sora.txt`, `OFL-DMMono.txt`).
 
 Manual install and mod managers: [docs/getting-started/js-mods.md](../../../docs/getting-started/js-mods.md).
 
 ### Don't combine with Halo
 
-[Halo](../halo/README.md) restyles the same surfaces. Use one or the other: disable `Halo.css` and `Halo.js` in the patcher's `order.txt` (prefix them with `#`). Also disable these visual-only CSS mods to avoid conflicts: `mod-tab-hover-effects.css`, `mod-tab-switch-transition.css`, `mod-interactive-mainbar-icons.css`, `BetterAnimation.css`, `BtnHoverAnime.css`. Functional mods can stay. The [yandex-address-bar](../yandex-address-bar/README.md) domain chip is blended into the pill.
+[Halo](../halo/README.md) restyles the same surfaces. Use one or the other: disable `Halo.css` and `Halo.js` in the patcher's `order.txt` (prefix them with `#`). Also turn off these visual-only CSS mods to avoid conflicts: [tab-hover-effects](../../css/tab-hover-effects/README.md), [tab-switch-transition](../../css/tab-switch-transition/README.md) and [interactive-mainbar-icons](../../css/interactive-mainbar-icons/README.md). Functional mods can stay. The [yandex-address-bar](../yandex-address-bar/README.md) domain chip is blended into the pill.
 
 ## Options
 

@@ -6,8 +6,10 @@ Shorter tabs with less space between them: 30px tabs become 24px in a horizontal
 |---|---|
 | **Type** | CSS |
 | **Tested on** | Vivaldi 8.3.4191.52, Windows 11 (top and left tab bars, injected live) |
-| **Author** | Faisal Bhuiyan |
+| **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 | **Upstream** | Idea from the Firefox mod `compact-tabs` (aris-t2); the CSS is new |
+
+![Compact Tabs](screenshot.png)
 
 ## Install
 

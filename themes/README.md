@@ -6,7 +6,7 @@ Twelve native Vivaldi themes: six painted from original art with see-through tab
 |---|---|
 | **Type** | Native Vivaldi themes (.zip) |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (every theme imported and screenshotted by `preview-themes.mjs`) |
-| **Author** | Faisal Bhuiyan |
+| **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 
 ## Install
 

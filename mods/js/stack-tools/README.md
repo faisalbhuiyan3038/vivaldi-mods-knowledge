@@ -6,8 +6,10 @@ Put any tab into any stack from its right-click menu, open a bookmark folder as 
 |---|---|
 | **Type** | JS mod |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (`test-stack-tools.mjs`, 14 checks) |
-| **Author** | Faisal Bhuiyan |
+| **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 | **Requires** | [VividMenu](../vivid-menu/README.md) (and optionally [vivid-toast](../vivid-toast/README.md) for error toasts) |
+
+![Stack Tools](screenshot.png)
 
 ## What it adds
 

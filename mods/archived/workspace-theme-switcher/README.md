@@ -2,7 +2,7 @@
 
 Applies a different theme for each workspace.
 
-> **Deprecated:** while Vivaldi's theme schedule is on (the default: follow the OS light/dark mode) the theme it sets never shows, and its settings live in a config file with no UI. Use [workspace-themes](../workspace-themes/README.md) instead.
+> **Deprecated:** while Vivaldi's theme schedule is on (the default: follow the OS light/dark mode) the theme it sets never shows, and its settings live in the shared ModConfig file (edited in the *Workspace Theme* panel of [mod-config](../../js/mod-config/README.md)). Use [workspace-themes](../../js/workspace-themes/README.md) instead.
 
 | | |
 |---|---|
@@ -10,7 +10,7 @@ Applies a different theme for each workspace.
 | **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
 | **Author** | PaRr0tBoY |
 | **Upstream** | [PaRr0tBoY/Awesome-Vivaldi](https://github.com/PaRr0tBoY/Awesome-Vivaldi) |
-| **Requires** | [vivid-toast](../vivid-toast/README.md) |
+| **Requires** | [vivid-toast](../../js/vivid-toast/README.md); [mod-config](../../js/mod-config/README.md) to set the workspace → theme map |
 
 ## Install
 

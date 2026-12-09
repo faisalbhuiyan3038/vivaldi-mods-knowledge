@@ -6,8 +6,10 @@ Swaps the tab loading spinner for a classic throbber. Pick **one** file: `Chrome
 |---|---|
 | **Type** | CSS |
 | **Tested on** | Vivaldi 8.3.4191.52, Windows 11 (every file applied to a loading tab) |
-| **Author** | [aris-t2/customcssforfx](https://github.com/aris-t2/customcssforfx) (throbber art, except `Chrome`); ported by Faisal Bhuiyan |
-| **Upstream** | `mods/css/tab-throbbers` in the Firefox repo |
+| **Author** | [aris-t2/customcssforfx](https://github.com/aris-t2/customcssforfx) (throbber art, except `Chrome`); ported by [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
+| **Upstream** | `mods/css/tab-throbbers` in faisalbhuiyan3038's own Firefox repo `firefox-mods-knowledge` |
+
+![Tab Throbbers](screenshot.png)
 
 ## Install
 

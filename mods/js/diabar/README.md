@@ -1,6 +1,6 @@
 # Diabar
 
-AI sidebar chat in a web panel: page Q&A, summaries and rewrites.
+AI chat in a web panel: ask about the page you're on, summarize, rewrite or translate it, and pull in other tabs, files, notes or your history as context.
 
 | | |
 |---|---|
@@ -8,14 +8,27 @@ AI sidebar chat in a web panel: page Q&A, summaries and rewrites.
 | **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
 | **Author** | PaRr0tBoY |
 | **Upstream** | [PaRr0tBoY/Awesome-Vivaldi](https://github.com/PaRr0tBoY/Awesome-Vivaldi) |
-| **Requires** | [vivid-ai](../vivid-ai/README.md), [vivid-markdown](../vivid-markdown/README.md), [vivid-toast](../vivid-toast/README.md), an OpenAI-compatible endpoint or Ollama, configured in Settings through [mod-config](../mod-config/README.md) |
+| **Requires** | [vivid-ai](../vivid-ai/README.md), [vivid-markdown](../vivid-markdown/README.md), [vivid-toast](../vivid-toast/README.md), [mod-config](../mod-config/README.md). Also an OpenAI-compatible AI endpoint or Ollama, set in its settings |
+
+![Diabar](screenshot.png)
 
 ## Install
 
 JS mods are injected into Vivaldi's `window.html`. The easiest way is the repo's [one-time patcher](../../../tools/patcher/README.md):
 
-1. Copy `Diabar.js` into the patcher's mods folder (`.js` into `tools/patcher/js/`).
+1. Copy `Diabar.js`, `VividAI.js`, `VividMarkdown.js`, `ModConfig.js` and `VividToast.js` into `tools/patcher/js/`, and `VividToast.css` into `tools/patcher/css/`. The installer page adds the libraries by itself.
 2. Run `python tools/patcher/vivaldi_patcher.py patch`.
 3. Restart Vivaldi. Run the patcher again after every Vivaldi update.
 
+4. Set an AI provider and key in **Settings → Appearance → Mod Config**, panel *AI Config* (from [ModConfig](../mod-config/README.md)). Diabar uses the *Diabar* module's provider, or the default one.
+
 Doing it by hand or with a mod manager is covered in [docs/getting-started/js-mods.md](../../../docs/getting-started/js-mods.md).
+
+## Use
+
+- **Open it** from its web panel (a lightning icon in the panel bar, titled *Ask in Page*), from the page's right-click menu (**Ask About Page**, or **Ask About Selection** on selected text), or with the **Ask** button that appears next to selected text.
+- **@ adds context:** the current page, other open tabs (one, all tabs of a site, a stack, a workspace or every tab), downloaded or local files, Vivaldi notes, the last 24 hours of history, or local memory.
+- **/ runs a command:** Analyze, Summarize, Explain, Rewrite, Shorter, Translate, Make table, Extract action items.
+- **Replies** can be copied, retried, edited (later replies are redone) or saved to a new or existing Vivaldi note.
+- **History:** conversations are saved per page and listed under *History*. Open one in a tab, or import and export them. They're stored in the browser profile's private file storage (`.askonpage`).
+- The interface follows your browser language (English, Chinese, Japanese, Korean, Spanish, French, German, Portuguese, Russian and more).

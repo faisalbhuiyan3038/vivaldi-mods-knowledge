@@ -1,6 +1,6 @@
 # Remove Clutter
 
-Hides scrollbars and other UI clutter.
+Hides scrollbars in the vertical tab bar and the workspace list, the tab bar's lock button, and the main bar's *update available* button.
 
 | | |
 |---|---|
@@ -9,6 +9,8 @@ Hides scrollbars and other UI clutter.
 | **Author** | PaRr0tBoY |
 | **Upstream** | [PaRr0tBoY/Awesome-Vivaldi](https://github.com/PaRr0tBoY/Awesome-Vivaldi) |
 
+![Remove Clutter](screenshot.png)
+
 ## Install
 
 1. Open `vivaldi://experiments` and turn on **Allow for using CSS modifications**.
@@ -16,3 +18,7 @@ Hides scrollbars and other UI clutter.
 3. Restart Vivaldi.
 
 The [patcher](../../../tools/patcher/README.md) can also bundle CSS: put the file in its `css/` folder.
+
+## Known issues
+
+- With this mod on, Vivaldi's *update available* button in the main bar never shows, so you won't see that an update is ready. Check **Help → Check for Updates** now and then, or remove the `.toolbar.toolbar-mainbar.toolbar-required.update` rule from the file.
