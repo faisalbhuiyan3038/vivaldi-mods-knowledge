@@ -1,4 +1,4 @@
-// PiP window helper for Vivaldi's UI (window.html)  v1.0.0
+// PiP window helper for Vivaldi's UI (window.html)  v1.1.0
 //
 // Companion to the Firefox-style picture-in-picture mod (picture-in-picture.js in
 // resources\vivaldi\components\picture-in-picture\). Web pages can't move windows between monitors or make a
@@ -18,7 +18,7 @@
   if (window.__vivaldiPipHelper) return;
   window.__vivaldiPipHelper = true;
 
-  const VERSION = 1;
+  const VERSION = 2;
   const PIP_COMPONENT_ID = 'jffbochibkahlbbmanpmndnhmeliecah'; // Vivaldi's internal picture-in-picture component
   const LOG = (...a) => console.debug('[FPiP helper]', ...a);
 
@@ -79,6 +79,123 @@
     left = Math.round(Math.min(Math.max(left, s.left), s.left + s.width - width));
     top = Math.round(Math.min(Math.max(top, s.top), s.top + s.height - height));
     return { left, top, width, height };
+  }
+
+  // —— Fullscreen window: Vivaldi side effects ——
+  // "Always use Auto-hide in Fullscreen" is decided by whether the *active* window is fullscreen, so while our
+  // fullscreen window is focused every other window (and the PiP) switches to auto-hide too, and focusing one of
+  // them flips it back mid-transition, which can crash Vivaldi. Plain fullscreen hides the UI anyway, so turn the
+  // setting off while a fullscreen window of ours is open. The marker in storage lets any window's helper (or the
+  // next start, after a crash) put it back.
+  const AUTOHIDE_PREF = 'vivaldi.auto_hide.in_fullscreen';
+  const AUTOHIDE_KEY = 'fpip.autoHideSuspended'; // { windowIds: [our fullscreen windows] }
+  const prefValue = async (path) => { const p = await vivaldi.prefs.get(path); return p && typeof p === 'object' && 'value' in p ? p.value : p; };
+  const heldAutoHide = async () => (await chrome.storage.local.get(AUTOHIDE_KEY))[AUTOHIDE_KEY] || null;
+
+  async function suspendAutoHide(windowId) {
+    try {
+      const held = await heldAutoHide();
+      if (held) return chrome.storage.local.set({ [AUTOHIDE_KEY]: { windowIds: [...new Set([...held.windowIds, windowId])] } });
+      if ((await prefValue(AUTOHIDE_PREF)) !== true) return;
+      await chrome.storage.local.set({ [AUTOHIDE_KEY]: { windowIds: [windowId] } });
+      await vivaldi.prefs.set({ path: AUTOHIDE_PREF, value: false });
+    } catch (e) { LOG('could not suspend auto-hide in fullscreen:', e && e.message); }
+  }
+
+  // `closingId` is leaving fullscreen; null = only drop windows that no longer exist (startup).
+  async function restoreAutoHide(closingId = null) {
+    try {
+      const held = await heldAutoHide();
+      if (!held) return;
+      const open = new Set((await chrome.windows.getAll()).map((w) => w.id));
+      const left = held.windowIds.filter((id) => id !== closingId && open.has(id));
+      if (left.length) {
+        if (left.length !== held.windowIds.length) await chrome.storage.local.set({ [AUTOHIDE_KEY]: { windowIds: left } });
+        return;
+      }
+      await chrome.storage.local.remove(AUTOHIDE_KEY);
+      // Only undo our own change: if the setting isn't off any more, the user changed it meanwhile.
+      if ((await prefValue(AUTOHIDE_PREF)) === false) await vivaldi.prefs.set({ path: AUTOHIDE_PREF, value: true });
+      LOG('auto-hide in fullscreen restored');
+    } catch (e) { LOG('could not restore auto-hide in fullscreen:', e && e.message); }
+  }
+  chrome.windows.onRemoved.addListener((id) => { restoreAutoHide(id); });
+  restoreAutoHide();
+
+  // Moving a tab to another window drops its workspace and stack (Vivaldi keeps them in the tab's vivExtData), so
+  // it would come back from fullscreen in the Default workspace, unstacked. The helper that sent it away (in the
+  // original window, which stays open) remembers both and restores them when the tab is attached here again.
+  const ext = (t) => { try { return JSON.parse(t.vivExtData || '{}'); } catch (_) { return {}; } };
+  const homes = new Map();  // tabId -> { workspaceId, group, title, mates } (tabs sent to fullscreen from here)
+  const homing = new Map(); // tabId -> promise of goHome (activateTab waits for it)
+
+  async function homeOf(tabId) {
+    const t = await chrome.tabs.get(tabId);
+    const e = ext(t);
+    const mates = e.group ? (await chrome.tabs.query({ windowId: t.windowId })).filter((x) => x.id !== tabId && ext(x).group === e.group) : [];
+    return { workspaceId: e.workspaceId || 0, group: e.group || null, title: e.fixedGroupTitle || '', mates: mates.map((x) => x.id) };
+  }
+
+  // tabsPrivate.move reports failure in its result. 8.3 refuses moves into a workspace with no tabs (the video
+  // may have been its only one): give it a placeholder tab for the move, as Vivaldi does.
+  async function tabsMove(opts, windowId) {
+    const run = async () => {
+      const r = await vivaldi.tabsPrivate.move(opts);
+      if (r && r.success === false) throw new Error(r.message || 'tab move failed');
+      return r;
+    };
+    try { return await run(); } catch (e) {
+      const ws = opts.workspaceId;
+      if (!ws || ws === 'window' || !/invalid workspaceId/.test(e.message)) throw e;
+      const ph = await chrome.tabs.create({ windowId, workspaceId: ws, active: false, url: 'about:blank' });
+      try { return await run(); } finally { await chrome.tabs.remove(ph.id).catch(() => {}); }
+    }
+  }
+
+  async function goHome(tabId, home) {
+    const t = await chrome.tabs.get(tabId);
+    const ws = home.workspaceId || 'window';
+    const here = await chrome.tabs.query({ windowId: t.windowId });
+    const stack = home.group && here.filter((x) => x.id !== tabId && ext(x).group === home.group);
+    if (stack && stack.length) {
+      // Its stack is still there: back into it (that also puts it in the stack's workspace).
+      await tabsMove({ tabIds: [tabId], target: stack[stack.length - 1].id, tweaks: ['do-not-reparent', 'into'], workspaceId: ws }, t.windowId);
+    } else if (home.group) {
+      // It was a two-tab stack, which dissolved when it left: stack it again with the tab(s) that are left.
+      // New stacks land in the active workspace, so stack first, then move the stack.
+      const mates = here.filter((x) => home.mates.includes(x.id) && !ext(x).group).map((x) => x.id);
+      if (mates.length) {
+        const r = await tabsMove({ tabIds: [...mates, tabId], target: mates[0], tweaks: ['do-not-reparent', 'create-new-group'] }, t.windowId);
+        if (r && r.group && home.title) await vivaldi.tabsPrivate.setGroupProperties({ groupExtId: r.group, groupTitle: home.title });
+        if (home.workspaceId) await tabsMove({ tabIds: [...mates, tabId], target: 'last', tweaks: ['do-not-reparent'], workspaceId: ws }, t.windowId);
+      } else if (home.workspaceId) {
+        await tabsMove({ tabIds: [tabId], target: 'last', tweaks: ['do-not-reparent'], workspaceId: ws }, t.windowId);
+        await chrome.tabs.move(tabId, { index: t.index });
+      }
+    } else if (home.workspaceId) {
+      await tabsMove({ tabIds: [tabId], target: 'last', tweaks: ['do-not-reparent'], workspaceId: ws }, t.windowId);
+      await chrome.tabs.move(tabId, { index: t.index }); // the workspace move put it last
+    }
+  }
+
+  chrome.tabs.onAttached.addListener(async (tabId, info) => {
+    const home = homes.get(tabId);
+    if (!home || info.newWindowId !== (await myWindowId)) return;
+    homes.delete(tabId);
+    const p = goHome(tabId, home).catch((e) => LOG('could not put tab', tabId, 'back in its workspace:', e && e.message));
+    homing.set(tabId, p);
+    await p;
+    homing.delete(tabId);
+  });
+  chrome.tabs.onRemoved.addListener((tabId) => homes.delete(tabId)); // closed in the fullscreen window
+
+  // Activating a tab doesn't switch Vivaldi to its workspace. VividMenu (optional) knows how; without it the tab
+  // is activated in its workspace and shows when you switch there.
+  async function showWorkspaceOf(tabId) {
+    const VM = window.VividMenu;
+    if (!VM || typeof VM.switchWorkspace !== 'function') return;
+    const ws = ext(await chrome.tabs.get(tabId)).workspaceId || 0;
+    if (VM.activeWorkspace() !== ws) await VM.switchWorkspace(ws);
   }
 
   // —— Extension pages ——
@@ -199,7 +316,9 @@
               width: Math.round(Math.min(960, s.width - 80)), height: Math.round(Math.min(600, s.height - 80)) }
           : {};
         const origin = { origWindowId: tab.windowId, origIndex: tab.index };
+        homes.set(tab.id, await homeOf(tab.id));
         const win = await chrome.windows.create({ tabId: tab.id, focused: true, ...bounds });
+        await suspendAutoHide(win.id);
         await chrome.windows.update(win.id, { state: 'fullscreen' });
         LOG('tab', tab.id, 'fullscreen in window', win.id, 'on', JSON.stringify(s));
         return { ok: true, windowId: win.id, ...origin };
@@ -208,11 +327,13 @@
       case 'exitFullscreen': {
         let target = msg.origWindowId;
         try { await chrome.windows.get(target); } catch (_) { target = null; }
+        await restoreAutoHide(tab.windowId);
         if (target === null) {
           // The original window is gone: keep the tab in this window, just leave fullscreen.
           await chrome.windows.update(tab.windowId, { state: 'maximized' });
           return { ok: true, stayed: true };
         }
+        // The original window's helper puts it back in its workspace and stack when it arrives (see onAttached).
         await chrome.tabs.move(tab.id, { windowId: target, index: Number.isInteger(msg.origIndex) ? msg.origIndex : -1 });
         LOG('tab', tab.id, 'back in window', target, 'at', msg.origIndex);
         return { ok: true };
@@ -331,6 +452,8 @@
 
       // Sent after exitFullscreen for "back to tab"; answered by the helper of the window the tab is now in.
       case 'activateTab':
+        await homing.get(tab.id);
+        await showWorkspaceOf(tab.id);
         await chrome.tabs.update(tab.id, { active: true });
         await chrome.windows.update(tab.windowId, { focused: true });
         return { ok: true };

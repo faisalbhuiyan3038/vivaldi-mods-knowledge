@@ -8,6 +8,7 @@ Firefox / Yandex-style picture-in-picture: videos keep playing in PiP when you s
 | **Tested on** | Vivaldi 8.3.4191.47 (Chromium 156), Windows 11 (see *Tested*) |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 | **Upstream** | PiP Plus player ported from the Firefox mod `firefox-pip-fix` in faisalbhuiyan3038's own Firefox repo `firefox-mods-knowledge` |
+| **Optional** | [vivid-menu](../vivid-menu/README.md), so **Back to tab** from fullscreen switches to the video's workspace |
 | **Conflicts** | [advanced-pip](../../archived/advanced-pip/README.md) (archived): both replace Vivaldi's PiP script |
 
 ## What it does
@@ -19,8 +20,9 @@ Firefox / Yandex-style picture-in-picture: videos keep playing in PiP when you s
   - Sites that draw captions as page text and have no subtitle tracks get that text mirrored into the PiP window, the way Firefox does it: YouTube, Netflix, Prime Video and Disney+. On YouTube, CC also turns YouTube's own captions on, and turns them off again when PiP closes.
 - **Fullscreen on the PiP's monitor** (button, `F` or double-click), like Firefox and Yandex. Move the PiP window to your second monitor, press F, and the video goes fullscreen *on that monitor*; your browsing window on the other monitor isn't touched. You get the same controls and captions as in PiP.
   - Chromium can't make a PiP window fullscreen, so the UI helper (`pip-window-helper.js`, see Install) moves the video's tab into its own fullscreen window on that monitor.
-  - **F**, **Esc** or a double-click puts the tab back in its original place and the video drops back into PiP.
-  - **Back to tab** returns the tab and switches to it. **X** returns it and pauses the video.
+  - **F**, **Esc** or a double-click puts the tab back in its original place, workspace and stack, and the video drops back into PiP.
+  - While the fullscreen window is open, Vivaldi's **Always use Auto-hide in Fullscreen** setting is switched off and then switched back on. Vivaldi applies that setting to every window whenever the active window is fullscreen, so your other windows would otherwise go into auto-hide too, and clicking one could crash Vivaldi. The fullscreen window hides Vivaldi's interface either way. If Vivaldi closes in the meantime, the setting is restored on the next start.
+  - **Back to tab** returns the tab and switches to it, and to its workspace if [vivid-menu](../vivid-menu/README.md) is installed. **X** returns it and pauses the video.
   - Without the helper, F only maximizes the PiP window, which Chromium caps at about half the screen.
 - **Opens where you last left it, on any monitor**, like Firefox. Drag a PiP window to your second monitor once, and every later PiP opens there, on every site. This includes automatic ones on tab switch and the one that comes back after fullscreen. The helper remembers the monitor, the nearest corner and the size. If that monitor isn't connected, PiP stays on a screen that is. Chromium itself always opens PiP bottom-right on the primary monitor, so the window shows up there for a moment and then jumps to its place. Needs the UI helper; it can be turned off in the settings.
 - **No black bars.** The PiP window takes the video's own shape: 16:9, 4:3, 21:9 or vertical 9:16. Its size is the size you last left a PiP window at, measured by area, so a vertical video gets a tall window of about the same size instead of a huge one.
