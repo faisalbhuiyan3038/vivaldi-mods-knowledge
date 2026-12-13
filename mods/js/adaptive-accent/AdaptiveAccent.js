@@ -3,14 +3,22 @@
 // the page shows none, nudged lighter or darker for readable text), re-picks on every switch and load so it never lags a tab behind,
 // and paints the tab bar, address row and bookmark bar with it. Works only while the theme's own
 // "Accent from page" is on, so it never touches themes that keep their own colours.
-(() => {
+(async () => {
   'use strict';
   window.AdaptiveAccent?.stop?.(); // loaded again (tests, manual injection): one copy runs at a time
   let stopped = false;
 
   // 'frame': tab bar, address row and bookmark bar take the page colour; the active tab and address field
   //          lift slightly from it. 'tab': only the active tab, as Vivaldi does, with better picking.
-  const MODE = 'frame';
+  // Options: Settings → Appearance → Mod Config, panel "Adaptive Accent" (with ModConfig); without it, the defaults below.
+  const modSettings = async p => { await new Promise(r => setTimeout(r)); // ModConfig may load after this mod
+    return window.ModConfig ? window.ModConfig.settings(p) : Object.fromEntries(p.fields.map(f => [f.key, f.defaultValue])); };
+  const opts = await modSettings({ key: 'adaptiveAccent', label: 'Adaptive Accent', hint: 'Restart Vivaldi after changing these.', fields: [
+    { key: 'mode', label: 'Paint', type: 'select', options: ['frame', 'tab'], defaultValue: 'frame',
+      help: 'frame: tab bar, address row and bookmark bar take the page colour. tab: only the active tab, as Vivaldi does.' },
+  ] });
+  if (stopped) return; // replaced while the options loaded
+  const MODE = opts.mode;
 
   // 'top' (default, as Firefox's Adaptive Tab Bar Colour): what's painted at the top; the page's theme-color is
   // ignored, since it often isn't what the page shows. 'theme-color': the page's <meta name="theme-color"> first.

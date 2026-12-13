@@ -8,6 +8,7 @@ The workspace's name in the window title, so the taskbar and Alt+Tab tell your w
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (`test-workspace-tools.mjs`, 7 checks) |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 | **Requires** | [VividMenu](../vivid-menu/README.md) |
+| **Optional** | [mod-config](../mod-config/README.md), for the options |
 
 ## What it does
 
@@ -25,7 +26,7 @@ The workspace's name in the window title, so the taskbar and Alt+Tab tell your w
 
 ## Options
 
-At the top of `WorkspaceTools.js`: `FEATURES` (`titleName`, `lastToggle`, `sleepIdle`), `TOGGLE_KEY` (`alt+\``), `SLEEP_AFTER_H` (`4`).
+In **Settings → Appearance → Mod Config**, panel *Workspace Tools* (needs [mod-config](../mod-config/README.md); restart Vivaldi after a change): the name in the window title, the last-workspace shortcut and its key (`alt+\``), and sleeping idle workspaces and after how many hours (4).
 
 ## How the title works
 

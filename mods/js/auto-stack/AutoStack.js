@@ -1,21 +1,31 @@
 // Auto Stack: one click on a toolbar button, or "Auto Stack Tabs" in Quick Commands, stacks the loose tabs of
-// the current workspace. With AI set up below, tabs are grouped by topic; otherwise tabs from the same site are
-// stacked. Tabs join an existing stack of the same name. Pinned and already-stacked tabs stay put.
-// Requires ModCommands (mods/js/mod-commands). Optional: VividToast (result toast).
+// the current workspace. With an AI provider set up in Mod Config, tabs are grouped by topic; otherwise tabs from
+// the same site are stacked. Tabs join an existing stack of the same name. Pinned and already-stacked tabs stay put.
+// Requires ModCommands (mods/js/mod-commands). Optional: ModConfig (AI provider), VividToast (result toast).
 (() => {
   'use strict';
 
-  // AI: any OpenAI-compatible chat completions endpoint. Leave endpoint or model empty to stack by site.
-  // Fill these in your patcher copy (tools/patcher/js/AutoStack.js), never in the repo copy.
-  //   OpenAI:     'https://api.openai.com/v1/chat/completions', model 'gpt-4o-mini'
-  //   OpenRouter: 'https://openrouter.ai/api/v1/chat/completions'
-  //   Ollama:     'http://localhost:11434/v1/chat/completions' (no key needed)
-  const AI = {
-    endpoint: '',
-    apiKey: '',
-    model: '',
-    timeout: 60000, // ms
-  };
+  // AI: the provider set up in Mod Config (Settings → Appearance → Mod Config → AI Config). Its Module Assignment
+  // can give "Auto Stack" its own provider; otherwise the default one is used. No provider, or one without a key
+  // (a local endpoint such as Ollama needs none): tabs are stacked by site.
+  // `AI` overrides Mod Config when endpoint and model are set (the test uses it).
+  const AI = { endpoint: '', apiKey: '', model: '' };
+  const AI_TIMEOUT = 60000; // ms
+  async function aiConfig() {
+    if (AI.endpoint && AI.model) return AI;
+    try {
+      const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('.askonpage');
+      const ai = JSON.parse(await (await (await dir.getFileHandle('config.json')).getFile()).text())?.ai;
+      const list = Array.isArray(ai?.providers) ? ai.providers : [];
+      const p = list.find(x => x.id === (ai.moduleProviderIds?.autoStack || ai.defaultProviderId)) || list[0];
+      const endpoint = String(p?.apiEndpoint || '').trim(), model = String(p?.model || '').trim();
+      const apiKey = String(p?.apiKey || '').trim();
+      const local = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(endpoint);
+      // ModConfig starts with a placeholder key in brackets: that's no key.
+      if (!endpoint || !model || (!local && (!apiKey || /^\[.*\]$/.test(apiKey)))) return null;
+      return { endpoint, apiKey, model };
+    } catch { return null; } // no Mod Config, or nothing saved yet
+  }
   const MAX_AI_TABS = 80; // keeps the prompt small; the rest are left alone
 
   const WINDOW_ID = window.vivaldiWindowId;
@@ -52,7 +62,7 @@
   }
 
   // AI grouping, prompt adapted from Tidy Tabs (mods/archived/tidy-tabs). Returns [{name, tabs}].
-  async function byTopic(tabs, stacks) {
+  async function byTopic(tabs, stacks, ai) {
     tabs = tabs.slice(0, MAX_AI_TABS);
     const lines = tabs.map((t, i) => `${i}: ${host(t.url || t.pendingUrl)} | ${(t.title || 'Untitled').slice(0, 80)}`).join('\n');
     const prompt = `Group these browser tabs into stacks by what the user is doing with them (a task or topic, read from the titles), not by website.
@@ -62,11 +72,11 @@ Leave out tabs that fit no group, rather than guessing. Each tab in at most one 
 Tabs ("id: site | title"):
 ${lines}
 Reply with JSON only: {"groups":[{"name":"Stack name","tab_ids":[0,1]}]}`;
-    const res = await fetch(AI.endpoint, {
+    const res = await fetch(ai.endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(AI.apiKey && { Authorization: `Bearer ${AI.apiKey}` }) },
-      body: JSON.stringify({ model: AI.model, temperature: 0.2, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: prompt }] }),
-      signal: AbortSignal.timeout(AI.timeout),
+      headers: { 'Content-Type': 'application/json', ...(ai.apiKey && { Authorization: `Bearer ${ai.apiKey}` }) },
+      body: JSON.stringify({ model: ai.model, temperature: 0.2, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: prompt }] }),
+      signal: AbortSignal.timeout(AI_TIMEOUT),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status} ${(await res.text().catch(() => '')).slice(0, 200)}`);
     const data = await res.json();
@@ -99,8 +109,9 @@ Reply with JSON only: {"groups":[{"name":"Stack name","tab_ids":[0,1]}]}`;
       if (!loose.length) return toast('No loose tabs to stack');
 
       let groups, how = 'by site';
-      if (AI.endpoint && AI.model) {
-        try { groups = await byTopic(loose, stacks); how = 'by topic'; }
+      const ai = await aiConfig();
+      if (ai) {
+        try { groups = await byTopic(loose, stacks, ai); how = 'by topic'; }
         catch (e) { console.warn('[AutoStack] AI grouping failed, stacking by site:', e); toast(`AI grouping failed (${e.message}), stacking by site`); }
       }
       const moves = plan(groups || bySite(loose), stacks);

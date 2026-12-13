@@ -8,6 +8,7 @@ Briefly shows an auto-hidden tab bar when you open, close or switch tabs. Mouse-
 | **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
 | **Author** | PaRr0tBoY |
 | **Upstream** | [PaRr0tBoY/Awesome-Vivaldi](https://github.com/PaRr0tBoY/Awesome-Vivaldi) |
+| **Optional** | [mod-config](../mod-config/README.md), to turn the features on or off |
 
 ![Interaction Feedback](screenshot.png)
 
@@ -23,7 +24,7 @@ Doing it by hand or with a mod manager is covered in [docs/getting-started/js-mo
 
 ## Options
 
-`CONFIG` at the top of `InteractionFeedback.js` turns each feature on or off:
+Turn each feature on or off in **Settings → Appearance → Mod Config**, panel *Interaction Feedback* (needs [mod-config](../mod-config/README.md); restart Vivaldi after a change). Without Mod Config, the defaults below apply. Timings and colours stay in `CONFIG` at the top of `InteractionFeedback.js`:
 
 | Feature | Default | What it does |
 |---|---|---|

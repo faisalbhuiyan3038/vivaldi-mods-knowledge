@@ -7,7 +7,7 @@ A better *Accent from page*. It picks the colour the page actually shows at its 
 | **Type** | JS mod |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (`test-adaptive-accent.mjs`, 52 checks) |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
-| **Optional** | [ModCommands](../mod-commands/README.md), for the two Quick Commands entries |
+| **Optional** | [ModCommands](../mod-commands/README.md), for the two Quick Commands entries; [mod-config](../mod-config/README.md), to pick frame or tab |
 
 ![Adaptive Accent](screenshot.png)
 
@@ -56,7 +56,7 @@ Pages scripts can't reach (`vivaldi://` pages, the extension store) keep Vivaldi
 - **Adaptive Accent: Prefer top colour** (default, as in the Firefox extension): what's painted at the top, else the browser theme's colour. `theme-color` is ignored.
 - **Adaptive Accent: Prefer theme-color**: the page's `theme-color` (matching the current light/dark scheme) first, else what's painted at the top.
 
-**Frame or tab.** `MODE` at the top of `AdaptiveAccent.js`:
+**Frame or tab.** *Paint* in **Settings → Appearance → Mod Config**, panel *Adaptive Accent* (needs [mod-config](../mod-config/README.md); restart Vivaldi after a change):
 
 - `'frame'` (default): tab bar, address row and bookmark bar take the page colour; the active tab and address field lift slightly from it.
 - `'tab'`: only the active tab takes the colour, as stock Vivaldi does, but picked better and never stale.

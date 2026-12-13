@@ -1,15 +1,20 @@
 // Stack Tools: "Move to stack ▸" in the tab menu (stacks from every workspace), "Open folder as stack"
 // in the bookmark bar's folder menu, and pasting several links into the address bar opens them as a stack.
 // Requires VividMenu (mods/js/vivid-menu), loaded first.
-(() => {
+(async () => {
   'use strict';
 
-  const FEATURES = {
-    moveToStack: true,
-    folderAsStack: true,
-    pasteLinksAsStack: true,
-  };
-  const ASK_ABOVE = 25; // opening more tabs than this asks first
+  // Options: Settings → Appearance → Mod Config, panel "Stack Tools" (with ModConfig); without it, the defaults below.
+  const modSettings = async p => { await new Promise(r => setTimeout(r)); // ModConfig may load after this mod
+    return window.ModConfig ? window.ModConfig.settings(p) : Object.fromEntries(p.fields.map(f => [f.key, f.defaultValue])); };
+  const opts = await modSettings({ key: 'stackTools', label: 'Stack Tools', hint: 'Restart Vivaldi after changing these.', fields: [
+    { key: 'moveToStack', label: 'Move to stack', type: 'boolean', defaultValue: true, help: '"Move to stack ▸" in the tab menu.' },
+    { key: 'folderAsStack', label: 'Open folder as stack', type: 'boolean', defaultValue: true, help: 'In the bookmark bar folder menu.' },
+    { key: 'pasteLinksAsStack', label: 'Paste links as stack', type: 'boolean', defaultValue: true, help: 'Pasting several links into the address bar opens them as a stack.' },
+    { key: 'askAbove', label: 'Ask above', type: 'number', min: 1, step: 1, defaultValue: 25, unit: 'tabs', help: 'Opening more tabs than this asks first.' },
+  ] });
+  const FEATURES = opts;
+  const ASK_ABOVE = opts.askAbove; // opening more tabs than this asks first
 
   // Bare words like "file.txt" or "README.md" look like domains; a bare line counts only with a path,
   // "www." or one of these TLDs. shortcut: misses bare "site.xyz" lines, add TLDs here if that bites.

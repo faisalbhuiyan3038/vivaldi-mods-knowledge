@@ -1,12 +1,22 @@
 // Workspace Tools: the workspace's name in the window title (taskbar, Alt+Tab), one shortcut to flip between
 // your last two workspaces, and workspaces you haven't opened for a while go to sleep (tabs hibernated).
 // Requires VividMenu, loaded first.
-(() => {
+(async () => {
   'use strict';
 
-  const FEATURES = { titleName: true, lastToggle: true, sleepIdle: true };
-  const TOGGLE_KEY = 'alt+`';
-  const SLEEP_AFTER_H = 4; // hibernate the tabs of workspaces not opened for this long
+  // Options: Settings → Appearance → Mod Config, panel "Workspace Tools" (with ModConfig); without it, the defaults below.
+  const modSettings = async p => { await new Promise(r => setTimeout(r)); // ModConfig may load after this mod
+    return window.ModConfig ? window.ModConfig.settings(p) : Object.fromEntries(p.fields.map(f => [f.key, f.defaultValue])); };
+  const opts = await modSettings({ key: 'workspaceTools', label: 'Workspace Tools', hint: 'Restart Vivaldi after changing these.', fields: [
+    { key: 'titleName', label: 'Name in window title', type: 'boolean', defaultValue: true, help: 'The workspace name shows in the taskbar and Alt+Tab.' },
+    { key: 'lastToggle', label: 'Last-workspace shortcut', type: 'boolean', defaultValue: true, help: 'Flip between your last two workspaces.' },
+    { key: 'toggleKey', label: 'Shortcut', type: 'text', defaultValue: 'alt+`', placeholder: 'alt+`', help: 'Modifiers and a key joined with +.' },
+    { key: 'sleepIdle', label: 'Sleep idle workspaces', type: 'boolean', defaultValue: true, help: 'Hibernate the tabs of workspaces you haven\'t opened for a while.' },
+    { key: 'sleepAfterHours', label: 'Sleep after', type: 'number', min: 1, step: 1, defaultValue: 4, unit: 'h', help: 'Hours a workspace stays unopened before its tabs sleep.' },
+  ] });
+  const FEATURES = opts;
+  const TOGGLE_KEY = opts.toggleKey.trim() || 'alt+`';
+  const SLEEP_AFTER_H = Math.max(1, opts.sleepAfterHours); // hibernate the tabs of workspaces not opened for this long
   const KEY = 'workspaceTools.lastSeen';
   const HOUR = 36e5, MIN = 6e4;
 

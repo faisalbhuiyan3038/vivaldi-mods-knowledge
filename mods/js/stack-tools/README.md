@@ -7,7 +7,7 @@ Put any tab into any stack from its right-click menu, open a bookmark folder as 
 | **Type** | JS mod |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (`test-stack-tools.mjs`, 14 checks) |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
-| **Requires** | [VividMenu](../vivid-menu/README.md) (and optionally [vivid-toast](../vivid-toast/README.md) for error toasts) |
+| **Requires** | [VividMenu](../vivid-menu/README.md) (and optionally [vivid-toast](../vivid-toast/README.md) for error toasts, [mod-config](../mod-config/README.md) for the options) |
 
 ![Stack Tools](screenshot.png)
 
@@ -32,7 +32,7 @@ All items go into Vivaldi's own native menus, so they follow your theme and menu
 
 ## Options
 
-At the top of `StackTools.js`: `FEATURES` turns each of the three features on or off, and `ASK_ABOVE` (25) sets how many tabs open without asking.
+In **Settings → Appearance → Mod Config**, panel *Stack Tools* (needs [mod-config](../mod-config/README.md); restart Vivaldi after a change): each of the three features on or off, and *Ask above* (25), how many tabs open without asking.
 
 ## Testing
 

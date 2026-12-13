@@ -28,11 +28,29 @@ A menu next to the *Mod Config* heading picks the panel: *AI Config* (providers 
 
 
 - **AI providers.** Add one or more providers from presets (OpenRouter, DeepSeek, Groq, Z.ai, Mimo) or a custom OpenAI-compatible endpoint, with key and model. A *Get API key* link opens the provider's key page. The first default is OpenRouter's `openrouter/free` model with a placeholder key, so add your own key before using any AI mod.
-- **Module Assignment.** Pick which provider each AI mod uses (Diabar, Arc Peek, and the archived Tidy and Ask on Page mods), or leave it on the default.
-- **Mod panels.** Options for [Arc Peek](../vivid-peek/README.md), [Auto Hide Panel](../auto-hide-panel/README.md), and the archived Quick Capture, Tidy Series and Workspace Theme mods.
+- **Module Assignment.** Pick which provider each AI mod uses (Diabar, Arc Peek, [Auto Stack](../auto-stack/README.md), and the archived Tidy and Ask on Page mods), or leave it on the default.
+- **Mod panels.** Options for [Arc Peek](../vivid-peek/README.md), [Auto Hide Panel](../auto-hide-panel/README.md), and the archived Quick Capture, Tidy Series and Workspace Theme mods. Mods that bring their own panel add it to the menu when they're installed: [Adaptive Accent](../adaptive-accent/README.md), [Interaction Feedback](../interaction-feedback/README.md), [Page Transitions](../page-transitions/README.md), [Stack Tools](../stack-tools/README.md), [Tab Polish](../tab-polish/README.md), [Workspace Tools](../workspace-tools/README.md) and [Vivid Toast](../vivid-toast/README.md). Their options apply after a Vivaldi restart.
 - **Import / Export** the whole configuration as a JSON file.
 
 Everything is saved in one file, `.askonpage/config.json`, in the profile's private file storage (OPFS), with a `.bak` copy that is restored if the file is damaged. Changes reach the mods at once through a `vivaldi-mod-config-updated` event.
+
+## For mod authors
+
+A mod describes its options and gets their saved values in one call. That adds its panel to the menu and returns the saved values merged over the defaults:
+
+```js
+const panel = { key: 'myMod', label: 'My Mod', hint: 'Restart Vivaldi after changing these.', fields: [
+  { key: 'enabled', label: 'Enabled', type: 'boolean', defaultValue: true, help: 'Shown in the info tooltip.' },
+  { key: 'style', label: 'Style', type: 'select', options: ['a', 'b'], defaultValue: 'a' },
+  { key: 'limit', label: 'Limit', type: 'number', min: 1, step: 1, defaultValue: 25, unit: 'tabs' },
+  { key: 'shortcut', label: 'Shortcut', type: 'text', defaultValue: 'alt+v' },
+] };
+await new Promise(r => setTimeout(r)); // ModConfig may load after your mod
+const opts = window.ModConfig ? await window.ModConfig.settings(panel)
+  : Object.fromEntries(panel.fields.map(f => [f.key, f.defaultValue])); // without ModConfig: the defaults
+```
+
+Field types: `boolean`, `select`, `multiSelect`, `number`, `list`, `text`. List ModConfig as **Optional** in your README so the installer loads it first. The values are read once, at start-up.
 
 ## Known issues
 

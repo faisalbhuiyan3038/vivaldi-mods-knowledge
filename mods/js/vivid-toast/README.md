@@ -23,7 +23,7 @@ Doing it by hand or with a mod manager is covered in [docs/getting-started/js-mo
 
 ## On its own
 
-Installed alone it adds one thing: when a tab opens in the background, a 3-second toast says *New background tab opened*. Click it to switch to the tab, or **Undo** to close it. Turn this off with `backgroundTabToast: false` in `FEATURE_CONFIG` at the top of `VividToast.js`. Its text is English, or Chinese in a Chinese UI.
+Installed alone it adds one thing: when a tab opens in the background, a 3-second toast says *New background tab opened*. Click it to switch to the tab, or **Undo** to close it. Turn this off with *Background tab toast* in **Settings → Appearance → Mod Config**, panel *Vivid Toast* (needs [mod-config](../mod-config/README.md); restart Vivaldi after a change). Its text is English, or Chinese in a Chinese UI.
 
 ## For mod authors
 

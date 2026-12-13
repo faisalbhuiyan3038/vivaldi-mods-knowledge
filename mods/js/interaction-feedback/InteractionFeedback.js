@@ -619,9 +619,17 @@
     console.log(LOG, "Ready");
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
-  } else {
-    init();
-  }
+  // Options: Settings → Appearance → Mod Config, panel "Interaction Feedback" (with ModConfig); without it, the defaults below.
+  const modSettings = async p => { await new Promise(r => setTimeout(r)); // ModConfig may load after this mod
+    return window.ModConfig ? window.ModConfig.settings(p) : Object.fromEntries(p.fields.map(f => [f.key, f.defaultValue])); };
+  modSettings({ key: "interactionFeedback", label: "Interaction Feedback", hint: "Restart Vivaldi after changing these.", fields: [
+    { key: "autoHidePulse", label: "Tab bar peek", type: "boolean", defaultValue: CONFIG.autoHidePulse.enabled, help: "An auto-hidden tab bar peeks out briefly when tabs change." },
+    { key: "gestureTrail", label: "Gesture trail", type: "boolean", defaultValue: CONFIG.gestureTrail.enabled, help: "Draw a trail while you make a mouse gesture (right-button drag)." },
+    { key: "tiledTabIndicator", label: "Tiled tab indicator", type: "boolean", defaultValue: CONFIG.tiledTabIndicator.enabled, help: "Tabs tiled together look merged in the tab bar." },
+    { key: "dragAvoidance", label: "Drag-to-split animation", type: "boolean", defaultValue: CONFIG.dragAvoidance.enabled, help: "The page moves aside while you drag a tab to split the view." },
+  ] }).then((opts) => {
+    for (const k of ["autoHidePulse", "gestureTrail", "tiledTabIndicator", "dragAvoidance"]) CONFIG[k].enabled = opts[k];
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+    else init();
+  });
 })();

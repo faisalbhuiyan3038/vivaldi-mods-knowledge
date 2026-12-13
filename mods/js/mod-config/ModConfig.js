@@ -28,6 +28,7 @@
     { key: "tidyAddress", label: "Tidy Address" },
     { key: "arcPeek", label: "Arc Peek" },
     { key: "askOnPage", label: "Ask on Page" },
+    { key: "autoStack", label: "Auto Stack" },
   ];
 
   const AI_MODULES = MODULES.filter((m) => m.key !== COMMON_KEY);
@@ -92,6 +93,26 @@
         { key: "defaultThemeId", label: "Default Theme", type: "themeSelect", defaultValue: "", help: "Theme used for unmapped workspaces. If empty, WorkspaceThemeSwitcher captures the current theme on first run and saves it in OPFS." },
         { key: "workspaceThemeMap", label: "Workspace → Theme", type: "workspaceThemeMap", defaultValue: {}, help: "Left column lists your workspaces. Right column lets you pick a Vivaldi theme for each. Unmapped workspaces use Default Theme." },
       ],
+    },
+  };
+
+  // —— Panels that other mods bring ——
+  // A mod describes its options ({ key, label, hint, fields } with the same field types as above) and asks for
+  // their saved values in one call: `await ModConfig.settings(panel)`. That adds its panel to the menu and returns
+  // the saved values merged over the fields' defaults. Read once at start-up: the panel's hint says to restart.
+  let savedConfig = null;
+  function registerPanel(panel) {
+    if (!panel || !panel.key || !Array.isArray(panel.fields)) return false;
+    if (!MOD_SETTING_SCHEMAS[panel.key]) CONFIG_PANELS.push({ key: panel.key, label: panel.label || panel.key });
+    MOD_SETTING_SCHEMAS[panel.key] = { title: panel.label || panel.key, hint: panel.hint || "", fields: panel.fields };
+    return true;
+  }
+  window.ModConfig = {
+    async settings(panel) {
+      if (!registerPanel(panel)) return {};
+      savedConfig = savedConfig || readConfig().catch(() => null);
+      const saved = await savedConfig;
+      return normalizeModBlock(panel.key, saved && saved.mods && saved.mods[panel.key]);
     },
   };
 

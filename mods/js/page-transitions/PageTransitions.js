@@ -1,11 +1,19 @@
 // Page Transitions (WinUI 3 style): a new page rises in; Back and Forward slide it in from that side.
 // STYLE 'connected' also slides a snapshot of the old page out the other way.
 // Navigation only: switching tabs is left alone (see mods/css/tab-switch-transition for that).
-(() => {
+(async () => {
   'use strict';
 
   if (window.PageTransitions) return;
-  const STYLE = 'entrance'; // 'entrance' | 'connected'
+  window.PageTransitions = {}; // claimed while the options load
+  // Options: Settings → Appearance → Mod Config, panel "Page Transitions" (with ModConfig); without it, the defaults below.
+  const modSettings = async p => { await new Promise(r => setTimeout(r)); // ModConfig may load after this mod
+    return window.ModConfig ? window.ModConfig.settings(p) : Object.fromEntries(p.fields.map(f => [f.key, f.defaultValue])); };
+  const opts = await modSettings({ key: 'pageTransitions', label: 'Page Transitions', hint: 'Restart Vivaldi after changing these.', fields: [
+    { key: 'style', label: 'Style', type: 'select', options: ['entrance', 'connected'], defaultValue: 'entrance',
+      help: 'entrance: the new page rises or slides in. connected: a snapshot of the old page also slides out the other way.' },
+  ] });
+  const STYLE = opts.style;
   const DURATION = 400, EASING = 'cubic-bezier(0.1, 0.9, 0.2, 1)';
   const OFFSET = { new: [0, 48], back: [-48, 0], forward: [48, 0] };
 

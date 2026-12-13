@@ -7,7 +7,7 @@ One click stacks the loose tabs of the current workspace: a toolbar button, or *
 | **Type** | JS mod |
 | **Tested on** | Vivaldi 8.3 (Chromium 156), Windows 11 (`test-auto-stack.mjs`, 4 checks) |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) (AI prompt adapted from PaRr0tBoY's Tidy Tabs) |
-| **Requires** | [ModCommands](../mod-commands/README.md). Optional: an OpenAI-compatible AI endpoint (or Ollama) for topic grouping, [vivid-toast](../vivid-toast/README.md) for the result toast |
+| **Requires** | [ModCommands](../mod-commands/README.md). Optional: [mod-config](../mod-config/README.md) with an AI provider (or Ollama) for topic grouping, [vivid-toast](../vivid-toast/README.md) for the result toast |
 
 ![Auto Stack](screenshot.png)
 
@@ -21,14 +21,14 @@ One click stacks the loose tabs of the current workspace: a toolbar button, or *
 ## Install
 
 1. Copy `ModCommands.js` and `AutoStack.js` (plus `VividToast.js` if you want toasts) into the patcher's `js/` folder.
-2. For topic grouping, fill in `AI` at the top of **your copy** of `AutoStack.js` (`endpoint`, `model`, and `apiKey` unless it's local). Keep the key out of the repo copy.
-3. Run `python tools/patcher/vivaldi_patcher.py patch` and restart Vivaldi. Re-patch after changing the `AI` settings.
+2. Run `python tools/patcher/vivaldi_patcher.py patch` and restart Vivaldi.
+3. For topic grouping, install [mod-config](../mod-config/README.md) and add a provider with its key in **Settings → Appearance → Mod Config → AI Config**. Auto Stack uses the default provider, or the one picked for *Auto Stack* under Module Assignment. A local endpoint (Ollama) needs no key. Changes apply at the next click, without re-patching.
 
 The button lands after the address field on first run. Move or remove it with **Customize Toolbar**; removed stays removed.
 
 ## How it works
 
-The AI request is a plain `fetch` to `AI.endpoint` from the mod itself (no shared AI library or settings page), asking for `{"groups":[{"name","tab_ids"}]}` with `response_format: json_object`. The reply is untrusted: unknown or repeated tab ids are dropped.
+The provider is read from Mod Config's saved file (`.askonpage/config.json` in OPFS) at each click. The AI request is a plain `fetch` to its endpoint from the mod itself (no VividAI), asking for `{"groups":[{"name","tab_ids"}]}` with `response_format: json_object`. The reply is untrusted: unknown or repeated tab ids are dropped.
 
 Stacks are made with Chromium's standard tab groups API, which Vivaldi 8.3 maps onto stacks: `chrome.tabs.group({tabIds})` creates one, `chrome.tabGroups.update(id, {title})` names it, and `chrome.tabs.group({tabIds, groupId})` joins one. No private `tabsPrivate` calls. Read stack membership from `chrome.tabs.query` (its `groupId` is current; `chrome.tabs.get` can still say `-1` just after grouping).
 

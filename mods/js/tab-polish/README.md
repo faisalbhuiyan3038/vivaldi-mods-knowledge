@@ -8,6 +8,7 @@ A volume slider for every tab that plays sound, notes you can pin to a tab, and 
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (`test-tab-polish.mjs`, 27 checks) |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 | **Requires** | [VividMenu](../vivid-menu/README.md) (its CSS styles the mixer frame) |
+| **Optional** | [mod-config](../mod-config/README.md), for the options |
 
 ![Tab Polish](screenshot.png)
 
@@ -29,7 +30,7 @@ The CSS alone gives nothing; the JS marks the tabs and builds the mixer.
 
 ## Options
 
-At the top of `TabPolish.js`: `FEATURES` (`mixer`, `notes`, `hibernatedLook`) and `MIXER_KEY` (`alt+v`).
+In **Settings → Appearance → Mod Config**, panel *Tab Polish* (needs [mod-config](../mod-config/README.md); restart Vivaldi after a change): the volume mixer, tab notes and hibernated look on or off, and the mixer shortcut (`alt+v`).
 
 ## Testing
 

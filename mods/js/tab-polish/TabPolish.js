@@ -1,10 +1,19 @@
 // Tab Polish: a per-tab volume mixer (Alt+V, or Alt+click a tab's speaker), notes on tabs, and hibernated
 // tabs that look hibernated. Styling in TabPolish.css. Requires VividMenu, loaded first.
-(() => {
+(async () => {
   'use strict';
 
-  const FEATURES = { mixer: true, notes: true, hibernatedLook: true };
-  const MIXER_KEY = 'alt+v';
+  // Options: Settings → Appearance → Mod Config, panel "Tab Polish" (with ModConfig); without it, the defaults below.
+  const modSettings = async p => { await new Promise(r => setTimeout(r)); // ModConfig may load after this mod
+    return window.ModConfig ? window.ModConfig.settings(p) : Object.fromEntries(p.fields.map(f => [f.key, f.defaultValue])); };
+  const opts = await modSettings({ key: 'tabPolish', label: 'Tab Polish', hint: 'Restart Vivaldi after changing these.', fields: [
+    { key: 'mixer', label: 'Volume mixer', type: 'boolean', defaultValue: true, help: 'Per-tab volume: the shortcut below, or Alt+click a tab\'s speaker.' },
+    { key: 'mixerKey', label: 'Mixer shortcut', type: 'text', defaultValue: 'alt+v', placeholder: 'alt+v', help: 'Modifiers and a key joined with +, e.g. alt+v or ctrl+shift+m.' },
+    { key: 'notes', label: 'Tab notes', type: 'boolean', defaultValue: true, help: 'Notes on tabs, from the tab menu.' },
+    { key: 'hibernatedLook', label: 'Hibernated look', type: 'boolean', defaultValue: true, help: 'Hibernated tabs look hibernated.' },
+  ] });
+  const FEATURES = opts;
+  const MIXER_KEY = opts.mixerKey.trim() || 'alt+v';
   const VOL_KEY = 'tabPolish.volume', NOTES_KEY = 'tabPolish.notes';
 
   const VM = window.VividMenu;

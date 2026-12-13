@@ -414,8 +414,14 @@
     });
   }
 
-  function initTabNotifications() {
+  // Options: Settings → Appearance → Mod Config, panel "Vivid Toast" (with ModConfig); without it, the defaults below.
+  const modSettings = async p => { await new Promise(r => setTimeout(r)); // ModConfig may load after this mod
+    return window.ModConfig ? window.ModConfig.settings(p) : Object.fromEntries(p.fields.map(f => [f.key, f.defaultValue])); };
+  async function initTabNotifications() {
     if (!FEATURE_CONFIG.backgroundTabToast) return;
+    if (!(await modSettings({ key: "vividToast", label: "Vivid Toast", hint: "Restart Vivaldi after changing these.", fields: [
+      { key: "backgroundTabToast", label: "Background tab toast", type: "boolean", defaultValue: true, help: "A toast when a tab opens in the background, with Undo." },
+    ] })).backgroundTabToast) return;
     const api = globalThis.chrome;
     if (!api?.tabs?.onCreated?.addListener) return;
     api.tabs.onCreated.addListener((tab) => {

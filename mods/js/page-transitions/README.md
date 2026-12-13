@@ -7,6 +7,7 @@ WinUI 3 style page transitions: a new page rises into place, Back slides it in f
 | **Type** | JS mod |
 | **Tested on** | Vivaldi 8.3.4191.52, Windows 11 (`test-page-transitions.mjs`) |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
+| **Optional** | [mod-config](../mod-config/README.md), to pick the style |
 | **Upstream** | Port of the Firefox mods `firefox-page-transitions` and `firefox-connected-page-transitions` in faisalbhuiyan3038's own Firefox repo `firefox-mods-knowledge` |
 
 ![Page Transitions](screenshot.png)
@@ -18,7 +19,7 @@ WinUI 3 style page transitions: a new page rises into place, Back slides it in f
 
 ## Options
 
-`STYLE` at the top of the file: `'entrance'` (default) or `'connected'`, where a snapshot of the old page also slides out.
+*Style* in **Settings → Appearance → Mod Config**, panel *Page Transitions* (needs [mod-config](../mod-config/README.md); restart Vivaldi after a change): `entrance` (default) or `connected`, where a snapshot of the old page also slides out.
 
 ## Known issues
 
