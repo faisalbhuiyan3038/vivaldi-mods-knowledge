@@ -80,8 +80,21 @@ latest_release() {
         sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1
 }
 
+commit_of() { # ref -> the commit it points at (one tiny request), or nothing
+    sha="$(if command -v curl >/dev/null 2>&1; then
+               curl -fsSL --max-time 20 -H 'Accept: application/vnd.github.sha' "https://api.github.com/repos/$REPO/commits/$1" 2>/dev/null
+           else
+               wget -q -T 20 --header='Accept: application/vnd.github.sha' -O - "https://api.github.com/repos/$REPO/commits/$1" 2>/dev/null
+           fi)"
+    case "$sha" in
+        *[!0-9a-f]* | "") ;;
+        *) [ ${#sha} -eq 40 ] && printf '%s' "$sha" ;;
+    esac
+}
+
 get_project() { # data dir
     data="$1"
+    sha=""
     tmp="$data/download.tmp"
     rm -rf "$tmp"
     mkdir -p "$tmp/x" || fail "can't write to $data"
@@ -99,7 +112,16 @@ get_project() { # data dir
             ref="${VIVALDI_MODS_REF:-}"
             [ -n "$ref" ] || ref="$(latest_release)"
             [ -n "$ref" ] || ref="main"
-            url="https://codeload.github.com/$REPO/tar.gz/$ref"
+            # Nothing new since last time: keep the copy we have.
+            sha="$(commit_of "$ref")"
+            if [ -n "$sha" ] && [ -f "$data/repo/tools/patcher/vivaldi_patcher.py" ] &&
+                    [ "$(cat "$data/repo/.vivaldi-mods-sha" 2>/dev/null)" = "$sha" ]; then
+                printf '%s\n' "$ref" > "$data/repo/.vivaldi-mods-ref"
+                rm -rf "$tmp"
+                say "Vivaldi Mods is up to date ($ref)."
+                return 0
+            fi
+            url="https://codeload.github.com/$REPO/tar.gz/${sha:-$ref}"
         fi
         say "Downloading Vivaldi Mods ($ref)..."
         if [ -f "$url" ]; then cp "$url" "$tmp/project.tar.gz"; else download "$url" "$tmp/project.tar.gz"; fi ||
@@ -113,6 +135,7 @@ get_project() { # data dir
         return 1
     fi
     printf '%s\n' "$ref" > "$src/.vivaldi-mods-ref"
+    [ -z "$sha" ] || printf '%s\n' "$sha" > "$src/.vivaldi-mods-sha"
     rm -rf "$data/repo.old"
     [ -d "$data/repo" ] && mv "$data/repo" "$data/repo.old"
     mv "$src" "$data/repo" || { [ -d "$data/repo.old" ] && mv "$data/repo.old" "$data/repo"; rm -rf "$tmp"; return 1; }

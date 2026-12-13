@@ -23,7 +23,8 @@
   // ---- 3. runtime errors, attributed by line ----
   const modAt = stack => {
     const lines = window.__vivaldiModLines || [];
-    for (const m of String(stack || '').matchAll(/vivaldi-mods\.js:(\d+)/g)) {
+    // vivaldi-mods.js, or vivaldi-mods-<set>.js when profiles have mods of their own
+    for (const m of String(stack || '').matchAll(/vivaldi-mods(?:-[a-z0-9]+)?\.js:(\d+)/g)) {
       const n = +m[1], hit = lines.find(([a, b]) => n >= a && n <= b);
       if (hit) return hit[2].replace(/\.js$/, '');
     }
@@ -36,7 +37,7 @@
     const fresh = add(mod, `Error: ${String(err.message || err).slice(0, 200)}`);
     if (checked && fresh) report([mod]);
   };
-  window.addEventListener('error', e => onError(e.error || { message: e.message, stack: `vivaldi-mods.js:${e.lineno}` }));
+  window.addEventListener('error', e => onError(e.error || { message: e.message, stack: `${String(e.filename || 'vivaldi-mods.js').split('/').pop()}:${e.lineno}` }));
   window.addEventListener('unhandledrejection', e => onError(e.reason));
 
   // ---- 1 & 2: after load ----

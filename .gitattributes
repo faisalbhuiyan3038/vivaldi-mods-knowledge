@@ -1,0 +1,13 @@
+# Left out of GitHub's .zip / .tar.gz downloads (git archive), which the one-line installer
+# fetches. Pictures are about three quarters of the project's size and the installer page
+# loads them from GitHub only when they're shown. `git clone` still gets everything.
+*.png export-ignore
+*.jpg export-ignore
+*.jpeg export-ignore
+*.gif export-ignore
+*.webp export-ignore
+*.zip export-ignore
+docs/reference/ export-ignore
+dev/ export-ignore
+tools/harness/ export-ignore
+_tmp_* export-ignore

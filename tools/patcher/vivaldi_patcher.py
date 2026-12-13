@@ -60,6 +60,18 @@ ORDER_FILE = "order.txt"
 PIP_DIR = "picture-in-picture"
 PIP_JS = "picture-in-picture.js"
 
+# Per-profile mods. <mods dir>/profiles.json lists "sets": each is a mods folder of its own
+# (css/, js/) and the Vivaldi profile folders that load it. Profiles in no set load the main
+# mods folder (set "all"). With sets, vivaldi-mods.js is a small loader that asks Vivaldi which
+# profile this window belongs to and loads vivaldi-mods-<set>.js (which loads its .css).
+PROFILES_FILE = "profiles.json"
+SET_PREFIX = "vivaldi-mods-"
+DEFAULT_SET = "all"
+SET_ID_RE = re.compile(r"^[a-z0-9]{1,32}$")
+SET_FILE_RE = re.compile(r"^vivaldi-mods-[a-z0-9]+\.(js|css)$")
+PROFILE_WAIT_MS = 5000  # if Vivaldi never says which profile this is, load set "all" after this
+PROFILE_WAIT_MIN, PROFILE_WAIT_MAX = 500, 60000  # --profile-wait / the ui page; saved in profiles.json
+
 MARK_BEGIN = "<!-- vivaldi-patcher:begin -->"
 MARK_END = "<!-- vivaldi-patcher:end -->"
 HOOK_BLOCK = f'{MARK_BEGIN}<script src="{BUNDLE_JS}"></script>{MARK_END}'
@@ -296,7 +308,7 @@ def js_string(s):
     return "'" + s.replace("\\", "\\\\").replace("'", "\\'") + "'"
 
 
-def build_js(js_files, css_count):
+def build_js(js_files, css_count, css_name=BUNDLE_CSS):
     out = [f"""// [Vivaldi one-shot patcher - JavaScript bootstrap]
 (function() {{
     'use strict';
@@ -306,7 +318,7 @@ def build_js(js_files, css_count):
         const link = document.createElement('link');
         link.id = 'vivaldi-patcher-css';
         link.rel = 'stylesheet';
-        link.href = '{BUNDLE_CSS}';
+        link.href = {js_string(css_name)};
         (document.head || document.documentElement).appendChild(link);
     }}
 
@@ -357,6 +369,68 @@ def build_js(js_files, css_count):
     lines = ", ".join(f"[{a}, {b}, {js_string(n)}]" for a, b, n in line_map)
     out.append(f"window.__vivaldiModLines = [{lines}];\n")
     return "".join(out)
+
+
+def build_loader(profile_sets, wait_ms=PROFILE_WAIT_MS):
+    """vivaldi-mods.js when some profiles have mods of their own: {profile key: set id}."""
+    table = json.dumps(profile_sets, indent=8, sort_keys=True)
+    return f"""// [Vivaldi one-shot patcher - per-profile loader]
+// Every profile shares this file. It asks Vivaldi which profile this window belongs to,
+// then loads that profile's bundle ({SET_PREFIX}<set>.js), or {SET_PREFIX}{DEFAULT_SET}.js.
+(function() {{
+    'use strict';
+    const SETS = {table};
+    let picked = null;
+    function load(set, why) {{
+        if (picked) return;
+        picked = window.__vivaldiModsSet = set;
+        const s = document.createElement('script');
+        s.src = '{SET_PREFIX}' + set + '.js';
+        (document.body || document.documentElement).appendChild(s);
+        console.info('[vivaldi-patcher] Profile mods: ' + set + ' (' + why + ')');
+    }}
+    const key = p => String(p || '').replace(/[\\\\/]+$/, '').toLowerCase();
+    try {{
+        vivaldi.runtimePrivate.getUserProfiles(false, list => {{
+            const me = (list || []).find(p => p.active);
+            const set = me && SETS[key(me.path)];
+            load(set || '{DEFAULT_SET}', me ? me.path : 'profile unknown');
+        }});
+    }} catch (err) {{
+        console.error('[vivaldi-patcher] Could not tell which profile this is:', err);
+        load('{DEFAULT_SET}', 'error');
+    }}
+    setTimeout(() => load('{DEFAULT_SET}', 'Vivaldi did not answer'), {int(wait_ms)});
+}})();
+"""
+
+
+def read_profile_sets(mods_dir):
+    """The per-profile sets in <mods dir>/profiles.json: [{id, dir (Path), profiles, name}]."""
+    path = Path(mods_dir) / PROFILES_FILE
+    try:
+        data = json.loads(read_text(path))
+    except OSError:
+        return []
+    except ValueError as e:
+        raise PatchError(f"{path} isn't valid JSON: {e}")
+    sets, seen = [], set()
+    for entry in data.get("sets", []) if isinstance(data, dict) else []:
+        set_id = str(entry.get("id", ""))
+        if not SET_ID_RE.match(set_id) or set_id == DEFAULT_SET or set_id in seen:
+            raise PatchError(f"{path}: bad or repeated set id {set_id!r} (a-z, 0-9; not '{DEFAULT_SET}').")
+        seen.add(set_id)
+        folder = Path(mods_dir) / str(entry.get("dir") or f"profiles/{set_id}")
+        profiles = [str(p) for p in entry.get("profiles", []) if p]
+        if profiles:
+            sets.append({"id": set_id, "dir": folder, "profiles": profiles, "name": entry.get("name") or set_id})
+    return sets
+
+
+def remove_set_files(resources, keep=()):
+    for p in Path(resources).iterdir():
+        if SET_FILE_RE.match(p.name) and p.name not in keep:
+            p.unlink()
 
 
 # ---------------------------------------------------------------- window.html
@@ -447,17 +521,47 @@ def do_patch(ctx):
     target = choose_target(find_targets(ctx.location), ctx.version, "patch", ctx.assume_yes)
     css, js = load_mods(ctx.mods_dir)
     css_files, js_files = css.enabled(), js.enabled()
-    pip_file = ctx.pip_file if ctx.pip_file.is_file() else None
+    sets = read_profile_sets(ctx.mods_dir)
+    # Replacing Vivaldi's PiP script affects every profile, whichever set asked for it.
+    pip_candidates = [ctx.pip_file] + [s["dir"] / PIP_DIR / PIP_JS for s in sets]
+    pip_file = next((p for p in pip_candidates if p.is_file()), None)
 
     info(f"\nPatching Vivaldi {target.version}")
     info(f"  Mods folder: {ctx.mods_dir}")
+    if sets:
+        info("  Profiles without mods of their own:")
     print_mod_lists(css, js, indent="  ")
     info(f"  Picture-in-picture: {pip_file or '(none)'}")
-    if not css_files and not js_files and not tab_width_value(ctx.stretch_tabs) and not pip_file:
+    if not css_files and not js_files and not sets and not tab_width_value(ctx.stretch_tabs) and not pip_file:
         warn("No enabled mods. Bundles will be empty.")
 
-    write_text_atomic(target.resources / BUNDLE_CSS, build_css(css_files))
-    write_text_atomic(target.resources / BUNDLE_JS, build_js(js_files, len(css_files)))
+    if not sets:
+        remove_set_files(target.resources)
+        write_text_atomic(target.resources / BUNDLE_CSS, build_css(css_files))
+        write_text_atomic(target.resources / BUNDLE_JS, build_js(js_files, len(css_files)))
+    else:
+        bundles = [(DEFAULT_SET, css_files, js_files)]
+        table = {}
+        for s in sets:
+            s_css, s_js = load_mods(s["dir"])
+            info(f"  Profile set '{s['name']}' ({', '.join(s['profiles'])}):")
+            print_mod_lists(s_css, s_js, indent="    ")
+            bundles.append((s["id"], s_css.enabled(), s_js.enabled()))
+            for p in s["profiles"]:
+                table[locate.profile_key(p)] = s["id"]
+        written = set()
+        for set_id, s_css_files, s_js_files in bundles:
+            css_name, js_name = f"{SET_PREFIX}{set_id}.css", f"{SET_PREFIX}{set_id}.js"
+            write_text_atomic(target.resources / css_name, build_css(s_css_files))
+            write_text_atomic(target.resources / js_name, build_js(s_js_files, len(s_css_files), css_name))
+            written |= {css_name, js_name}
+        remove_set_files(target.resources, keep=written)
+        stale_css = target.resources / BUNDLE_CSS
+        if stale_css.is_file():
+            stale_css.unlink()
+        wait_ms = read_profile_wait(ctx.mods_dir)
+        write_text_atomic(target.resources / BUNDLE_JS, build_loader(table, wait_ms))
+        info(f"  Per-profile loader: {len(table)} profile(s) with their own mods, waits up to {wait_ms} ms")
 
     html_path = target.window_html
     html = read_text(html_path)
@@ -510,6 +614,7 @@ def do_unpatch(ctx):
         if p.is_file():
             p.unlink()
             info(f"  removed {name}")
+    remove_set_files(target.resources)
 
     apply_stretch_tabs(target, None)
     apply_pip(target, None)
@@ -544,7 +649,14 @@ def do_status(ctx):
         info(line)
     info("")
     css, js = load_mods(ctx.mods_dir)
+    sets = read_profile_sets(ctx.mods_dir)
+    if sets:
+        info("Profiles without mods of their own:")
     print_mod_lists(css, js)
+    for s in sets:
+        info(f"\nProfile '{s['name']}' ({', '.join(s['profiles'])}):")
+        s_css, s_js = load_mods(s["dir"])
+        print_mod_lists(s_css, s_js, indent="  ")
     check_legacy(ctx)
 
 
@@ -651,6 +763,27 @@ def read_managed(mods_dir):
         return {}
 
 
+def stale_mods(catalog, mods_dir):
+    """Mods staged in mods_dir whose files no longer match the repo's (the repo copy was updated since the
+    last Apply), in staged order. Applying again stages and patches the new files."""
+    managed = read_managed(mods_dir)
+    variants = managed.get("variants", {})
+    stale = []
+    for mod_id in managed.get("mods", []):
+        if mod_id not in catalog:
+            continue
+        for src, slot in catalog[mod_id].files_for(variants.get(mod_id)):
+            dest = Path(mods_dir) / (f"{PIP_DIR}/{PIP_JS}" if slot == "pip" else f"{slot}/{src.name}")
+            try:  # line endings aside: a git checkout has CRLF, the GitHub zip LF
+                same = dest.read_bytes().replace(b"\r\n", b"\n") == src.read_bytes().replace(b"\r\n", b"\n")
+            except OSError:
+                same = False
+            if not same:
+                stale.append(mod_id)
+                break
+    return stale
+
+
 def stage_selection(catalog, selected, variants, mods_dir):
     """Copy the chosen repo mods, plus the mods they require, into mods_dir's css/, js/ and
     picture-in-picture/ folders. Files staged last time but no longer wanted are removed;
@@ -696,6 +829,82 @@ def stage_selection(catalog, selected, variants, mods_dir):
         mods.entries = managed + custom
         mods.save()
     return ids
+
+
+def profile_set_id(profile):
+    import hashlib
+    return hashlib.sha1(locate.profile_key(profile).encode("utf-8")).hexdigest()[:10]
+
+
+def profile_wait_value(value):
+    """The loader's wait in ms, clamped, or None for the default."""
+    try:
+        ms = int(value)
+    except (TypeError, ValueError):
+        return None
+    return max(PROFILE_WAIT_MIN, min(PROFILE_WAIT_MAX, ms)) if ms > 0 else None
+
+
+def read_profile_wait(mods_dir):
+    try:
+        data = json.loads(read_text(Path(mods_dir) / PROFILES_FILE))
+    except (OSError, ValueError):
+        return PROFILE_WAIT_MS
+    return profile_wait_value(data.get("waitMs") if isinstance(data, dict) else None) or PROFILE_WAIT_MS
+
+
+def _write_profile_sets(mods_dir, sets, wait_ms=...):
+    path = Path(mods_dir) / PROFILES_FILE
+    if wait_ms is ...:  # keep the wait already saved
+        wait_ms = read_profile_wait(mods_dir)
+    wait_ms = profile_wait_value(wait_ms)
+    if wait_ms == PROFILE_WAIT_MS:
+        wait_ms = None
+    if not sets and wait_ms is None:
+        if path.is_file():
+            path.unlink()
+        return
+    Path(mods_dir).mkdir(parents=True, exist_ok=True)
+    data = {"sets": [{"id": s["id"], "name": s.get("name") or s["id"], "dir": f"profiles/{s['id']}",
+                      "profiles": s["profiles"]} for s in sets]}
+    if wait_ms is not None:
+        data["waitMs"] = wait_ms
+    write_text_atomic(path, json.dumps(data, indent=2) + "\n")
+
+
+def set_profile_wait(mods_dir, wait_ms):
+    """How long the per-profile loader waits for Vivaldi to name the profile (None = default)."""
+    sets = [{"id": s["id"], "name": s["name"], "profiles": s["profiles"]} for s in read_profile_sets(mods_dir)]
+    _write_profile_sets(mods_dir, sets, wait_ms)
+
+
+def set_profile_selection(catalog, mods_dir, profile, selected, variants, name=None):
+    """Give one Vivaldi profile (its folder) mods of its own. Returns the mod ids in load order."""
+    set_id = profile_set_id(profile)
+    folder = Path(mods_dir) / "profiles" / set_id
+    ids = stage_selection(catalog, selected, variants, folder)
+    sets = [s for s in read_profile_sets(mods_dir) if s["id"] != set_id]
+    sets.append({"id": set_id, "name": name or Path(profile).name, "profiles": [str(profile)]})
+    _write_profile_sets(mods_dir, sets)
+    return ids
+
+
+def drop_profile_selection(mods_dir, profile):
+    """The profile goes back to the mods every other profile gets."""
+    set_id = profile_set_id(profile)
+    _write_profile_sets(mods_dir, [s for s in read_profile_sets(mods_dir) if s["id"] != set_id])
+    folder = Path(mods_dir) / "profiles" / set_id
+    if not folder.is_dir():
+        return
+    # Remove what was copied there; files the user added by hand stay.
+    for rel in read_managed(folder).get("files", []) + [MANAGED_FILE, f"css/{ORDER_FILE}", f"js/{ORDER_FILE}"]:
+        p = folder / rel
+        if p.is_file():
+            p.unlink()
+    for d in (folder / "css", folder / "js", folder / PIP_DIR, folder):
+        with_contents = d.is_dir() and any(d.iterdir())
+        if d.is_dir() and not with_contents:
+            d.rmdir()
 
 
 def do_list(ctx):
@@ -804,6 +1013,16 @@ def main(argv=None):
     parser.add_argument("--version", help="Vivaldi version folder to use, e.g. 7.5.2.3")
     parser.add_argument("--select", help="with patch: install these repo mods (and what they need) "
                                          "into the mods folder first, e.g. tab-shelf,tab-throbbers:TabThrobberChrome.css")
+    parser.add_argument("--profile", metavar="FOLDER",
+                        help="with patch --select: give only this Vivaldi profile (its folder, e.g. "
+                             "'...\\User Data\\Profile 1') these mods; other profiles keep theirs")
+    parser.add_argument("--profile-default", metavar="FOLDER",
+                        help="with patch: this profile goes back to the mods every other profile gets")
+    parser.add_argument("--profiles", action="store_true", help="with list: list this Vivaldi's profiles")
+    parser.add_argument("--profile-wait", metavar="MS", type=int,
+                        help=f"with patch: how long a window waits for Vivaldi to say which profile it is "
+                             f"before it loads the shared mods ({PROFILE_WAIT_MIN}-{PROFILE_WAIT_MAX} ms, "
+                             f"default {PROFILE_WAIT_MS}; 0 = default). Saved for later patches")
     parser.add_argument("-y", "--yes", action="store_true",
                         help="never ask: use the newest version and the first Vivaldi found")
     parser.add_argument("--log", help=argparse.SUPPRESS)
@@ -824,7 +1043,7 @@ def main(argv=None):
     if args.command == "ui":
         import webui
         return webui.serve(open_browser=not args.no_browser)
-    if args.command == "list":
+    if args.command == "list" and not args.profiles:
         do_list(None)
         return 0
 
@@ -839,16 +1058,45 @@ def main(argv=None):
         check_legacy(ctx)
         menu(ctx)
         return 0
+    if args.command == "list":
+        found = locate.profiles(ctx.location)
+        for p in found:
+            own = (ctx.mods_dir / "profiles" / profile_set_id(p["path"])).is_dir()
+            info(f"  {p['name']}: {p['path']}{'  (own mods)' if own else ''}")
+        if not found:
+            info("No profiles found (a custom --user-data-dir isn't looked for; pass its profile folder to --profile).")
+        return 0
     if args.command in ("patch", "unpatch"):
         check_legacy(ctx)
-    if args.command == "patch" and args.select is not None:
-        ids, variants = parse_selection(args.select)
+    if args.command != "patch" and (args.profile or args.profile_default or args.profile_wait is not None):
+        print("Error: --profile, --profile-default and --profile-wait go with patch.")
+        return 1
+    if args.profile_wait is not None:
         try:
-            staged = stage_selection(Catalog(), ids, variants, ctx.mods_dir)
+            set_profile_wait(ctx.mods_dir, args.profile_wait)
         except PatchError as e:
             print(f"Error: {e}")
             return 1
-        info("Selected: " + (", ".join(staged) or "(none)"))
+    if args.profile and args.select is None:
+        print("Error: --profile needs --select with the mods for that profile (--select \"\" for none).")
+        return 1
+    try:
+        if args.profile_default:
+            drop_profile_selection(ctx.mods_dir, args.profile_default)
+            info(f"{args.profile_default}: back to the mods every profile gets")
+        if args.command == "patch" and args.select is not None:
+            ids, variants = parse_selection(args.select)
+            if args.profile:
+                name = next((p["name"] for p in locate.profiles(ctx.location)
+                             if locate.profile_key(p["path"]) == locate.profile_key(args.profile)), None)
+                staged = set_profile_selection(Catalog(), ctx.mods_dir, args.profile, ids, variants, name)
+                info(f"Selected for {args.profile}: " + (", ".join(staged) or "(none)"))
+            else:
+                staged = stage_selection(Catalog(), ids, variants, ctx.mods_dir)
+                info("Selected: " + (", ".join(staged) or "(none)"))
+    except PatchError as e:
+        print(f"Error: {e}")
+        return 1
     commands = {"patch": do_patch, "unpatch": do_unpatch, "order": do_order, "status": do_status}
     return run(commands[args.command], ctx)
 

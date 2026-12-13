@@ -123,10 +123,15 @@ class Mod:
         self.optional = [o for o in dict.fromkeys(self.optional)
                          if o != self.id and o not in self.requires]
 
+        # The installer's download leaves pictures out (.gitattributes export-ignore) and the page
+        # loads them from GitHub, so a picture the README names counts even when it isn't on disk.
         for m in IMAGE_RE.finditer(text):
             src = m.group(2)
-            if not src.startswith(("http:", "https:")) and (self.folder / src).is_file():
-                self.screenshot = (self.folder / src).resolve()
+            if src.startswith(("http:", "https:")):
+                continue
+            path = (self.folder / src).resolve()
+            if path.is_file() or (path.suffix.lower() in IMAGE_EXT and self.folder.resolve() in path.parents):
+                self.screenshot = path
                 break
         if self.screenshot is None:
             shots = sorted(p for p in self.folder.glob("screenshot.*") if p.suffix.lower() in IMAGE_EXT)
@@ -217,6 +222,8 @@ class Mod:
             "files": [n for n, _ in self.files],
             "variants": [{"file": v, "label": l} for v, l in self.variant_labels().items()] if self.variants else [],
             "defaultVariant": self.default_variant,
+            # Replaces one of Vivaldi's own files, so it can't be limited to some profiles.
+            "global": any(slot == "pip" for _, slot in self.files),
         }
 
 

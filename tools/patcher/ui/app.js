@@ -23,6 +23,7 @@
   const S = {
     state: null, mods: [], byId: {}, manual: [], themes: [],
     key: null, pending: null, baseline: null,
+    scope: '', // '' = the shared mods (profiles without their own), else a profile folder
     tab: 'mods', query: '', onlyOn: false,
   };
 
@@ -73,12 +74,24 @@
     return n > 0 ? Math.min(TAB_MAX, Math.max(TAB_MIN, n)) : false;
   }
 
+  // The installer's download leaves pictures out to stay small. Any /file/ picture that isn't on disk
+  // loads from GitHub instead (CORS-enabled, so the thumbnail shrinking below can still read it).
+  document.addEventListener('error', e => {
+    const img = e.target;
+    if (!(img instanceof HTMLImageElement) || img.dataset.remote || !S.state || !S.state.assetBase) return;
+    const src = img.getAttribute('src') || '';
+    if (!src.startsWith('/file/')) return;
+    img.dataset.remote = '1';
+    img.crossOrigin = 'anonymous';
+    img.src = S.state.assetBase + src.slice('/file/'.length);
+  }, true);
+
   // Card thumbnails. Screenshots are 1280 px wide; a 280 px card would make the browser shrink them 4-5x
   // in one step, which skips pixels and breaks thin text and lines into jagged dots. So each card gets a
   // copy shrunk in halving steps (every step averages neighbouring pixels) to about its own size.
   const sharp = new Map(); // src -> object URL of the shrunk copy
   function thumb(src, alt) {
-    const img = el('img', { class: 'thumb', src: sharp.get(src) || src, alt, loading: 'lazy', decoding: 'async' });
+    const img = el('img', { class: 'thumb', src: sharp.get(src) || src, alt, loading: 'lazy', decoding: 'async', 'data-orig': src });
     if (!sharp.has(src)) img.addEventListener('load', () => shrink(img, src), { once: true });
     return img;
   }
@@ -103,8 +116,20 @@
     if (!blob) return;
     const url = URL.createObjectURL(blob);
     sharp.set(src, url);
-    document.querySelectorAll('img.thumb').forEach(i => { if (i.getAttribute('src') === src) i.src = url; });
+    // Match on the original address: a picture loaded from GitHub has another src by now.
+    document.querySelectorAll('img.thumb').forEach(i => { if (i.dataset.orig === src && !i.src.startsWith('blob:')) i.src = url; });
   }
+
+  // Picks come in sets: `all` (every profile without mods of its own) and `own[profile folder]`.
+  // `mods` / `variants` (and the baseline's `effective`) read the set of the profile shown (S.scope).
+  const setFor = (o, scope) => (scope && o.own[scope]) || o.all;
+  function scoped(o, modsKey) {
+    Object.defineProperty(o, modsKey, { get: () => setFor(o, S.scope).mods });
+    Object.defineProperty(o, 'variants', { get: () => setFor(o, S.scope).variants });
+    return o;
+  }
+  const profileOf = path => ((install() || {}).profiles || []).find(p => p.path === path);
+  const profileName = path => (profileOf(path) || {}).name || path;
 
   function startSelection(inst) {
     const sel = inst.selection || {};
@@ -114,19 +139,45 @@
       mods = topLevel(inst.current.mods || []);
       if (mods.length) note = 'found';
     }
-    return {
-      mods: new Set(mods.filter(id => S.byId[id])),
-      variants: { ...(inst.current.variants || {}), ...(sel.variants || {}) },
+    const own = {};
+    for (const p of inst.profiles || []) {
+      const cur = p.current || {};
+      if (p.selection) {
+        own[p.path] = { mods: new Set(p.selection.mods.filter(id => S.byId[id])), variants: { ...(cur.variants || {}), ...p.selection.variants }, name: p.name };
+      } else if (p.current) {
+        own[p.path] = { mods: new Set(topLevel(cur.mods)), variants: { ...(cur.variants || {}) }, name: p.name };
+      }
+    }
+    return scoped({
+      all: { mods: new Set(mods.filter(id => S.byId[id])), variants: { ...(inst.current.variants || {}), ...(sel.variants || {}) } },
+      own,
       stretchTabs: tabWidth(sel.stretchTabs),
+      profileWait: sel.profileWait || inst.profileWait.default,
       note,
-    };
+    }, 'mods');
   }
 
   function baselineFor(inst) {
     const sel = inst.selection || {};
     const live = inst.patched ? new Set(inst.current.mods) : new Set();
-    // What Vivaldi runs now comes from its bundle, not from what was saved here.
-    return { effective: live, variants: { ...(sel.variants || {}), ...(inst.current.variants || {}) }, stretchTabs: inst.patched ? tabWidth(sel.stretchTabs) : false };
+    const own = {};
+    for (const p of inst.profiles || []) {
+      if (p.current) own[p.path] = { mods: new Set(p.current.mods), variants: { ...p.current.variants } };
+    }
+    // What Vivaldi runs now comes from its bundles, not from what was saved here.
+    return scoped({
+      all: { mods: live, variants: { ...(sel.variants || {}), ...(inst.current.variants || {}) } },
+      own,
+      stretchTabs: inst.patched ? tabWidth(sel.stretchTabs) : false,
+      profileWait: inst.profileWait.applied,
+    }, 'effective');
+  }
+
+  // Changing a switch while a profile that shares the common mods is shown gives it its own copy first.
+  function ensureOwn(empty = false) {
+    if (!S.scope || S.pending.own[S.scope]) return;
+    const all = S.pending.all;
+    S.pending.own[S.scope] = { mods: new Set(empty ? [] : all.mods), variants: { ...all.variants }, name: profileName(S.scope) };
   }
 
   function sameSet(a, b) {
@@ -139,21 +190,36 @@
 
   function changes() {
     const inst = install();
-    if (!inst || inst.error || !S.pending) return { add: [], remove: [], changed: [], any: false };
-    const now = closure(S.pending.mods);
-    const before = S.baseline.effective;
-    const add = [...now].filter(id => !before.has(id));
-    const remove = [...before].filter(id => !now.has(id) && S.byId[id]);
-    const changed = [...now].filter(id => before.has(id) && S.byId[id].variants.length &&
-      variantOf(S.byId[id], S.pending.variants) !== variantOf(S.byId[id], S.baseline.variants));
+    if (!inst || inst.error || !S.pending) return { add: [], remove: [], changed: [], updates: [], any: false };
+    // Compare every set that differs anywhere: the shared one, and each profile with mods of its own
+    // now or before. Each entry is [scope, mod id].
+    const scopes = new Set(['', ...Object.keys(S.pending.own), ...Object.keys(S.baseline.own)]);
+    const add = [], remove = [], changed = [];
+    let anyOn = false;
+    for (const scope of scopes) {
+      const p = setFor(S.pending, scope), b = setFor(S.baseline, scope);
+      const now = closure(p.mods), before = b.mods;
+      if (now.size) anyOn = true;
+      for (const id of now) if (!before.has(id)) add.push([scope, id]);
+      for (const id of before) if (!now.has(id) && S.byId[id]) remove.push([scope, id]);
+      for (const id of now) {
+        if (before.has(id) && S.byId[id].variants.length &&
+          variantOf(S.byId[id], p.variants) !== variantOf(S.byId[id], b.variants)) changed.push([scope, id]);
+      }
+    }
     const stretch = S.pending.stretchTabs !== S.baseline.stretchTabs;
-    const reapply = inst.needsReapply && now.size > 0;
-    return { add, remove, changed, stretch, reapply, any: !!(add.length || remove.length || changed.length || stretch || reapply) };
+    const wait = S.pending.profileWait !== S.baseline.profileWait;
+    const reapply = inst.needsReapply && anyOn;
+    // Mods whose files changed in the downloaded copy since the last Apply: Apply installs the new files.
+    const updates = anyOn ? (inst.updates || []).filter(id => S.byId[id]) : [];
+    return { add, remove, changed, stretch, wait, reapply, updates,
+      any: !!(add.length || remove.length || changed.length || stretch || wait || reapply || updates.length) };
   }
 
   // ------------------------------------------------------------ actions
   function toggle(id, on) {
     const mod = S.byId[id];
+    ensureOwn();
     if (on) {
       const clash = (mod.conflicts || []).filter(c => closure(S.pending.mods).has(c));
       if (clash.length) {
@@ -171,6 +237,15 @@
     render();
   }
 
+  // Every mod off in the set shown (Discard brings them back). On a profile that uses the shared mods, this gives
+  // it its own empty set; the shared mods stay as they are.
+  function allOff() {
+    if (!S.pending) return;
+    if (S.scope && !S.pending.own[S.scope]) ensureOwn(true);
+    else S.pending.mods.clear();
+    render();
+  }
+
   async function apply() {
     const inst = install();
     if (!inst) return;
@@ -178,14 +253,17 @@
     const needsAdmin = !inst.writable;
     showBusy(needsAdmin ? 'Applying… Your computer will ask for permission, because Vivaldi is installed for all users.' : 'Applying…');
     try {
+      const own = Object.entries(S.pending.own);
       const res = await api('/api/apply', {
         location: inst.location,
-        mods: [...S.pending.mods],
-        variants: S.pending.variants,
+        mods: [...S.pending.all.mods],
+        variants: S.pending.all.variants,
         stretchTabs: S.pending.stretchTabs,
+        profileWait: S.pending.profileWait,
+        profiles: Object.fromEntries(own.map(([path, s]) => [path, { mods: [...s.mods], variants: s.variants, name: s.name }])),
       });
+      const nothing = !closure(S.pending.all.mods).size && !S.pending.stretchTabs && !own.some(([, s]) => s.mods.size);
       await reload();
-      const nothing = !closure(S.pending.mods).size && !S.pending.stretchTabs;
       showResult(nothing ? 'All mods removed' : 'Done!', restartText(res.running, nothing), res.log);
     } catch (e) {
       showResult('That didn\'t work', [el('p', { text: e.message })], '', true);
@@ -229,6 +307,7 @@
     view.replaceChildren();
     const inst = install();
     $('#toolbar').hidden = S.tab === 'themes' || S.tab === 'more';
+    $('#all-off').hidden = !S.pending || !closure(S.pending.mods).size;
     if (S.tab === 'themes') view.append(themesView());
     else if (S.tab === 'more') view.append(moreView());
     else if (!inst || inst.error) view.append(noInstallView(inst));
@@ -256,6 +335,22 @@
       pill.classList.add('ok');
     }
     else { pill.textContent = 'No mods yet'; }
+    renderProfilePicker(inst);
+  }
+
+  function renderProfilePicker(inst) {
+    const box = $('#profile-box');
+    const profiles = (inst && !inst.error && S.pending && inst.profiles) || [];
+    const anyOwn = Object.keys((S.pending && S.pending.own) || {}).length > 0;
+    box.hidden = profiles.length < 2 && !anyOwn;
+    if (box.hidden) return;
+    const opts = [el('option', { value: '', selected: !S.scope }, anyOwn ? 'Every other profile (shared mods)' : 'All profiles')];
+    for (const p of profiles) {
+      const own = !!S.pending.own[p.path];
+      opts.push(el('option', { value: p.path, selected: S.scope === p.path, title: p.path },
+        `${p.name} — ${own ? 'its own mods' : 'shared mods'}`));
+    }
+    $('#profile').replaceChildren(...opts);
   }
 
   function banner(kind, ...content) {
@@ -276,12 +371,35 @@
           ' Press Re-apply to turn them back on.'),
         el('button', { class: 'primary', onclick: apply, text: 'Re-apply' })));
     }
+    const updated = changes().updates;
+    if (!inst.needsReapply && updated.length) {
+      box.append(banner('info',
+        el('div', {}, el('b', { text: updated.length === 1 ? 'A mod you use was updated: ' : `${updated.length} mods you use were updated: ` }),
+          updated.map(id => S.byId[id].name).join(', ') + '. Press Apply to install the new version, then restart Vivaldi.'),
+        el('button', { class: 'primary', onclick: apply, text: 'Apply' })));
+    }
     if (inst.current.unknown.length) {
       box.append(banner('info',
         el('div', {}, el('b', { text: 'This Vivaldi also has files that aren\'t part of this collection: ' }),
           inst.current.unknown.join(', ') + '. ',
           'Applying here replaces them. To keep them, copy them into ',
           el('code', { text: inst.stageDir }), ' (CSS files in its css folder, JS files in its js folder) before you apply.')));
+    }
+    if (S.scope && S.pending) {
+      const name = profileName(S.scope);
+      if (S.pending.own[S.scope]) {
+        box.append(banner('info',
+          el('div', {}, el('b', { text: `${name} has mods of its own. ` }),
+            'What you switch here changes only this profile.'),
+          el('button', { class: 'ghost', text: 'Use the shared mods again',
+            onclick: () => { delete S.pending.own[S.scope]; render(); } })));
+      } else {
+        box.append(banner('info', el('div', {}, el('b', { text: `${name} uses the shared mods. ` }),
+          'Give it mods of its own; the other profiles keep theirs. (Flipping a switch here starts from the shared mods.)'),
+          el('div', { class: 'banner-actions' },
+            el('button', { class: 'ghost', text: 'Start with no mods', onclick: () => { ensureOwn(true); render(); } }),
+            el('button', { class: 'ghost', text: 'Start from the shared mods', onclick: () => { ensureOwn(); render(); } }))));
+      }
     }
     if (S.pending && S.pending.note === 'found') {
       box.append(banner('info', el('div', {}, el('b', { text: 'Your current mods are switched on below. ' }),
@@ -308,24 +426,36 @@
     bar.hidden = !ch.any;
     document.body.classList.toggle('has-bar', ch.any);
     if (!ch.any) return;
-    const names = ids => ids.map(id => S.byId[id].name);
+    const where = scope => scope ? ` (${profileName(scope)})` : (Object.keys(S.pending.own).length ? ' (other profiles)' : '');
+    const names = pairs => pairs.map(([scope, id]) => S.byId[id].name + where(scope));
     const parts = [];
     if (ch.add.length) parts.push(`${ch.add.length} to add`);
     if (ch.remove.length) parts.push(`${ch.remove.length} to remove`);
     if (ch.changed.length) parts.push(`${ch.changed.length} changed`);
     if (ch.stretch) parts.push('tab width changed');
+    if (ch.wait) parts.push('profile wait changed');
+    if (ch.updates.length) parts.push(`${ch.updates.length} updated`);
     // After a Vivaldi update with nothing else changed, say so plainly; there is nothing to undo.
-    const onlyReapply = ch.reapply && !ch.remove.length && !ch.changed.length && !ch.stretch &&
-      sameSet(S.pending.mods, startSelection(install()).mods);
+    const start = startSelection(install());
+    const untouched = !ch.remove.length && !ch.changed.length && !ch.stretch && !ch.wait &&
+      sameSet(S.pending.all.mods, start.all.mods) &&
+      sameSet(new Set(Object.keys(S.pending.own)), new Set(Object.keys(start.own))) &&
+      Object.keys(start.own).every(p => sameSet(S.pending.own[p].mods, start.own[p].mods));
+    const onlyReapply = untouched && ch.reapply;
+    // Only updated mods, nothing picked differently: say so plainly too.
+    const onlyUpdates = untouched && !ch.reapply && ch.updates.length && !ch.add.length;
     if (onlyReapply) {
-      const n = [...closure(S.pending.mods)].filter(id => !S.byId[id].library).length;
-      parts.splice(0, parts.length, n === 1 ? 'Re-apply your mod' : `Re-apply your ${n} mods`);
+      const n = [...closure(S.pending.all.mods)].filter(id => !S.byId[id].library).length;
+      parts.splice(0, parts.length, n === 1 ? 'Re-apply your mod' : n ? `Re-apply your ${n} mods` : 'Re-apply your mods');
+    } else if (onlyUpdates) {
+      parts.splice(0, parts.length, ch.updates.length === 1 ? 'Install 1 updated mod' : `Install ${ch.updates.length} updated mods`);
     }
-    $('#discard').hidden = onlyReapply;
+    $('#discard').hidden = !!(onlyReapply || onlyUpdates);
     const t = $('#bar-text');
     t.textContent = parts.join(' · ');
     t.title = [...(ch.add.length ? ['Add: ' + names(ch.add).join(', ')] : []),
-      ...(ch.remove.length ? ['Remove: ' + names(ch.remove).join(', ')] : [])].join('\n');
+      ...(ch.remove.length ? ['Remove: ' + names(ch.remove).join(', ')] : []),
+      ...(ch.updates.length ? ['Updated: ' + ch.updates.map(id => S.byId[id].name).join(', ')] : [])].join('\n');
   }
 
   function matches(mod, q) {
@@ -409,6 +539,9 @@
     if (mod.conflicts.length) {
       badges.append(el('span', { class: 'badge warn', text: `Not with ${mod.conflicts.map(r => S.byId[r] ? S.byId[r].name : r).join(', ')}` }));
     }
+    if (mod.global && S.scope) {
+      badges.append(el('span', { class: 'badge warn', title: 'It replaces one of Vivaldi\'s own files, which every profile shares.', text: 'Affects every profile' }));
+    }
 
     let variantPicker = null;
     if (mod.variants.length) {
@@ -416,7 +549,7 @@
       variantPicker = el('label', { class: 'variant', onclick: e => e.stopPropagation() },
         el('span', { text: 'Style' }),
         el('select', {
-          onchange: e => { S.pending.variants[mod.id] = e.target.value; render(); },
+          onchange: e => { ensureOwn(); S.pending.variants[mod.id] = e.target.value; render(); },
         }, ...mod.variants.map(v => el('option', { value: v.file, selected: v.file === current }, v.label))));
     }
 
@@ -499,9 +632,10 @@
       frag.append(el('section', { class: 'panel' },
         el('h2', { text: 'Options' }),
         el('div', { class: 'option' },
-          el('div', {}, el('b', { text: 'Tab width' }), el('p', { class: 'muted', text: `Vivaldi stops tabs growing at 180 px. Raise the limit, or make tabs fill the whole tab bar (${TAB_FILL} px).` })),
+          el('div', {}, el('b', { text: 'Tab width' }), el('p', { class: 'muted', text: `Vivaldi stops tabs growing at 180 px. Raise the limit, or make tabs fill the whole tab bar (${TAB_FILL} px).${(inst.profiles || []).length > 1 ? ' This applies to every profile.' : ''}` })),
           sw),
-        widthRow));
+        widthRow,
+        profileWaitOption(inst)));
       frag.append(el('section', { class: 'panel' },
         el('h2', { text: 'Your own files' }),
         el('p', {}, 'Got a mod from somewhere else? Put its .css file in the ', el('code', { text: 'css' }), ' folder and its .js file in the ',
@@ -528,6 +662,31 @@
     return frag;
   }
 
+  // How long a Vivaldi window waits to learn its profile before it loads the shared mods.
+  // Only matters with more than one profile. Shown in seconds, kept in ms.
+  function profileWaitOption(inst) {
+    if ((inst.profiles || []).length < 2) return null;
+    const { default: def, min, max } = inst.profileWait;
+    const set = v => {
+      const s = Number(String(v).replace(',', '.'));
+      if (s > 0) S.pending.profileWait = Math.min(max, Math.max(min, Math.round(s * 1000)));
+      render();
+    };
+    const ms = S.pending.profileWait;
+    return el('div', { style: 'margin-top: 18px' },
+      el('div', { class: 'option' },
+        el('div', {},
+          el('b', { text: 'Profile wait' }),
+          el('p', { class: 'muted', text: 'When profiles have mods of their own, each Vivaldi window first asks which profile it is. ' +
+            'If Vivaldi doesn\'t answer in time, the window loads the shared mods. Raise this if a slow computer ends up with the wrong mods.' }))),
+      el('div', { class: 'tab-width' },
+        el('label', {}, 'Wait up to ',
+          el('input', { type: 'number', min: min / 1000, max: max / 1000, step: 0.5, value: ms / 1000, 'aria-label': 'Profile wait in seconds',
+            onchange: e => set(e.target.value), onkeydown: e => { if (e.key === 'Enter') set(e.target.value); } }),
+          ' seconds'),
+        el('button', { class: 'ghost', text: 'Default', disabled: ms === def, onclick: () => { S.pending.profileWait = def; render(); } })));
+  }
+
   // ------------------------------------------------------------ drawer
   async function openDrawer(id, manual) {
     const mod = id ? S.byId[id] : manual;
@@ -549,7 +708,7 @@
       if (opt.length && on.has(id)) {
         extra.append(el('div', { class: 'banner info' },
           el('div', {}, el('b', { text: 'Works even better with: ' }), opt.map(o => S.byId[o].name).join(', ')),
-          el('button', { class: 'ghost', text: 'Add', onclick: () => { opt.forEach(o => S.pending.mods.add(o)); render(); openDrawer(id); } })));
+          el('button', { class: 'ghost', text: 'Add', onclick: () => { ensureOwn(); opt.forEach(o => S.pending.mods.add(o)); render(); openDrawer(id); } })));
       }
       if (mod.needs) extra.append(el('p', { class: 'muted needs' }, el('b', { text: 'Needs: ' }), mod.needs));
       extra.append(el('p', { class: 'muted needs' },
@@ -624,9 +783,11 @@
 
   // ------------------------------------------------------------ load
   function selectInstall(key) {
+    if (key !== S.key) S.scope = '';
     S.key = key;
     localStorage.setItem('vm-install', key);
     const inst = install();
+    if (S.scope && !(inst && (inst.profiles || []).some(p => p.path === S.scope))) S.scope = '';
     if (inst && !inst.error) {
       S.pending = startSelection(inst);
       S.baseline = baselineFor(inst);
@@ -672,12 +833,14 @@
 
   // ------------------------------------------------------------ wiring
   $('#install').addEventListener('change', e => selectInstall(e.target.value));
+  $('#profile').addEventListener('change', e => { S.scope = e.target.value; render(); });
   $('#add-install').addEventListener('click', openAdd);
   $('#apply').addEventListener('click', apply);
   $('#discard').addEventListener('click', () => selectInstall(S.key));
   $('#remove-all').addEventListener('click', removeAll);
   $('#search').addEventListener('input', e => { S.query = e.target.value; render(); });
   $('#only-on').addEventListener('change', e => { S.onlyOn = e.target.checked; render(); });
+  $('#all-off').addEventListener('click', allOff);
   for (const b of document.querySelectorAll('[role="tab"]')) {
     b.addEventListener('click', () => { S.tab = b.dataset.tab; S.query = ''; $('#search').value = ''; render(); window.scrollTo(0, 0); });
   }

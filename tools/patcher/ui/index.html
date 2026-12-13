@@ -23,6 +23,12 @@
       <span id="pill" class="pill"></span>
     </div>
     <button id="add-install" class="link">Not the right one? Add a Vivaldi folder</button>
+    <div id="profile-box" hidden>
+      <label for="profile">Mods for</label>
+      <div class="install-row">
+        <select id="profile"></select>
+      </div>
+    </div>
   </div>
 </header>
 
@@ -41,6 +47,7 @@
     <input id="search" type="search" placeholder="Search everything…" autocomplete="off" aria-label="Search mods">
   </div>
   <label class="check"><input type="checkbox" id="only-on"> Only show what's on</label>
+  <button class="ghost" id="all-off" type="button" title="Switch off every mod here (Features and Look tweaks). Discard brings them back.">Turn all off</button>
 </div>
 
 <main id="view" class="view"><div class="loading">Loading…</div></main>

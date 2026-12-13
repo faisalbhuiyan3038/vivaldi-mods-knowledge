@@ -303,6 +303,56 @@ def detect(extra=()):
     return installs, _unsupported_installs()
 
 
+# ---------------------------------------------------------------- Vivaldi profiles
+
+def user_data_dirs(location):
+    """Vivaldi's user data folders for a location (where its profiles live), existing ones only."""
+    loc = Path(location)
+    snapshot = "snapshot" in str(loc).lower()
+    out = []
+    if IS_WIN:
+        out.append(loc.parent / "User Data")  # installed per user, and standalone
+        base = os.environ.get("LOCALAPPDATA")
+        if base and not (out[0] / "Local State").is_file():
+            # Installed for all users: its data still lives in the user's AppData.
+            out.append(Path(base) / ("Vivaldi Snapshot" if snapshot else "Vivaldi") / "User Data")
+    elif IS_MAC:
+        out.append(Path.home() / "Library" / "Application Support" / ("Vivaldi Snapshot" if snapshot else "Vivaldi"))
+    else:
+        config = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+        out.append(config / ("vivaldi-snapshot" if snapshot else "vivaldi"))
+    seen, found = set(), []
+    for d in out:
+        key = os.path.normcase(str(d))
+        if key not in seen and (d / "Local State").is_file():
+            seen.add(key)
+            found.append(d)
+    return found
+
+
+def profiles(location):
+    """Vivaldi's profiles for a location, from its Local State: [{path, dir, name}]."""
+    import json
+    out = []
+    for data in user_data_dirs(location):
+        try:
+            state = json.loads((data / "Local State").read_text(encoding="utf-8-sig"))
+            cache = state.get("profile", {}).get("info_cache", {})
+        except (OSError, ValueError, AttributeError):
+            continue
+        for folder, info in sorted(cache.items(), key=lambda kv: (kv[0] != "Default", kv[0])):
+            path = data / folder
+            if path.is_dir():
+                name = (info or {}).get("name") or folder
+                out.append({"path": str(path), "dir": folder, "name": name})
+    return out
+
+
+def profile_key(path):
+    """The form the loader in Vivaldi compares profile paths in: lower case, no trailing separator."""
+    return str(path).rstrip("\\/").lower()
+
+
 # ---------------------------------------------------------------- per-user data
 
 def data_dir():

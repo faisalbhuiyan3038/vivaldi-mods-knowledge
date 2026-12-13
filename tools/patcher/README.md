@@ -34,6 +34,10 @@ python vivaldi_patcher.py status     show patch state per version folder
 | `--tab-width PX` | Built-in: Vivaldi's maximum tab width in px (100–9999; Vivaldi's own is 180). Changing it later starts again from Vivaldi's own `bundle.js` |
 | `--stretch-tabs` / `--no-stretch-tabs` | Same, as a switch: `--stretch-tabs` is 5200 px (tabs fill the tab bar), `--no-stretch-tabs` puts back Vivaldi's 180 px |
 | `--no-browser` | With `ui`: print the page's address instead of opening it |
+| `--profile FOLDER` | With `patch --select`: the selected mods go to this Vivaldi profile only (its folder, e.g. `...\User Data\Profile 1`). Other profiles keep theirs. `--select ""` gives it no mods |
+| `--profile-default FOLDER` | With `patch`: this profile goes back to the shared mods |
+| `--profiles` | With `list`: list the profiles of the Vivaldi and which have mods of their own |
+| `--profile-wait MS` | With `patch`: how long a window waits for Vivaldi to say which profile it is before it loads the shared mods (500–60000 ms, default 5000; `0` puts the default back). Saved in `profiles.json`, so later patches keep it |
 
 Examples:
 
@@ -55,6 +59,21 @@ If Vivaldi's folder belongs to the system (Program Files, `/opt`, a root-owned `
 
 Snap and Flatpak installs are read-only and reported as unsupported.
 
+## Mods per profile
+
+Every Vivaldi profile loads the same `window.html`, so files alone can't tell profiles apart. When any profile has mods of its own, `vivaldi-mods.js` becomes a small loader instead: it asks Vivaldi which profile its window belongs to (`vivaldi.runtimePrivate.getUserProfiles`, whose `active` entry is the calling window's profile) and loads that profile's bundle, `vivaldi-mods-<set>.js` (which loads `vivaldi-mods-<set>.css`). Profiles without mods of their own load `vivaldi-mods-all.js`, built from the main mods folder. If Vivaldi doesn't answer within 5 s, the window loads `all`. Change the wait with `--profile-wait` or **More → Profile wait** on the `ui` page.
+
+```
+python vivaldi_patcher.py list --profiles
+python vivaldi_patcher.py patch --select tab-heat,steady-close                       # every profile
+python vivaldi_patcher.py patch --profile "C:\...\User Data\Profile 1" --select tab-shelf  # only Profile 1
+python vivaldi_patcher.py patch --profile-default "C:\...\User Data\Profile 1"            # Profile 1 shares again
+```
+
+In the mods folder, `profiles.json` lists the sets and `profiles/<set>/` holds each set's `css/`, `js/` and `order.txt`, the same layout as the main folder (your own files can go there too). Profiles are matched by their full folder path, so a profile in another `--user-data-dir` is a different profile. Two things can't be per profile, because they replace Vivaldi's own files that every profile shares: the tab width and the picture-in-picture replacement.
+
+The `ui` page lists the profiles it finds in Vivaldi's `Local State` under **Mods for**. Pick one and flip a switch to give it mods of its own; **Use the shared mods again** undoes that.
+
 ## Picking mods by hand
 
 Instead of `--select`, copy files from this repo's [`mods/`](../../mods/) into `css/` and `js/` inside the mods folder (by default `tools/patcher/css/` and `tools/patcher/js/`, which git ignores). Libraries must load before the mods that use them (see *Load order*). To replace Vivaldi's built-in picture-in-picture script, put your version at `picture-in-picture/picture-in-picture.js` in the mods folder; delete it and run `patch` again to go back to stock.
@@ -69,6 +88,8 @@ It keeps its state in a per-user folder (`%LOCALAPPDATA%\vivaldi-mods`, `~/Libra
 
 - `config.json`: Vivaldi folders you added, and your picks per Vivaldi
 - `installs/<id>/css|js`: the mods folder for each Vivaldi, filled by the page and passed to `patch`
+
+The installers download GitHub's archive of the project, which leaves out pictures and other files the page doesn't need (see `.gitattributes`, `export-ignore`): about 1 MB instead of 15. The page loads a picture that isn't on disk from `raw.githubusercontent.com` at the same branch or tag, and a theme download fetches its background picture the first time. Before downloading, the installers ask GitHub which commit the branch or tag points at and skip the download if it's the one they have (`repo/.vivaldi-mods-sha`).
 
 When it opens a Vivaldi that is already patched, it reads the bundle's `mod:` markers to switch on the mods you already have. When the newest version folder isn't patched but your picks are saved, it offers **Re-apply**.
 
@@ -114,7 +135,7 @@ In Vivaldi's UI folder (see the table above):
 | File | Change | Reverted by `unpatch` |
 | --- | --- | --- |
 | `window.html` | one `<script src="vivaldi-mods.js">` line between `vivaldi-patcher` markers, with a backup in `window.html.vmp-orig` | marker block removed, backup deleted |
-| `vivaldi-mods.css` / `vivaldi-mods.js` | compiled bundles (each JS mod runs in its own try/catch). The JS also records how each mod loaded (`window.__vivaldiMods`) and which bundle lines belong to which mod (`window.__vivaldiModLines`), so [mod-doctor](../../mods/js/mod-doctor/README.md) can name a broken mod. Mod files are joined with LF line endings to keep that line map exact | deleted |
+| `vivaldi-mods.css` / `vivaldi-mods.js` | compiled bundles (each JS mod runs in its own try/catch). The JS also records how each mod loaded (`window.__vivaldiMods`) and which bundle lines belong to which mod (`window.__vivaldiModLines`), so [mod-doctor](../../mods/js/mod-doctor/README.md) can name a broken mod. Mod files are joined with LF line endings to keep that line map exact. With [mods per profile](#mods-per-profile), `vivaldi-mods.js` is the loader and the bundles are `vivaldi-mods-<set>.css` / `.js` | deleted |
 | `bundle.js` (only with a tab width) | `=180` → `=<px>` max tab width (5200 with `--stretch-tabs`), with a backup in `bundle.js.vmp-orig` | restored from backup |
 | `components/picture-in-picture/picture-in-picture.js` (only if `picture-in-picture/picture-in-picture.js` is in the mods folder) | replaced by your file, with a backup in `picture-in-picture.js.vmp-orig` | restored from backup |
 

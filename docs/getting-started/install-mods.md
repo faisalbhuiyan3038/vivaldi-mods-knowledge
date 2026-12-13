@@ -18,7 +18,7 @@ You paste one line into a terminal once. A page opens in your web browser; there
    irm https://raw.githubusercontent.com/faisalbhuiyan3038/vivaldi-mods-knowledge/main/install.ps1 | iex
    ```
 
-3. It downloads the mods into `%LOCALAPPDATA%\vivaldi-mods`. If you don't have Python, it also downloads Python's official no-install version from python.org into that folder. Nothing is installed system-wide.
+3. It downloads the mods (about 1 MB; pictures load on the page as you scroll) into `%LOCALAPPDATA%\vivaldi-mods`. Next time it only downloads again if something changed. If you don't have Python, it also downloads Python's official no-install version from python.org into that folder. Nothing is installed system-wide.
 4. It asks **Add "Vivaldi Mods" to your Start menu?** Press **Enter** for yes. Next time, open **Vivaldi Mods** from the Start menu instead of pasting the line.
 5. The Vivaldi Mods page opens in your browser. Leave the PowerShell window open while you use it; it closes when you close the page.
 
@@ -65,6 +65,8 @@ Changing files inside Vivaldi.app breaks its code signature. Vivaldi still runs 
 - **Your Vivaldi** at the top shows the Vivaldi it found. If you have more than one (say, normal and Snapshot), pick one from the list. Each keeps its own mods.
 - **Features** are mods that add things to Vivaldi. **Look tweaks** are small visual changes. **Themes** are regular Vivaldi themes to download and import.
 - Flip a switch to turn a mod on. Some mods need a helper library; it's added for you ("Also adds VividMenu") and removed when nothing needs it.
+- **Turn all off** switches off every mod shown (Features and Look tweaks). Nothing changes until you press **Apply**, and **Undo changes** brings them back.
+- **Mods for** (shown when Vivaldi has more than one profile) picks whose mods you're changing. Every profile starts with the shared mods. Pick a profile and press **Start with no mods** to build its own set from scratch, or **Start from the shared mods** (or just flip a switch) to begin with a copy of the shared ones. Either way the other profiles don't change, like Firefox profiles. **Use the shared mods again** undoes it. The tab width and picture-in-picture always apply to every profile. If a slow computer sometimes opens a profile with the shared mods instead of its own, raise **More → Profile wait**.
 - Two mods that change the same parts of Vivaldi (Halo and Prism) can't be on together. The page asks which one you want.
 - **Read more** opens the mod's full description, with its options and known issues. Some mods work better with an optional extra, and the description offers to add it.
 

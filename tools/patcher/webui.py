@@ -26,7 +26,7 @@ import webbrowser
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 import locate
 import vivaldi_patcher as vp
@@ -39,6 +39,49 @@ CLOSE_GRACE = 8         # seconds after the page closes (a reload pings again be
 
 BUNDLE_JS_MOD_RE = re.compile(r"^        // --- mod: (.+?) ---$", re.M)
 BUNDLE_CSS_MOD_RE = re.compile(r"^/\* === mod: (.+?) === \*/$", re.M)
+
+
+def asset_ref():
+    """The branch or tag the installed copy came from, for files fetched from GitHub."""
+    ref = os.environ.get("VIVALDI_MODS_REF", "")
+    return ref if ref and ref not in ("local", "custom") else "main"
+
+
+def asset_base():
+    """Where pictures left out of the download live (raw files on GitHub, same version)."""
+    slug = REPO_URL.split("github.com/", 1)[1]
+    return f"https://raw.githubusercontent.com/{slug}/{asset_ref()}/"
+
+
+def fetch_asset(rel):
+    """Download one file the installer's archive left out into the local copy and return its
+    path, or None. urllib first; then curl, which uses the system's certificates (Python from
+    python.org on macOS has none of its own)."""
+    dest = REPO / rel
+    if dest.is_file():
+        return dest
+    url = asset_base() + "/".join(quote(p) for p in rel.split("/"))
+    tmp = dest.with_name(dest.name + ".part")
+    try:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            import urllib.request
+            with urllib.request.urlopen(url, timeout=30) as r:
+                tmp.write_bytes(r.read())
+        except Exception:
+            curl = shutil.which("curl")
+            if not curl:
+                return None
+            r = subprocess.run([curl, "-fsSL", "--max-time", "60", "-o", str(tmp), url], capture_output=True)
+            if r.returncode != 0:
+                return None
+        os.replace(tmp, dest)
+        return dest
+    except OSError:
+        return None
+    finally:
+        with contextlib.suppress(OSError):
+            tmp.unlink()
 
 
 def platform_name():
@@ -142,7 +185,8 @@ class App:
             except ValueError:
                 continue
             previews = [folder / n for n in ("startpage.jpg", "screenshot.jpg", "startpage.png", "screenshot.png")]
-            preview = next((p for p in previews if p.is_file()), None)
+            # Not on disk in the installer's download (pictures are fetched from GitHub): every theme has startpage.jpg.
+            preview = next((p for p in previews if p.is_file()), previews[0])
             out.append({"id": folder.name, "name": settings.get("name", folder.name),
                         "preview": preview.relative_to(REPO).as_posix() if preview else None,
                         "dark": _is_dark(settings.get("colorBg", "#000000"))})
@@ -154,6 +198,13 @@ class App:
             return None
         sys.path.insert(0, str(REPO / "tools" / "themes"))
         import build_themes
+        try:
+            image = json.loads((folder / "settings.json").read_text(encoding="utf-8")).get("backgroundImage")
+        except ValueError:
+            image = None
+        if image and not fetch_asset(f"themes/{theme_id}/{image}"):
+            raise vp.PatchError("Couldn't download this theme's background picture from GitHub. "
+                                "Check your internet connection and try again.")
         settings, problems = build_themes.check(folder)
         if problems:
             return None
@@ -174,14 +225,25 @@ class App:
 
         current_ids, unknown, current_variants = [], [], {}
         if newest.is_patched():
-            for name in self._bundle_files(newest):
-                mod_id = index.get(name)
-                if mod_id and catalog[mod_id].variants:
-                    current_variants.setdefault(mod_id, name)
-                if mod_id and mod_id not in current_ids:
-                    current_ids.append(mod_id)
-                elif not mod_id and name not in unknown:
-                    unknown.append(name)
+            current_ids, unknown, current_variants = self._read_bundle(newest, vp.DEFAULT_SET, catalog, index)
+
+        # Vivaldi's profiles, and the ones with mods of their own.
+        own = sel.get("profiles") or {}
+        profiles = []
+        for p in locate.profiles(location) + [{"path": path, "name": v.get("name") or Path(path).name}
+                                              for path, v in own.items()]:
+            pkey = locate.profile_key(p["path"])
+            if any(locate.profile_key(q["path"]) == pkey for q in profiles):
+                continue
+            saved = next((v for path, v in own.items() if locate.profile_key(path) == pkey), None)
+            set_id = vp.profile_set_id(p["path"])
+            live = newest.is_patched() and (newest.resources / f"{vp.SET_PREFIX}{set_id}.js").is_file()
+            cur = self._read_bundle(newest, set_id, catalog, index) if live else ([], [], {})
+            profiles.append({
+                "path": p["path"], "name": p["name"],
+                "selection": {"mods": saved.get("mods", []), "variants": saved.get("variants", {})} if saved else None,
+                "current": {"mods": cur[0], "variants": cur[2]} if live else None,
+            })
 
         managed = set(vp.read_managed(stage).get("files", []))
         custom = []
@@ -192,6 +254,12 @@ class App:
                            if p.suffix.lower() in (".css", ".js") and f"{folder}/{p.name}" not in managed]
 
         applied = sel.get("appliedMods") or []
+        applied_anywhere = bool(applied) or any(p.get("appliedMods") for p in own.values())
+        # Mods updated in the repo since the last Apply (shared set and every profile's own set).
+        updates = []
+        if newest.is_patched():
+            for d in [stage] + [s["dir"] for s in vp.read_profile_sets(stage)]:
+                updates += [m for m in vp.stale_mods(catalog, d) if m not in updates]
         return {
             "key": self.store.key(location),
             "location": str(location),
@@ -206,19 +274,44 @@ class App:
                 "mods": sel.get("mods") if "mods" in sel else None,
                 "variants": sel.get("variants", {}),
                 "stretchTabs": vp.tab_width_value(sel.get("stretchTabs")) or False,  # px, or False
+                "profileWait": vp.profile_wait_value(sel.get("profileWait")) or vp.PROFILE_WAIT_MS,
             },
+            "profileWait": {"default": vp.PROFILE_WAIT_MS, "min": vp.PROFILE_WAIT_MIN, "max": vp.PROFILE_WAIT_MAX,
+                            # what Vivaldi runs now, from the staged profiles.json
+                            "applied": vp.read_profile_wait(stage)},
             "appliedMods": applied,
             "appliedVersion": sel.get("appliedVersion"),
-            "needsReapply": bool(applied) and not newest.is_patched(),
+            "needsReapply": applied_anywhere and not newest.is_patched(),
+            "updates": updates,
             "current": {"mods": current_ids, "unknown": unknown, "variants": current_variants},
             "custom": custom,
             "stageDir": str(stage),
+            "profiles": profiles,
         }
 
+    def _read_bundle(self, target, set_id, catalog, index):
+        """(mod ids, unknown files, variants) in one bundle of a patched Vivaldi."""
+        ids, unknown, variants = [], [], {}
+        for name in self._bundle_files(target, set_id):
+            mod_id = index.get(name)
+            if mod_id and catalog[mod_id].variants:
+                variants.setdefault(mod_id, name)
+            if mod_id and mod_id not in ids:
+                ids.append(mod_id)
+            elif not mod_id and name not in unknown:
+                unknown.append(name)
+        return ids, unknown, variants
+
     @staticmethod
-    def _bundle_files(target):
+    def _bundle_files(target, set_id=vp.DEFAULT_SET):
+        # With per-profile mods, vivaldi-mods.js is only the loader and each set has its own bundle.
+        js = target.resources / f"{vp.SET_PREFIX}{set_id}.js"
+        if js.is_file() or set_id != vp.DEFAULT_SET:
+            pairs = ((f"{vp.SET_PREFIX}{set_id}.css", BUNDLE_CSS_MOD_RE), (js.name, BUNDLE_JS_MOD_RE))
+        else:
+            pairs = ((vp.BUNDLE_CSS, BUNDLE_CSS_MOD_RE), (vp.BUNDLE_JS, BUNDLE_JS_MOD_RE))
         names = []
-        for name, rx in ((vp.BUNDLE_CSS, BUNDLE_CSS_MOD_RE), (vp.BUNDLE_JS, BUNDLE_JS_MOD_RE)):
+        for name, rx in pairs:
             try:
                 names += rx.findall(vp.read_text(target.resources / name))
             except OSError:
@@ -241,6 +334,7 @@ class App:
             "installs": out,
             "unsupported": unsupported,
             "repoUrl": REPO_URL,
+            "assetBase": asset_base(),
             "ref": os.environ.get("VIVALDI_MODS_REF", ""),
             "dataDir": str(self.store.dir),
         }
@@ -255,21 +349,39 @@ class App:
         return str(loc)
 
     # ---- apply / remove
-    def apply(self, location, mods, variants, stretch_tabs):
+    def apply(self, location, mods, variants, stretch_tabs, profiles=None, profile_wait=None):
+        """profiles: {profile folder: {mods, variants, name}} for the profiles with mods of their own;
+        every other profile gets `mods`. profile_wait: the loader's wait in ms (None = default)."""
         stretch_tabs = vp.tab_width_value(stretch_tabs) or False  # max tab width in px, or False for Vivaldi's own
+        profile_wait = vp.profile_wait_value(profile_wait) or vp.PROFILE_WAIT_MS
         location = self._known_location(location)
+        profiles = profiles or {}
         out = io.StringIO()
         with self.lock, contextlib.redirect_stdout(out):
             catalog = self.catalog()
             stage = self.store.stage_dir(location)
             ids = vp.stage_selection(catalog, mods, variants, stage)
+            wanted = {locate.profile_key(p) for p in profiles}
+            for s in vp.read_profile_sets(stage):
+                for p in s["profiles"]:
+                    if locate.profile_key(p) not in wanted:
+                        vp.drop_profile_selection(stage, p)
+            profile_ids = {}
+            for path, pick in profiles.items():
+                profile_ids[path] = vp.set_profile_selection(catalog, stage, path, pick["mods"], pick["variants"],
+                                                             pick.get("name"))
+            vp.set_profile_wait(stage, profile_wait)
             newest = vp.find_targets(location)[0]
-            if not ids and not stretch_tabs and not self._has_custom(stage):
+            anything = ids or any(profile_ids.values()) or stretch_tabs or self._has_custom(stage)
+            if not anything:
                 self._run(location, ["unpatch"], newest, vp.do_unpatch, stage, stretch_tabs)
             else:
                 self._run(location, ["patch"], newest, vp.do_patch, stage, stretch_tabs)
             self.store.set_selection(location, mods=list(mods), variants=variants, stretchTabs=stretch_tabs,
-                                     appliedMods=ids, appliedVersion=newest.version)
+                                     appliedMods=ids, appliedVersion=newest.version, profileWait=profile_wait,
+                                     profiles={path: {"mods": list(p["mods"]), "variants": p["variants"],
+                                                      "name": p.get("name"), "appliedMods": profile_ids[path]}
+                                               for path, p in profiles.items()})
         return {"log": out.getvalue(), "mods": ids, "running": locate.vivaldi_running(location)}
 
     def remove(self, location):
@@ -277,8 +389,12 @@ class App:
         out = io.StringIO()
         with self.lock, contextlib.redirect_stdout(out):
             newest = vp.find_targets(location)[0]
-            self._run(location, ["unpatch"], newest, vp.do_unpatch, self.store.stage_dir(location), False)
-            self.store.set_selection(location, mods=[], appliedMods=[], appliedVersion=None)
+            stage = self.store.stage_dir(location)
+            self._run(location, ["unpatch"], newest, vp.do_unpatch, stage, False)
+            for s in vp.read_profile_sets(stage):
+                for p in s["profiles"]:
+                    vp.drop_profile_selection(stage, p)
+            self.store.set_selection(location, mods=[], appliedMods=[], appliedVersion=None, profiles={})
         return {"log": out.getvalue(), "running": locate.vivaldi_running(location)}
 
     @staticmethod
@@ -411,7 +527,10 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/file/"):
             return self._repo_file(path[len("/file/"):])
         if path.startswith("/theme/") and path.endswith(".zip"):
-            data = self.app.theme_zip(path[len("/theme/"):-4])
+            try:
+                data = self.app.theme_zip(path[len("/theme/"):-4])
+            except vp.PatchError as e:
+                return self._send(502, str(e), "text/plain; charset=utf-8")
             if data is None:
                 return self._send(404, {"error": "no such theme"})
             name = Path(path).name
@@ -469,8 +588,16 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/apply":
                 mods = [str(m) for m in body.get("mods", [])]
                 variants = {str(k): str(v) for k, v in (body.get("variants") or {}).items()}
+                profiles = {}
+                for path, pick in (body.get("profiles") or {}).items():
+                    pick = pick if isinstance(pick, dict) else {}
+                    profiles[str(path)] = {
+                        "mods": [str(m) for m in pick.get("mods", [])],
+                        "variants": {str(k): str(v) for k, v in (pick.get("variants") or {}).items()},
+                        "name": str(pick.get("name") or "") or None,
+                    }
                 return self._send(200, app.apply(body.get("location", ""), mods, variants,
-                                                 body.get("stretchTabs")))
+                                                 body.get("stretchTabs"), profiles, body.get("profileWait")))
             if path == "/api/remove":
                 return self._send(200, app.remove(body.get("location", "")))
         except vp.PatchError as e:

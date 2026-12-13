@@ -47,8 +47,40 @@
         } catch { return $false }
     }
 
+    # curl.exe and tar.exe come with Windows 10 1803 and later, and are much faster than
+    # Invoke-WebRequest and Expand-Archive. Older Windows uses the PowerShell ones.
+    # Windows' own copies only: a GNU tar from Git would read "C:\..." as a remote host and can't unpack .zip.
+    $Curl = Get-Command (Join-Path $env:SystemRoot 'System32\curl.exe') -ErrorAction SilentlyContinue
+    $Tar = Get-Command (Join-Path $env:SystemRoot 'System32\tar.exe') -ErrorAction SilentlyContinue
+
     function Get-File($url, $dest) {
+        if ($Curl) {
+            & $Curl.Source -fsSL --retry 2 --connect-timeout 20 -o $dest $url
+            if ($LASTEXITCODE -eq 0) { return }
+            Remove-Item -LiteralPath $dest -Force -ErrorAction SilentlyContinue
+        }
         Invoke-WebRequest -Uri $url -OutFile $dest -UseBasicParsing
+    }
+
+    function Expand-Zip($zip, $dest) {
+        if ($Tar) {
+            & $Tar.Source -xf $zip -C $dest
+            if ($LASTEXITCODE -eq 0) { return }
+        }
+        Expand-Archive -LiteralPath $zip -DestinationPath $dest -Force
+    }
+
+    # The commit a branch or tag points at (one tiny request), or '' if GitHub can't say.
+    function Get-Commit($ref) {
+        try {
+            $r = Invoke-WebRequest -Uri "https://api.github.com/repos/$Repo/commits/$ref" -UseBasicParsing `
+                -Headers @{ Accept = 'application/vnd.github.sha' } -TimeoutSec 20
+            # Windows PowerShell returns this content type as bytes.
+            $body = if ($r.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($r.Content) } else { [string]$r.Content }
+            $sha = $body.Trim()
+            if ($sha -match '^[0-9a-f]{40}$') { return $sha }
+        } catch { }
+        return ''
     }
 
     # ------------------------------------------------------------ the project files
@@ -66,6 +98,7 @@
         $x = Join-Path $tmp 'x'
         New-Item -ItemType Directory -Path $x -Force | Out-Null
 
+        $sha = ''
         $source = $env:VIVALDI_MODS_SOURCE
         if ($source -and (Test-Path $source -PathType Container)) {
             Say "Using the local copy in $source"
@@ -83,12 +116,22 @@
                 $ref = $env:VIVALDI_MODS_REF
                 if (-not $ref) { $ref = Get-LatestRelease }
                 if (-not $ref) { $ref = 'main' }
-                $url = "https://codeload.github.com/$Repo/zip/$ref"
+                # Nothing new since last time: keep the copy we have.
+                $sha = Get-Commit $ref
+                $have = Join-Path $data 'repo\.vivaldi-mods-sha'
+                if ($sha -and (Test-Path $have) -and (Test-Path (Join-Path $data 'repo\tools\patcher\vivaldi_patcher.py')) -and
+                        ((Get-Content -LiteralPath $have -TotalCount 1).Trim() -eq $sha)) {
+                    Set-Content -LiteralPath (Join-Path $data 'repo\.vivaldi-mods-ref') -Value $ref -Encoding ASCII
+                    Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+                    Say "Vivaldi Mods is up to date ($ref)."
+                    return
+                }
+                $url = "https://codeload.github.com/$Repo/zip/$(if ($sha) { $sha } else { $ref })"
             }
             Say "Downloading Vivaldi Mods ($ref)..."
             $zip = Join-Path $tmp 'project.zip'
             if (Test-Path $url -PathType Leaf) { Copy-Item -LiteralPath $url -Destination $zip } else { Get-File $url $zip }
-            Expand-Archive -LiteralPath $zip -DestinationPath $x -Force
+            Expand-Zip $zip $x
         }
 
         $src = Get-ChildItem -LiteralPath $x -Directory | Select-Object -First 1
@@ -96,6 +139,7 @@
             throw 'The download did not contain the project.'
         }
         Set-Content -LiteralPath (Join-Path $src.FullName '.vivaldi-mods-ref') -Value $ref -Encoding ASCII
+        if ($sha) { Set-Content -LiteralPath (Join-Path $src.FullName '.vivaldi-mods-sha') -Value $sha -Encoding ASCII }
 
         $repo = Join-Path $data 'repo'
         $old = Join-Path $data 'repo.old'
@@ -153,7 +197,8 @@
         try {
             $zip = Join-Path $data 'python.zip'
             Get-File "https://www.python.org/ftp/python/$PyVersion/python-$PyVersion-embed-$arch.zip" $zip
-            Expand-Archive -LiteralPath $zip -DestinationPath $dir -Force
+            New-Item -ItemType Directory -Path $dir -Force | Out-Null
+            Expand-Zip $zip $dir
             Remove-Item $zip -Force
         } catch {
             # python.org unreachable: a standalone build from GitHub instead (x64 only).
