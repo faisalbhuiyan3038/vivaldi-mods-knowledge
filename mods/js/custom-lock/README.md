@@ -7,6 +7,7 @@ Covers every browser window with a password screen at start-up. Unlocking one wi
 | **Type** | JS mod |
 | **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
+| **Optional** | [ModCommands](../mod-commands/README.md), for the *Browser Lock: Change Password* Quick Command; [vivid-toast](../vivid-toast/README.md) to confirm the change |
 
 ![Browser Lock](screenshot.png)
 
@@ -20,9 +21,16 @@ JS mods are injected into Vivaldi's `window.html`. The easiest way is the repo's
 
 Doing it by hand or with a mod manager is covered in [docs/getting-started/js-mods.md](../../../docs/getting-started/js-mods.md).
 
+## Password
+
+- **First start:** with no password saved yet, the lock screen asks you to create one (twice, at least 4 characters). Nothing needs editing in the file.
+- **Change it:** Quick Commands (F2) → *Browser Lock: Change Password* (needs [ModCommands](../mod-commands/README.md)). It asks for the current password first.
+- Only a salted PBKDF2-SHA-256 hash is stored, in Vivaldi's own extension storage for that profile. It survives Vivaldi updates and re-applying the mods.
+- **Forgot it?** Switch the mod off in the installer and restart Vivaldi. Or press F12 on the lock screen and run `chrome.storage.local.remove('customLock.secret')` in the console: the next start asks for a new password.
+
+This is a privacy screen, not security: DevTools stay available on the lock screen, and anyone who can edit Vivaldi's files can remove the mod.
+
 ## Notes
 
-**Change `PASSWORD` at the top of `custom-lock.js` before installing.** The default is `yourSecretPassword123`. It's stored in plain text, so treat this as a privacy screen, not as security.
-
 - Press Enter to submit. After 5 wrong tries the screen refuses input for 30 seconds.
-- The unlocked state lives in memory only (a `BroadcastChannel` between windows), so nothing is written to disk.
+- The unlocked state lives in memory only (a `BroadcastChannel` between windows), so nothing about it is written to disk.
