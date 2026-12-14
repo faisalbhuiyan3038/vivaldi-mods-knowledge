@@ -1,6 +1,6 @@
 # Tab Shelf
 
-Tabs you haven't opened in 12 hours close into a searchable archive, Arc-style, so the tab bar stays short. **Snooze ▸** in the tab menu closes a tab until later. Both reopen in the tab's old workspace and stack. A **Tab Shelf** toolbar button shows the archive and lets you switch archiving off or change its time.
+Tabs you haven't used in 12 hours close into a searchable archive, Arc-style, so the tab bar stays short. **Snooze ▸** in the tab menu closes a tab until later. Both reopen in the tab's old workspace and stack. A **Tab Shelf** toolbar button shows the archive and lets you switch archiving off or change its time.
 
 | | |
 |---|---|
@@ -13,7 +13,7 @@ Tabs you haven't opened in 12 hours close into a searchable archive, Arc-style, 
 
 ## What it does
 
-**Auto-archive.** Every 10 minutes, tabs not opened for 12 hours close into the archive. Pinned tabs, the active tab, tabs playing sound, web panels and internal pages (`vivaldi://…`) are never archived. Tabs that were open when you installed the mod start their clock then, so nothing closes at once. A toast says how many tabs went.
+**Auto-archive.** Every 10 minutes, tabs not used for 12 hours close into the archive. The clock runs from when you last left a tab, so time spent on a tab (or while it plays sound) never counts as idle. Pinned tabs, the active tab, tabs playing sound, web panels and internal pages (`vivaldi://…`) are never archived. Tabs that were open when you installed the mod start their clock then, so nothing closes at once. A toast says how many tabs went.
 
 **The toolbar button.** Opens a menu under the button (or from **Tab Shelf** in Quick Commands):
 

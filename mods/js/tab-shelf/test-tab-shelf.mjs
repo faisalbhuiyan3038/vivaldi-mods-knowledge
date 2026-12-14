@@ -175,5 +175,26 @@ check('an empty time puts the saved one back', menu.emptyReverts === '1', menu.e
 check('the new time archives once its clock runs out', menu.archivesAfter, menu);
 check('Clear asks first, then keeps only snoozed tabs', /\?$/.test(menu.armed.text) && menu.armed.left > 1 && menu.cleared.join() === 'nap', menu);
 
+// 3. A tab in use isn't idle: one switched to 13 h ago and shown since then (a long video, or the tab restored
+// as active at startup) stays open after you leave it.
+const inUse = await page(async () => {
+  const { mk, sleep } = __t;
+  await chrome.storage.local.remove(TabShelf.KEY);
+  const a = await mk('https://example.org/watching'), b = await mk('https://example.org/next');
+  // Leaving a tab stamps it too: leave one that is never archived, so only `a` gets the faked time.
+  const blank = (await chrome.tabs.create({ url: 'about:blank', active: true })).id;
+  await sleep(400);
+  const realNow = Date.now;
+  Date.now = () => realNow() - 13 * 36e5; // the switch to it happened 13 h ago
+  try { await chrome.tabs.update(a, { active: true }); await sleep(300); } finally { Date.now = realNow; }
+  await TabShelf.sweep(); await sleep(300); // while it's shown
+  await chrome.tabs.update(b, { active: true }); await sleep(300);
+  await TabShelf.sweep(); await sleep(500); // after leaving it
+  const open = (await chrome.tabs.query({})).some(t => t.id === a);
+  await chrome.tabs.remove([a, b, blank]).catch(() => {});
+  return { open, archived: (await TabShelf.load()).items.map(i => i.url) };
+});
+check('a tab used for 13 h isn\'t archived when you leave it', inUse.open && !inUse.archived.length, inUse);
+
 await page(async () => { await chrome.storage.local.remove(TabShelf.KEY); return 'reset'; });
 finish();

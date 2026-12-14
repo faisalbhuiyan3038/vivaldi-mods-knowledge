@@ -146,6 +146,8 @@
     // Tabs seen for the first time start their clock now, so installing the mod archives nothing at once.
     const fresh = tabs.filter(t => t.ext.ext_id && known[t.ext.ext_id] == null);
     if (fresh.length) { fresh.forEach(t => { lastActive[t.ext.ext_id] = Date.now(); }); await update(st => { Object.assign(st.lastActive, lastActive); }); }
+    // Tabs in use (shown or playing) are never idle: their clock runs from when you leave them.
+    tabs.filter(t => t.active || t.audible).forEach(t => touch(t.ext.ext_id));
     const c = conf(s.settings);
     if (!c.autoArchive) return;
     const clocks = { ...known, ...lastActive };
@@ -411,9 +413,14 @@
 
   // ---- wiring -----------------------------------------------------------------------------------
   let lastWs = VM.activeWorkspace();
+  // Idle clocks mark when a tab was last in use: switching to it and leaving it both count. The tab shown at
+  // startup gets no onActivated, so it starts its clock here.
+  let currentExt = null;
+  const setCurrent = t => { touch(currentExt); currentExt = VM.ext(t).ext_id; touch(currentExt); };
+  chrome.tabs.query({ windowId: VM.windowId, active: true }, ([t]) => { if (t && currentExt == null) setCurrent(t); });
   chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
     if (windowId !== VM.windowId) return;
-    chrome.tabs.get(tabId, t => { if (!chrome.runtime.lastError) touch(VM.ext(t).ext_id); });
+    chrome.tabs.get(tabId, t => { if (!chrome.runtime.lastError) setCurrent(t); });
     setTimeout(() => { const ws = VM.activeWorkspace(); if (ws !== lastWs) { lastWs = ws; if (FEATURES.snooze) wakeOnWorkspace(ws); } }, 100);
   });
   // Always swept: the menu's switch decides whether anything is archived.
