@@ -41,7 +41,7 @@
   const toast = (message, onUndo) => {
     if (!window.VModToast) return void console.warn('[UndoToast] needs the VModToast library (mods/js/vivid-toast)');
     const el = window.VModToast.show(message, {
-      id: 'undo-toast', module: 'Closed', type: 'info', timeout: TIMEOUT_MS,
+      id: 'undo-toast', title: 'Closed', type: 'info', timeout: TIMEOUT_MS,
       button: { text: 'Undo', action: onUndo },
     });
     if (el && !el.querySelector('.undo-toast-bar')) {

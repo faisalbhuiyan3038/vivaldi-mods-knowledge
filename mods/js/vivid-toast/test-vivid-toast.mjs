@@ -15,8 +15,18 @@ const media = (name, value) => c.send('Emulation.setEmulatedMedia', { features: 
 const results = [];
 const ok = (name, pass, detail = '') => results.push({ name, pass, detail });
 
-await ev(`(() => { const s = document.createElement('style'); s.id = 'vt-test-css'; s.textContent = ${JSON.stringify(file('./VividToast.css'))}; document.head.append(s); })()`);
-if (await ev('typeof window.VModToast') === 'undefined') await ev(file('./VividToast.js'));
+// Test this copy: drop an installed VModToast's rules from the patcher's bundled sheet (this UI load only), add ours,
+// and replace an older installed script (it still had debugPosition).
+await ev(`(() => {
+  for (const sheet of document.styleSheets) {
+    let rules; try { rules = sheet.cssRules; } catch { continue; }
+    for (let i = rules.length - 1; i >= 0; i--) if (/vmod-toast/.test(rules[i].selectorText || rules[i].name || rules[i].conditionText && rules[i].cssText)) sheet.deleteRule(i);
+  }
+  const s = document.createElement('style'); s.id = 'vt-test-css'; s.textContent = ${JSON.stringify(file('./VividToast.css'))}; document.head.append(s); })()`);
+if (await ev("typeof window.VModToast === 'undefined' || 'debugPosition' in window.VModToast")) {
+  await ev("document.querySelectorAll('#vmod-toast-container').forEach(n => n.remove())");
+  await ev(file('./VividToast.js'));
+}
 await ev(`window.__vt = {
   hits: [],
   show: (id, o = {}) => void (__vt[id] = VModToast.show('Message ' + id, { id, module: 'Test', duration: 60000, ...o })),
@@ -25,7 +35,7 @@ await ev(`window.__vt = {
 }`);
 
 try {
-  // 1. Looks like a native popup
+  // 1. Looks like a native popup, as a pill
   await ev(`__vt.show('look', { button: { text: 'Do', action: () => __vt.hits.push('button') } })`);
   await sleep(500);
   for (const p of ['backgroundColor', 'boxShadow', 'color', 'fontFamily']) {
@@ -33,9 +43,21 @@ try {
     ok(`${p} is Vivaldi's`, a === b, a);
   }
   const radius = await ev(`[__vt.style('look', 'borderTopLeftRadius'), getComputedStyle(document.querySelector('#browser')).getPropertyValue('--radius').trim()]`);
-  ok('corner radius is the theme\'s', radius[0] === radius[1], radius.join());
-  ok('button is native height', await ev(`__vt.look.querySelector('.vmod-toast-action').offsetHeight`) === 28);
+  ok('corner radius is the theme\'s plus 6px', parseFloat(radius[0]) === parseFloat(radius[1]) + 6, radius.join());
+  const action = await ev(`(() => { const b = __vt.look.querySelector('.vmod-toast-action'), cs = getComputedStyle(b); return { h: b.offsetHeight, bg: cs.backgroundColor, color: cs.color, accent: getComputedStyle(__vt.look).getPropertyValue('--colorHighlightBg').trim() }; })()`);
+  ok('the action is a 28px accent text button', action.h === 28 && /rgba\(0, 0, 0, 0\)|transparent/.test(action.bg), JSON.stringify(action));
+  ok('without a title, no module heading', await ev(`!__vt.look.querySelector('.vmod-toast-title')`));
+  await ev(`__vt.show('titled', { title: 'Closed' })`);
+  ok('a title shows as a label before the message', await ev(`__vt.titled.querySelector('.vmod-toast-line').textContent.startsWith('Closed')`));
+  await ev(`VModToast.dismiss(__vt.titled)`);
+  await sleep(500);
+  // Placement: bottom center of the page area, newest at the bottom, at most 4.
+  const at = await ev(`(() => { const t = __vt.look.getBoundingClientRect(), h = document.getElementById('webview-container').getBoundingClientRect();
+    return { center: Math.abs((t.left + t.right) / 2 - (h.left + h.right) / 2), gap: h.bottom - t.bottom }; })()`);
+  ok('bottom center of the page area', at.center <= 1 && at.gap >= 8 && at.gap <= 40, JSON.stringify(at));
   await ev(`__vt.show('long', { description: 'Details', button: { text: 'Do' }, messageHtml: 'long text '.repeat(80) })`);
+  await sleep(400);
+  ok('a newer toast stacks below, the older one moves up', await ev(`__vt.long.getBoundingClientRect().top > __vt.look.getBoundingClientRect().bottom`));
   ok('long text stays inside', await ev(`__vt.long.scrollHeight <= __vt.long.clientHeight && __vt.long.querySelector('.vmod-toast-description').getBoundingClientRect().bottom <= __vt.long.getBoundingClientRect().bottom`));
 
   // 2. Behaviour
@@ -68,6 +90,15 @@ try {
   await sleep(600);
   ok('times out', await ev(`!__vt.terror.isConnected`));
 
+  await ev(`['s1', 's2', 's3', 's4', 's5'].forEach(id => __vt.show(id))`);
+  await sleep(500);
+  ok('at most 4 shown, the oldest goes first', await ev(`!__vt.s1.isConnected && ['s2', 's3', 's4', 's5'].every(id => __vt[id].isConnected)`));
+  await ev(`['s2', 's3', 's4', 's5'].forEach(id => VModToast.dismiss(__vt[id]))`);
+  await ev(`__vt.show('copy', { copyText: 'x' }); navigator.clipboard.writeText = async () => {}; __vt.copy.click()`);
+  await sleep(100);
+  ok('copy feedback reads Copied', await ev(`__vt.copy.querySelector('.vmod-toast-message').textContent`) === 'Copied');
+  await ev(`VModToast.dismiss(__vt.copy)`);
+
   // 3. Reduced motion and forced colors
   await media('prefers-reduced-motion', 'reduce');
   await ev(`__vt.show('still')`);
@@ -76,8 +107,8 @@ try {
   await sleep(200);
   ok('reduced motion: still closes', await ev(`!__vt.still.isConnected`));
   await media('forced-colors', 'active');
-  const border = await ev(`__vt.show('forced'), __vt.style('forced', 'borderTopColor')`);
-  ok('forced colors: border shows', !/, 0\)|transparent/.test(border) && await ev(`__vt.style('forced', 'borderTopWidth') === '1px'`), border);
+  const border = await ev(`__vt.show('forced'), [__vt.style('forced', 'borderTopColor'), __vt.style('forced', 'borderTopWidth')]`);
+  ok('forced colors: border shows', !/, 0\)|transparent/.test(border[0]) && parseFloat(border[1]) >= 0.5, border.join()); // 1px snaps to device pixels
 } finally {
   await media();
   await ev(`Object.values(__vt).forEach(t => t instanceof Element && VModToast.dismiss(t)); document.getElementById('vt-test-css').remove(); delete window.__vt`);

@@ -146,7 +146,7 @@
     if (TOAST && window.VModToast) {
       const first = [...problems.get(names[0])][0];
       window.VModToast.show(`${names.length === 1 ? names[0] : `${names.length} mods`}: ${first}`, {
-        id: 'mod-doctor', module: names.length === 1 ? 'Mod problem' : `${names.length} mods have problems`, type: 'warning',
+        id: 'mod-doctor', title: names.length === 1 ? 'Mod problem' : `${names.length} mods have problems`, type: 'warning',
         timeout: 8000, button: { text: 'Details', action: openPanel },
       });
     }

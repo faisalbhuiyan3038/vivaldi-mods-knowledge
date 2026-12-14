@@ -9,7 +9,6 @@
   "use strict";
 
   const CONTAINER_ID = "vmod-toast-container";
-  const DEBUG = false;
   const LOG_PREFIX = "[VModToast]";
   const FEATURE_CONFIG = {
     backgroundTabToast: true,
@@ -20,11 +19,13 @@
       backgroundTabOpened: "新的后台标签页已打开",
       undo: "撤销",
       dismiss: "关闭",
+      copied: "已复制",
     },
     en: {
       backgroundTabOpened: "New background tab opened",
       undo: "Undo",
       dismiss: "Dismiss",
+      copied: "Copied",
     },
   };
 
@@ -41,6 +42,7 @@
     error: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>`,
     warning: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
   };
+  const MAX_SHOWN = 4; // the oldest goes first when more come in
   const CLOSE_ICON = `<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 2l6 6M8 2L2 8"/></svg>`;
 
   function getLanguageKey() {
@@ -54,180 +56,25 @@
   }
 
   let container = null;
-  let positionObserver = null;
-  let domObserver = null;
-  let resizeListening = false;
-  let lastPositionLogKey = "";
-  let _vividToastUpdating = false;
   let _suppressTabToast = false;
   window.addEventListener("vmod-suppress-tab-toast", (e) => {
     _suppressTabToast = e.detail?.suppress === true;
   });
-  const observedPositionTargets = new WeakSet();
   const timeouts = new Map();
 
-  function getToastHost() {
-    return document.getElementById("webview-container") || document.body || document.documentElement;
-  }
-
-  function ensureToastHost() {
-    const host = getToastHost();
-    if (!host) return null;
-    if (host.id === "webview-container") {
-      const position = getComputedStyle(host).position;
-      if (position === "static") {
-        host.style.position = "relative";
-      }
-    }
-    return host;
-  }
-
+  // Toasts stack at the bottom center of the page area (#webview-container), newest nearest the edge.
   function ensureContainer() {
-    const host = ensureToastHost();
+    const host = document.getElementById("webview-container") || document.body || document.documentElement;
     if (!host) return null;
+    if (host.id === "webview-container" && getComputedStyle(host).position === "static") host.style.position = "relative";
     if (!container) {
       container = document.createElement("div");
       container.id = CONTAINER_ID;
+      container.setAttribute("role", "status");
+      container.setAttribute("aria-live", "polite");
     }
-    if (container.parentElement !== host) {
-      host.appendChild(container);
-    }
-    updateToastPosition();
+    if (container.parentElement !== host) host.appendChild(container);
     return container;
-  }
-
-  function classText(el) {
-    return el?.className || "";
-  }
-
-  function rectInfo(el) {
-    const rect = el?.getBoundingClientRect?.();
-    if (!rect) return null;
-    return {
-      left: Math.round(rect.left),
-      right: Math.round(rect.right),
-      width: Math.round(rect.width),
-      height: Math.round(rect.height),
-    };
-  }
-
-  function getPositionSnapshot() {
-    const browser = document.getElementById("browser");
-    const tabbar = document.getElementById("tabs-tabbar-container");
-    const wrapper = tabbar?.closest(".auto-hide-wrapper");
-    const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 0;
-    const tabbarRect = rectInfo(tabbar);
-    let tabSide = null;
-    let source = "none";
-
-    if (tabbar?.classList.contains("left")) {
-      tabSide = "left";
-      source = "tabbar.left";
-    } else if (tabbar?.classList.contains("right")) {
-      tabSide = "right";
-      source = "tabbar.right";
-    } else if (wrapper?.classList.contains("left")) {
-      tabSide = "left";
-      source = "wrapper.left";
-    } else if (wrapper?.classList.contains("right")) {
-      tabSide = "right";
-      source = "wrapper.right";
-    } else if (browser?.classList.contains("tabs-left")) {
-      tabSide = "left";
-      source = "browser.tabs-left";
-    } else if (browser?.classList.contains("tabs-right")) {
-      tabSide = "right";
-      source = "browser.tabs-right";
-    } else if (tabbarRect?.width && tabbarRect?.height && tabbarRect.height > tabbarRect.width) {
-      tabSide = viewportWidth && tabbarRect.left > viewportWidth / 2 ? "right" : "left";
-      source = "tabbar-rect";
-    }
-
-    const toastSide = tabSide === "right" ? "left" : "right";
-    const computed = container ? getComputedStyle(container) : null;
-
-    return {
-      source,
-      tabSide,
-      toastSide,
-      browserClass: classText(browser),
-      tabbarClass: classText(tabbar),
-      wrapperClass: classText(wrapper),
-      tabbarRect,
-      viewportWidth,
-      containerClass: classText(container),
-      containerInline: container ? { left: container.style.left, right: container.style.right } : null,
-      containerComputed: computed ? { left: computed.left, right: computed.right } : null,
-      containerParent: container?.parentElement?.id || container?.parentElement?.tagName || null,
-      themeVars: computed ? {
-        colorHighlightBg: computed.getPropertyValue("--colorHighlightBg").trim(),
-        colorAccentBg: computed.getPropertyValue("--colorAccentBg").trim(),
-      } : null,
-    };
-  }
-
-  function logPositionSnapshot(reason, force = false) {
-    if (!DEBUG) return;
-    const snapshot = getPositionSnapshot();
-    const key = JSON.stringify({
-      source: snapshot.source,
-      tabSide: snapshot.tabSide,
-      toastSide: snapshot.toastSide,
-      browserClass: snapshot.browserClass,
-      tabbarClass: snapshot.tabbarClass,
-      wrapperClass: snapshot.wrapperClass,
-      containerClass: snapshot.containerClass,
-      containerComputed: snapshot.containerComputed,
-    });
-
-    if (!force && key === lastPositionLogKey) return;
-    lastPositionLogKey = key;
-    console.info(`${LOG_PREFIX} position ${reason}`, snapshot);
-  }
-
-  function updateToastPosition() {
-    if (!container) return;
-    const { toastSide } = getPositionSnapshot();
-    container.classList.remove("vmod-toast-left", "vmod-toast-right");
-    container.classList.add(`vmod-toast-${toastSide}`);
-    logPositionSnapshot("updated");
-  }
-
-  function observePositionTarget(target) {
-    if (!target || observedPositionTargets.has(target)) return;
-    observedPositionTargets.add(target);
-    positionObserver.observe(target, { attributes: true, attributeFilter: ["class", "style"] });
-  }
-
-  function refreshPositionObservers() {
-    if (_vividToastUpdating) return;
-    _vividToastUpdating = true;
-    const browser = document.getElementById("browser");
-    const tabbar = document.getElementById("tabs-tabbar-container");
-    observePositionTarget(browser);
-    observePositionTarget(tabbar);
-    observePositionTarget(tabbar?.closest(".auto-hide-wrapper"));
-    if (container) ensureContainer();
-    updateToastPosition();
-    _vividToastUpdating = false;
-  }
-
-  function detectPosition() {
-    if (!positionObserver) {
-      positionObserver = new MutationObserver(refreshPositionObservers);
-    }
-
-    if (!domObserver) {
-      domObserver = new MutationObserver(refreshPositionObservers);
-      domObserver.observe(document.documentElement, { childList: true, subtree: true });
-    }
-
-    if (!resizeListening) {
-      resizeListening = true;
-      window.addEventListener("resize", updateToastPosition, { passive: true });
-    }
-
-    refreshPositionObservers();
   }
 
   function findExisting(id) {
@@ -260,8 +107,12 @@
     el._vmodDismissed = true;
     clearTimeout(timeouts.get(el));
     timeouts.delete(el);
-    el.style.animation = "vmod-toast-exit 0.2s ease-in forwards";
+    el.style.animation = "vmod-toast-exit 0.18s ease-in forwards";
+    // Vivaldi sets animations to 0s for reduced motion and with "Use Animation" off: nothing to wait for.
+    if (getComputedStyle(el).animationDuration === "0s") return el.remove();
     el.addEventListener("animationend", () => el.remove(), { once: true });
+    // A window that isn't drawn (in the background, minimized) runs no animations, so no animationend.
+    setTimeout(() => el.remove(), 400);
   }
 
   function runAction(action, event, toast) {
@@ -287,8 +138,7 @@
   function applyToastContent(toast, options) {
     const {
       type = "info",
-      module = "",
-      title = module,
+      title = "",
       message = "",
       description = "",
       descriptionHtml = "",
@@ -308,11 +158,10 @@
     toast.innerHTML = `
       <div class="vmod-toast-icon">${ICONS[type] || ICONS.info}</div>
       <div class="vmod-toast-body">
-        ${title ? `<div class="vmod-toast-title">${escapeHtml(title)}</div>` : ""}
-        <div class="vmod-toast-message">${messageHtml || escapeHtml(message)}</div>
+        <div class="vmod-toast-line">${title ? `<span class="vmod-toast-title">${escapeHtml(title)}</span>` : ""}<span class="vmod-toast-message">${messageHtml || escapeHtml(message)}</span></div>
         ${description || descriptionHtml ? `<div class="vmod-toast-description">${descriptionHtml || escapeHtml(description)}</div>` : ""}
       </div>
-      ${button ? `<button class="vmod-toast-action FormButton" type="button">${escapeHtml(button.text || "")}</button>` : ""}
+      ${button ? `<button class="vmod-toast-action" type="button">${escapeHtml(button.text || "")}</button>` : ""}
       <button class="vmod-toast-close" type="button" title="${t("dismiss")}" aria-label="${t("dismiss")}">${CLOSE_ICON}</button>
     `;
 
@@ -355,7 +204,7 @@
         navigator.clipboard.writeText(toast._vmodCopyText).then(() => {
           const msgEl = toast.querySelector(".vmod-toast-message");
           const orig = msgEl.textContent;
-          msgEl.textContent = "已复制";
+          msgEl.textContent = t("copied");
           setTimeout(() => {
             if (toast.parentNode) msgEl.textContent = orig;
           }, 500);
@@ -374,9 +223,11 @@
       startTimer(toast);
     });
 
-    container.prepend(toast);
+    container.append(toast);
+    const shown = [...container.children].filter(el => !el._vmodDismissed);
+    shown.slice(0, Math.max(0, shown.length - MAX_SHOWN)).forEach(dismiss);
 
-    toast.style.animation = "vmod-toast-enter 0.3s ease-out";
+    toast.style.animation = "vmod-toast-enter 0.22s cubic-bezier(.2, .8, .2, 1)";
 
     startTimer(toast);
     return toast;
@@ -441,14 +292,7 @@
     showBackgroundTab: showBackgroundTabToast,
     activateTab,
     dismiss,
-    debugPosition: () => logPositionSnapshot("manual", true),
   };
 
-  // Init position detection
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", detectPosition);
-  } else {
-    detectPosition();
-  }
   initTabNotifications();
 })();

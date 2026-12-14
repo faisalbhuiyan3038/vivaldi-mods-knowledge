@@ -7,39 +7,35 @@
  * ==/UserStyle==
  */
 
-/* Surface, shadow and motion follow Vivaldi's .button-popup, type its .CalendarNotifications; the button is a native .FormButton. */
+/* Pills at the bottom center of the page area, after Lumen's toasts (firefox-mods-knowledge, kits/lumen).
+   Surface and shadow follow Vivaldi's .button-popup, so light and dark themes and the accent come from the theme. */
 
 #vmod-toast-container {
   position: absolute;
-  top: 12px;
-  right: 12px;
+  left: 0;
+  right: 0;
+  bottom: 16px;
   z-index: 99999;
   display: flex;
-  flex-direction: column-reverse;
-  align-items: flex-end;
-  gap: 6px;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
   pointer-events: none;
-}
-
-#vmod-toast-container.vmod-toast-left {
-  left: 12px;
-  right: auto;
-  align-items: flex-start;
 }
 
 .vmod-toast {
   --vmod-icon: var(--colorHighlightBg);
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   box-sizing: border-box;
   width: max-content;
-  max-width: min(420px, calc(100vw - 24px));
-  min-height: 46px;
-  padding: 8px 12px;
+  max-width: min(560px, 90%);
+  min-height: 40px;
+  padding: 4px 6px 4px 14px;
   /* Transparent here, drawn in forced colors, where shadows are dropped. */
   border: 1px solid transparent;
-  border-radius: var(--radius);
+  border-radius: calc(var(--radius) + 6px);
   background-color: var(--colorBgLight);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1), 0 3px 10px rgba(0, 0, 0, 0.3);
   color: var(--colorFg);
@@ -47,6 +43,7 @@
   line-height: 1.3;
   pointer-events: auto;
   position: relative;
+  overflow: hidden;
 }
 
 .vmod-toast-clickable {
@@ -72,8 +69,8 @@
 
 .vmod-toast-icon {
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   color: var(--vmod-icon);
 }
 
@@ -86,9 +83,27 @@
 .vmod-toast-body {
   flex: 1 1 auto;
   min-width: 0;
+  padding: 4px 0;
 }
 
-.vmod-toast-title,
+/* One line: a faint label, then the message. Long messages wrap to two lines. */
+.vmod-toast-line {
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.vmod-toast-title {
+  margin-right: 6px;
+  color: var(--colorFgFaded);
+}
+
+.vmod-toast-message {
+  font-weight: 500;
+}
+
 .vmod-toast-description {
   font-size: 11.5px;
   color: var(--colorFgFaded);
@@ -97,19 +112,27 @@
   white-space: nowrap;
 }
 
-.vmod-toast-message {
-  font-weight: 600;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
+.vmod-toast-action {
+  flex: none;
+  height: 28px;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: calc(var(--radius) + 2px);
+  background: none;
+  color: var(--colorHighlightBg);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
 }
 
-.vmod-toast-action.FormButton {
-  flex: none;
-  margin: 0;
-  padding: 0 12px;
+.vmod-toast-action:hover {
+  background-color: var(--colorBgDark);
+}
+
+.vmod-toast-action:focus-visible {
+  outline: 2px solid var(--colorHighlightBg);
+  outline-offset: -2px;
 }
 
 /* Dismiss: a faint x that only comes forward when you point at it. */
@@ -117,12 +140,12 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
-  margin: 0 -6px 0 -4px;
+  width: 24px;
+  height: 24px;
+  margin: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--radiusHalf, 4px);
+  border-radius: calc(var(--radius) + 2px);
   background: none;
   color: var(--colorFgFaded);
   opacity: 0.55;
@@ -157,6 +180,9 @@
     opacity: 1;
     color: ButtonText;
   }
+  .vmod-toast-action {
+    color: LinkText;
+  }
 }
 
 @media (prefers-contrast: more) {
@@ -165,19 +191,19 @@
   }
 }
 
-/* Same motion as Vivaldi's button popups. Vivaldi's own CSS sets every animation to 0s for reduced motion
-   and when "Use Animation" is off; they still end, so a toast still goes away. */
+/* Rise in, drop out. Vivaldi's own CSS sets every animation to 0s for reduced motion and when
+   "Use Animation" is off; they still end, so a toast still goes away. */
 @keyframes vmod-toast-enter {
   from {
     opacity: 0;
-    transform: translateY(-4px);
+    transform: translateY(12px) scale(0.96);
   }
 }
 
 @keyframes vmod-toast-exit {
   to {
     opacity: 0;
-    transform: translateY(-4px);
+    transform: translateY(8px) scale(0.97);
   }
 }
 

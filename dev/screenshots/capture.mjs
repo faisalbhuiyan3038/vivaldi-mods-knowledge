@@ -65,6 +65,11 @@ async function setTabs(urls, activeIndex = 0) {
 }
 async function injectMod(id, only) {
   const files = manifest[id].files.filter(f => !only || only(f));
+  // Installed mods load in every profile. An installed VModToast's rules would mix with this copy's: drop them first.
+  if (files.some(f => /VividToast\.css$/.test(f))) await ev(`(() => {
+    for (const sheet of document.styleSheets) { let rules; try { rules = sheet.cssRules; } catch { continue; }
+      for (let i = rules.length - 1; i >= 0; i--) if (/vmod-toast/.test(rules[i].selectorText || rules[i].name || '')) sheet.deleteRule(i); }
+    document.querySelectorAll('#vmod-toast-container').forEach(n => n.remove()); return 1; })()`);
   const css = files.filter(f => f.endsWith('.css')).map(f => readFileSync(f, 'utf8')).join('\n');
   if (css) await ev(injectCss(css, 'shot-css-' + id));
   for (const f of files.filter(f => f.endsWith('.js'))) {
@@ -73,6 +78,11 @@ async function injectMod(id, only) {
   }
 }
 const rect = sel => ev(`(() => { for (const s of ${JSON.stringify([].concat(sel))}) { const e = document.querySelector(s); if (!e) continue; const r = e.getBoundingClientRect(); if (r.width) return { x: r.left, y: r.top, w: r.width, h: r.height }; } return null; })()`);
+// The toasts on screen as one box (an installed VModToast may leave its own empty container around).
+const toastsRect = () => ev(`(() => { const rs = [...document.querySelectorAll('.vmod-toast')].filter(t => !t._vmodDismissed).map(t => t.getBoundingClientRect()).filter(r => r.width);
+  if (!rs.length) return null; const x = Math.min(...rs.map(r => r.left)), y = Math.min(...rs.map(r => r.top));
+  return { x, y, w: Math.max(...rs.map(r => r.right)) - x, h: Math.max(...rs.map(r => r.bottom)) - y }; })()`);
+const settled = () => ev(`(async () => { for (let i = 0; i < 50 && (await chrome.tabs.query({ status: 'loading' })).length; i++) await new Promise(r => setTimeout(r, 300)); return 1; })()`);
 const tabRect = i => ev(`(() => { const t = [...document.querySelectorAll('#tabs-container .tab-position')].map(e => e.getBoundingClientRect()).filter(r => r.width).sort((a, b) => a.left - b.left || a.top - b.top)[${i}];
   return t ? { x: t.left, y: t.top, w: t.width, h: t.height } : null; })()`);
 const win = () => ev('({ w: innerWidth, h: innerHeight })');
@@ -274,7 +284,11 @@ const scenes = {
     await diag('md toolbar', `document.querySelectorAll('.notes-custom').length`);
     return { x: 0, y: 230, w: 660 }; } },
   'mod-doctor': { run: async () => { await ev(`(window.ModDoctorQueue ||= []).push({ mod: 'TabOverview', apis: ['vivaldi.thumbnails.captureTabV2'] }); 1`); await sleep(6500);
-    const tr = await rect('.vmod-toast'), d = await rect('.mod-doctor-dot');
+    // An installed (older) Mod Doctor shows the same toast, maybe last: show it as this copy does (ModDoctor.js report()).
+    await settled(); await ev(`(() => { const m = document.querySelector('.vmod-toast .vmod-toast-message')?.textContent || '';
+      VModToast.show(m, { id: 'mod-doctor', title: 'Mod problem', type: 'warning', timeout: 60000, button: { text: 'Details', action: () => ModDoctor.open() } }); return 1; })()`); await sleep(800);
+    await ev(injectCss('#viv-status-bar { display: none !important; }', 'shot-hide-status')); // "Transferring data…" covers the dot
+    const tr = await toastsRect(), d = await rect('.mod-doctor-dot');
     const a = await strip({ x: tr.x - 16, y: tr.y - 12, w: tr.w + 32, h: tr.h + 24 }, 2), b = await strip({ x: 0, y: d.y - 8, w: 520, h: d.h + 16 }, 2);
     await compose('mod-doctor', a, b, ['A toast names the mod that broke', 'and a dot in the status bar opens the full report']); return null; } },
   'monochrome-icons': { compare: { tall: true, region: async () => { const r = await rect('#switch'); return { x: r.x, y: r.y, w: r.w, h: Math.min(r.h, 560) }; }, scale: 1.6 } },
@@ -315,7 +329,10 @@ const scenes = {
       const a = await mk('https://developer.mozilla.org/en-US/docs/Web'); const b = await mk('https://developer.mozilla.org/en-US/docs/Web/HTML', a); await mk('https://developer.mozilla.org/en-US/docs/Web/HTML/Element', b);
       await mk('https://developer.mozilla.org/en-US/docs/Web/CSS', a); const g = await mk('https://github.com/'); await mk('https://github.com/explore', g); await mk('https://github.com/trending', g); return 1; })()`);
     await sleep(3500); const r = await rect('#tabs-tabbar-container'); return { x: 0, y: 0, w: Math.max(700, (r ? r.x + r.w : 300) + 420) }; } },
-  'undo-toast': { run: async T => { await sleep(500); await ev(`chrome.tabs.remove(${T[3]})`); await sleep(1300); const t = await rect('.vmod-toast'); return t ? around(t, 900) : {}; } },
+  'undo-toast': { run: async T => { await settled(); await sleep(500); await ev(`chrome.tabs.remove(${T[3]})`); await sleep(1300);
+    // The toast at the bottom center of the page, with the page around it.
+    const t = await toastsRect(), page = await rect('#webview-container'); if (!t || !page) return {};
+    const w = 900; return { x: t.x + t.w / 2 - w / 2, y: page.y + page.h + 24 - w * 9 / 16, w }; } },
   'workspace-slide': { film: {
     inject: async () => { await injectMod('workspace-slide', f => /VividMenu/.test(f)); await sleep(800); const [, w2] = await makeWorkspaces(); globalThis.__w2 = w2;
       await ev(`(async () => { const ids = []; for (const u of ['${S.go}', '${S.ts}', '${S.svelte}', '${S.node}']) ids.push((await chrome.tabs.create({ url: u, active: false })).id); await VividMenu.moveToWorkspace(ids, ${w2}); return 1; })()`); await sleep(3000);
@@ -326,8 +343,16 @@ const scenes = {
   'vivid-peek': { run: async () => { await sleep(1500); await ev(`ArcPeekDebug.openPeek('https://developer.mozilla.org/en-US/docs/Web/HTML'); 1`); await sleep(5000); return {}; } },
 
   // ---- Libraries (4:1)
-  'vivid-toast': { run: async () => { await ev(`VModToast.show('Moved 3 tabs to the stack “Research”', { type: 'success', module: 'Stack Tools', timeout: 60000, button: { text: 'Undo', action: () => {} } }); 1`); await sleep(1200);
-    const p = await rect('.vmod-toast'); return p ? around(p, Math.max(640, p.w + 260), 4) : {}; } },
+  'vivid-toast': { run: async () => { await ev(`(() => { const o = { timeout: 60000 };
+      VModToast.show('Moved 3 tabs to the stack “Research”', { ...o, type: 'success', module: 'Stack Tools' });
+      VModToast.show('“Python.org”', { ...o, title: 'Closed', button: { text: 'Undo', action: () => {} } });
+      VModToast.show('Tab Overview: thumbnails API missing', { ...o, type: 'warning', title: 'Mod problem', button: { text: 'Details', action: () => {} } }); return 1; })()`);
+    await sleep(1200);
+    // The stack and the bottom edge of the page under it, 4:1.
+    const s = await toastsRect(), page = await rect('#webview-container');
+    if (!s || !page) return {};
+    const h = s.h + 56, w = h * 4;
+    return { x: s.x + s.w / 2 - w / 2, y: page.y + page.h - h, w }; } },
   'vivid-menu': { run: async () => { await ev(`VividMenu.pick({ placeholder: 'Move to stack', items: [{ label: 'Research', hint: 'Work · 4 tabs', value: 1 }, { label: 'Shopping', hint: 'Home · 3 tabs', value: 2 }, { label: 'Reading list', hint: 'Home · 6 tabs', value: 3 }] }); 1`);
     await sleep(1000); const p = await rect('.vm-pick'); return p ? { x: p.x - 60, y: p.y - 14, w: p.w + 120 } : {}; } },
   'mod-commands': { run: async () => { await injectMod('tab-overview', f => /TabOverview/.test(f)); await sleep(1500); await runCommand('COMMAND_SHOW_QUICK_COMMANDS'); await sleep(900); await typeText('tab overview'); await sleep(1200);
