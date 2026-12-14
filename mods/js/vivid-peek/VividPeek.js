@@ -86,6 +86,9 @@
     // Log related-tab lifecycle and open-action handoff diagnostics.
     logOpenActions: true,
   };
+  // Workspace id no real workspace uses (real ids are creation timestamps).
+  // Preloaded parallel tabs live there so no tab bar ever shows them.
+  const PEEK_STASH_WORKSPACE_ID = 4242424242;
   const PEEK_RELATED_TAB_ADOPTION_CONFIG = {
     // Public chrome.tabs.update cannot currently detach Vivaldi related tabs into
     // tab strip tabs; keep this disabled until an internal dispatcher path is proven.
@@ -180,6 +183,7 @@
       this.registerPeekCloseGuard();
       this.initializePeekLayoutTracking();
       this.cleanupOrphanParallelTabs();
+      this.installHiddenParallelTabGuard();
 
       // Best-effort cleanup when the browser is closing while peek is open.
       // Without this, parallel tabs would linger in the tab strip after
@@ -203,41 +207,22 @@
       window.dispatchEvent(new CustomEvent(eventName, { detail: { [key]: value } }));
     }
 
-    #readParallelTabs() {
+    // Closes this window's VividPeek tabs left over from the last session:
+    // preloads in the stash workspace and the peeks' hidden runtime tabs.
+    // A window has no open peeks yet when this runs, so every match is stale.
+    async cleanupOrphanParallelTabs() {
+      const windowId = this.getVivaldiWindowId();
+      if (windowId === null) return;
       try {
-        const raw = localStorage.getItem("arcpeek_parallel_tabs");
-        if (!raw) return new Set();
-        const ids = JSON.parse(raw);
-        return Array.isArray(ids) ? new Set(ids) : new Set();
-      } catch (_) { return new Set(); }
-    }
-
-    #writeParallelTabs(set) {
-      try { localStorage.setItem("arcpeek_parallel_tabs", JSON.stringify([...set])); } catch (_) {}
-    }
-
-    cleanupOrphanParallelTabs() {
-      try {
-        const ids = this.#readParallelTabs();
-        localStorage.removeItem("arcpeek_parallel_tabs");
-        for (const tabId of ids) {
-          if (Number.isFinite(tabId)) {
-            chrome.tabs.remove(tabId, () => { void chrome.runtime.lastError; });
-          }
-        }
+        const tabs = await this.queryTabs({ windowId });
+        const stale = tabs
+          .filter((tab) => {
+            const viv = this.parseVivExtData(tab);
+            return viv.workspaceId === PEEK_STASH_WORKSPACE_ID || !!viv.arcPeekRuntime;
+          })
+          .map((tab) => tab.id);
+        if (stale.length) await this.removeTab(stale);
       } catch (_) {}
-    }
-
-    #markParallelTabAlive(tabId) {
-      const ids = this.#readParallelTabs();
-      ids.add(tabId);
-      this.#writeParallelTabs(ids);
-    }
-
-    #unmarkParallelTab(tabId) {
-      const ids = this.#readParallelTabs();
-      ids.delete(tabId);
-      this.#writeParallelTabs(ids);
     }
 
     logOpenAction(stage, details = {}) {
@@ -2335,102 +2320,70 @@
 
     // ---- Parallel tab helpers ----
 
+    // Preloads the peek URL in a normal tab that lives in a workspace id no
+    // real workspace uses. Vivaldi only renders tabs of the window's current
+    // workspace, so the tab stays out of every tab bar (with or without user
+    // workspaces) until _moveParallelTabToMainWindow promotes it. If the
+    // hidden tab can't be created, no preload happens; open actions then
+    // create their tab on demand.
     async createParallelTab(webviewId, url) {
       const mainWindowId = this.getVivaldiWindowId();
       const data = this.webviews.get(webviewId);
+      if (!data || mainWindowId === null) return null;
 
-      // Attempt 1: Create in a hidden workspace so the tab never appears
-      // in the user's tab bar. When needed, reassign to the active workspace.
-      if (mainWindowId !== null) {
-        const hiddenTab = await this._tryCreateWorkspaceHiddenTab(webviewId, url, mainWindowId);
-        if (hiddenTab) return hiddenTab;
-      }
-
-      // Fallback: regular background tab in main window.
-      const createProperties = { url, active: false };
-      if (mainWindowId !== null) createProperties.windowId = mainWindowId;
-
-      this.logOpenAction("parallel-tab:create:start", { webviewId, url, via: "fallback" });
+      this.logOpenAction("parallel-tab:hidden-ws:start", { webviewId, url });
       this._dispatchFlag("vmod-suppress-tab-toast", "suppress", true);
       let tab;
       try {
-        tab = await this.createTab(createProperties);
+        tab = await this.createTab({
+          url,
+          active: false,
+          windowId: mainWindowId,
+          workspaceId: PEEK_STASH_WORKSPACE_ID,
+        });
+      } catch (err) {
+        console.warn("[ArcPeek] hidden parallel tab failed:", err?.message || err);
       } finally {
         this._dispatchFlag("vmod-suppress-tab-toast", "suppress", false);
       }
+      if (!tab?.id) return null;
 
-      if (data && tab?.id) {
-        data.parallelTabId = tab.id;
-        data._hiddenWorkspaceId = null;
-        this.#markParallelTabAlive(tab.id);
-        this.logOpenAction("parallel-tab:create:done", {
-          webviewId,
-          tabId: tab.id,
-          status: tab?.status || null,
-          error: chrome.runtime.lastError?.message || "",
-        });
+      // The peek may have closed while the tab was being created.
+      if (this.webviews.get(webviewId) !== data) {
+        this.removeTab(tab.id).catch(() => {});
+        return null;
       }
+      data.parallelTabId = tab.id;
+      data._hiddenWorkspaceId = PEEK_STASH_WORKSPACE_ID;
+      this.logOpenAction("parallel-tab:hidden-ws:done", {
+        webviewId,
+        tabId: tab.id,
+        error: chrome.runtime.lastError?.message || "",
+      });
       return tab;
     }
 
-    async _tryCreateWorkspaceHiddenTab(webviewId, url, mainWindowId) {
-      const data = this.webviews.get(webviewId);
-      if (!data) return null;
-      if (typeof vivaldi?.prefs?.get !== "function") return null;
-
-      try {
-        // Read active workspace ID from the current tab.
-        let activeWorkspaceId = null;
-        try {
-          const [activeTab] = await this.queryTabs({ active: true, currentWindow: true });
-          if (activeTab?.id) {
-            const tab = await this.getTab(activeTab.id);
+    // Tabs still hidden in the stash workspace must never become the active
+    // tab (Ctrl+Tab, tab switcher, closing the tab next to it...): their page
+    // would show with no tab for it in the strip, and a session restored with
+    // one active would reopen in the stash workspace. Bounce back to the most
+    // recently used visible tab, normally the peek's source tab.
+    installHiddenParallelTabGuard() {
+      chrome.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
+        if (windowId !== this.getVivaldiWindowId()) return;
+        const hidden = [...this.webviews.values()].some(
+          (data) => data?.parallelTabId === tabId && data._hiddenWorkspaceId
+        );
+        if (!hidden) return;
+        const tabs = await this.queryTabs({ windowId });
+        const [fallback] = tabs
+          .filter((tab) => {
             const viv = this.parseVivExtData(tab);
-            activeWorkspaceId = viv.workspaceId;
-          }
-        } catch (_) {}
-
-        // Pick a non-active existing workspace to stash the parallel tab in.
-        // No temporary workspace is created — we reuse one the user already
-        // has, so there's nothing to clean up afterward.
-        const wsData = await vivaldi.prefs.get("vivaldi.workspaces.list");
-        const workspaces = wsData?.value || [];
-        const stashWs = workspaces
-          .filter((w) => w.id !== activeWorkspaceId)
-          .pop(); // Last non-active workspace — least likely to be viewed
-
-        if (!stashWs?.id) return null; // Need at least one other workspace
-
-        this.logOpenAction("parallel-tab:hidden-ws:start", {
-          webviewId, url, stashWsId: stashWs.id, activeWorkspaceId,
-        });
-        this._dispatchFlag("vmod-suppress-tab-toast", "suppress", true);
-        let tab;
-        try {
-          tab = await this.createTab({
-            url,
-            active: false,
-            windowId: mainWindowId,
-            vivExtData: JSON.stringify({ workspaceId: stashWs.id }),
-          });
-        } finally {
-          this._dispatchFlag("vmod-suppress-tab-toast", "suppress", false);
-        }
-
-        if (tab?.id) {
-          data.parallelTabId = tab.id;
-          data._hiddenWorkspaceId = stashWs.id; // Still useful: we need to know this tab IS hidden
-          this.logOpenAction("parallel-tab:hidden-ws:done", {
-            webviewId, tabId: tab.id, stashWsId: stashWs.id, activeWorkspaceId,
-            error: chrome.runtime.lastError?.message || "",
-          });
-          return tab;
-        }
-      } catch (err) {
-        console.warn("[ArcPeek] workspace hidden tab failed:", err?.message || err);
-      }
-
-      return null;
+            return tab.id !== tabId && viv.workspaceId !== PEEK_STASH_WORKSPACE_ID && !viv.panelId;
+          })
+          .sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
+        if (fallback) await this.updateTab(fallback.id, { active: true });
+      });
     }
 
     async resolveParallelTab(webviewId) {
@@ -2462,7 +2415,6 @@
         try {
           await this.removeTab(parallelTabId);
         } catch (_) {}
-        this.#unmarkParallelTab(parallelTabId);
       }
       if (data) {
         data.parallelTabId = null;
@@ -2480,28 +2432,22 @@
       }
 
       try {
-        // Get the current active workspace ID from tab vivExtData.
+        // Join the workspace of the tab the peek was opened from.
         let targetWorkspaceId = null;
         try {
-          const [activeTab] = await this.queryTabs({ active: true, currentWindow: true });
-          if (activeTab?.id) {
-            const tab = await this.getTab(activeTab.id);
-            const viv = this.parseVivExtData(tab);
-            targetWorkspaceId = viv.workspaceId;
-          }
+          const sourceTab = await this.getTab(this.getOwningTabId(data));
+          targetWorkspaceId = this.parseVivExtData(sourceTab).workspaceId;
         } catch (_) {}
 
-        // Read current vivExtData and reassign workspace.
-        const tab = await this.getTab(tabId);
-        if (chrome.runtime.lastError || !tab?.id) throw new Error("tab missing");
-
-        const viv = this.parseVivExtData(tab);
-        // Use ?? null to ensure JSON.stringify preserves the key.
-        // JSON.stringify omits undefined values, which Vivaldi treats as
-        // "don't change" rather than "clear this binding".
-        viv.workspaceId = targetWorkspaceId ?? null;
-        await this.updateTab(tabId, { vivExtData: JSON.stringify(viv) });
-        if (chrome.runtime.lastError) throw chrome.runtime.lastError;
+        // chrome.tabs.update ignores workspaceId changes in vivExtData;
+        // Vivaldi's own move API reassigns it ("window" = no workspace).
+        const moved = await vivaldi.tabsPrivate.move({
+          tabIds: [tabId],
+          target: "last",
+          tweaks: ["do-not-reparent"],
+          workspaceId: targetWorkspaceId || "window",
+        });
+        if (moved?.success === false) throw new Error(moved.message || "tab move failed");
 
         // Position the tab right after the source tab so it feels like the
         // peek "became" this tab — same behaviour as the old parallel tab.
@@ -2517,18 +2463,14 @@
           } catch (_) {}
         }
 
-        // No workspace cleanup needed — the stash workspace was an existing
-        // user workspace, not something we created.
-
         if (data) data._hiddenWorkspaceId = null;
         this.logOpenAction("parallel-tab:moved-to-active-ws", {
           webviewId, tabId, targetWorkspaceId: targetWorkspaceId || "(default)",
         });
-      } catch (_) {
-        if (data) {
-          data.parallelTabId = null;
-          data._hiddenWorkspaceId = null;
-        }
+      } catch (err) {
+        console.warn("[ArcPeek] promoting parallel tab failed:", err?.message || err);
+        // Don't leave an invisible tab behind; callers fall back to a new tab.
+        await this.closeParallelTab(webviewId);
       }
     }
 
@@ -2566,7 +2508,6 @@
           return { tab, usedParallel: true };
         }
         // Invalid — null it so cascading fallbacks don't re-check
-        this.#unmarkParallelTab(data.parallelTabId);
         data.parallelTabId = null;
         data._hiddenWorkspaceId = null;
       }
@@ -5475,9 +5416,6 @@
             return;
           }
           // Invalid — null it so ensureParallelTab doesn't re-check.
-          // The tab is now a standalone tab (handed off to the user),
-          // so remove it from the orphan-tracking set.
-          this.#unmarkParallelTab(data.parallelTabId);
           data.parallelTabId = null;
           data._hiddenWorkspaceId = null;
         }
@@ -5514,7 +5452,7 @@
 
       await this.disposePeek(webviewId, {
         animated: false,
-        closeRuntimeTab: !result?.usedParallel,
+        closeRuntimeTab: !result?.usedAdoption, // keep it only if it became the tab
         closeParallelTab: false,
       });
       if (tabId) {
@@ -5660,7 +5598,7 @@
         });
         await this.disposePeek(webviewId, {
           animated: false,
-          closeRuntimeTab: !result?.usedParallel,
+          closeRuntimeTab: !result?.usedAdoption, // keep it only if it became the tab
           closeParallelTab: false,
         });
         void this.holdSnapshotUntilTabReady(overlay, newTab.id);
