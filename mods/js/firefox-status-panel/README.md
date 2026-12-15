@@ -6,7 +6,7 @@ A Firefox-style status panel in the bottom-left corner. While the tab you're loo
 |---|---|
 | **Type** | JS mod |
 | **Category** | Bars and panels |
-| **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (live in the harness: per-host request phases through a redirect chain, hover link, failed load, background tabs ignored) |
+| **Tested on** | Vivaldi 8.3.4191.57, Windows 11 (live in the harness: load and hover text, switching away from and back to loading tabs, waking hibernated tabs) |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 
 ![Firefox-Style Status Panel](screenshot.png)
@@ -23,7 +23,16 @@ Doing it by hand or with a mod manager is covered in [docs/getting-started/js-mo
 
 ## Changes
 
+- **2026-12:** the panel stayed on "Transferring data from…" or a hovered link after you switched away from a tab that was still loading, often one waking from hibernation. It now follows the tab you switch to. Waking tabs also show their progress from the first request.
 - **2026-12:** the mod listened for Electron event names (`did-start-loading`, `update-target-url`, …) that Vivaldi's Chromium `<webview>` never fires, so it showed nothing. It now uses `loadstart` / `loadcommit` / `loadstop` / `loadabort` and `targeturlchanged`.
+
+## Test
+
+With the harness Vivaldi running (`node tools/harness/vh.mjs launch`):
+
+```
+node mods/js/firefox-status-panel/test-firefox-status-panel.mjs
+```
 
 ## Known issues
 

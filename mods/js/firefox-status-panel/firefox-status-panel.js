@@ -34,7 +34,7 @@
   let _hideTimer    = null;
   let _hoverTimer   = null;
   let _isHoverMode  = false;
-  let _lastUrl      = "";
+  let _owner        = null; // webview whose text the panel shows; it may clear the panel even when no longer visible
 
   // ─── DOM ────────────────────────────────────────────────────────────────────
   const bar = document.createElement("div");
@@ -96,8 +96,12 @@
     bar.firstElementChild.textContent = msg;
   }
 
-  function show(msg, classes = []) {
+  // Background tabs are visibility: hidden. Only the tab you're looking at should drive the panel.
+  const isShown = (wv) => wv.checkVisibility({ visibilityProperty: true });
+
+  function show(wv, msg, classes = []) {
     clearTimeout(_hideTimer);
+    _owner = wv;
     setText(msg);
     bar.className = ["visible", ...classes].join(" ");
   }
@@ -109,10 +113,18 @@
     }, delay);
   }
 
-  function showPhase(phase, url) {
+  function showPhase(wv, phase, url) {
     const host = getHost(url);
     const msg = CONFIG.phases[phase]?.(host) ?? host;
-    show(msg, phase === "done" ? ["load-done"] : []);
+    show(wv, msg, phase === "done" ? ["load-done"] : []);
+  }
+
+  // A load ended. True if the panel should say so; a tab you already left only takes its own text away.
+  function endLoad(wv) {
+    wv._statusLoading = false;
+    if (isShown(wv)) return !_isHoverMode;
+    if (_owner === wv) hide();
+    return false;
   }
 
   // ─── Webview event wiring ───────────────────────────────────────────────────
@@ -124,36 +136,31 @@
   function attachToWebview(wv) {
     if (wv._statusBarAttached) return;
     wv._statusBarAttached = true;
-    // Background tabs load too; only the tab you're looking at should drive the panel.
-    const shown = () => wv.checkVisibility({ visibilityProperty: true }); // background tabs are visibility: hidden
 
     wv.addEventListener("loadstart", (e) => {
       if (!e.isTopLevel) return;
       wv._statusLoading = true;
-      _lastUrl = e.url;
-      if (!shown() || _isHoverMode) return;
-      bar.classList.remove("load-done");
-      showPhase("connecting", e.url);
+      wv._statusUrl = e.url;
+      if (!isShown(wv) || _isHoverMode) return;
+      showPhase(wv, "connecting", e.url);
     });
 
     wv.addEventListener("loadcommit", (e) => {
       if (!e.isTopLevel) return;
-      _lastUrl = e.url;
+      wv._statusUrl = e.url;
     });
 
     wv.addEventListener("loadstop", () => {
       if (!wv._statusLoading) return; // same-page navigations stop without starting
-      wv._statusLoading = false;
-      if (!shown() || _isHoverMode) return;
-      showPhase("done", _lastUrl);
+      if (!endLoad(wv)) return;
+      showPhase(wv, "done", wv._statusUrl);
       hide(CONFIG.hideDelay);
     });
 
     wv.addEventListener("loadabort", (e) => {
       if (!e.isTopLevel || e.code === -3) return; // -3: aborted (user navigated away)
-      wv._statusLoading = false;
-      if (!shown() || _isHoverMode) return;
-      show(`Failed: ${e.reason || "Load error"}`);
+      if (!endLoad(wv)) return;
+      show(wv, `Failed: ${e.reason || "Load error"}`);
       hide(CONFIG.hideDelay);
     });
 
@@ -161,13 +168,14 @@
     wv.addEventListener("targeturlchanged", (e) => {
       clearTimeout(_hoverTimer);
       _hoverTimer = setTimeout(() => {
+        if (!isShown(wv)) return;
         if (e.newUrl) {
           _isHoverMode = true;
-          show(e.newUrl, ["hover"]);
+          show(wv, e.newUrl, ["hover"]);
         } else {
           _isHoverMode = false;
           // Restore loading state or hide
-          if (wv._statusLoading) showPhase("transferring", _lastUrl);
+          if (wv._statusLoading) showPhase(wv, "transferring", wv._statusUrl);
           else hide(200);
         }
       }, CONFIG.hoverThrottle);
@@ -180,14 +188,32 @@
     const phase = (name) => (d) => {
       if (d.tabId < 0 || _isHoverMode) return;
       const wv = document.querySelector(`webview[tab_id="${d.tabId}"]`);
-      if (!wv?._statusLoading || !wv.checkVisibility({ visibilityProperty: true })) return;
-      bar.classList.remove("load-done");
-      showPhase(name, d.url);
+      // A waking (hibernated) tab gets its webview when the load is already under way, so it has no loadstart.
+      if (wv && wv._statusLoading === undefined && d.type === "main_frame" && d.frameId === 0) {
+        wv._statusLoading = true;
+        wv._statusUrl = d.url;
+      }
+      if (!wv?._statusLoading || !isShown(wv)) return;
+      showPhase(wv, name, d.url);
     };
     const filter = { urls: ["<all_urls>"], windowId: window.vivaldiWindowId };
     chrome.webRequest.onBeforeRequest.addListener(phase("connecting"), filter);
     chrome.webRequest.onSendHeaders.addListener(phase("waiting"), filter);
     chrome.webRequest.onResponseStarted.addListener(phase("transferring"), filter);
+  }
+
+  // ─── Tab switches: the panel belongs to the tab you switched to ─────────────
+  function wireTabSwitches() {
+    chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
+      if (windowId !== window.vivaldiWindowId) return;
+      clearTimeout(_hoverTimer);
+      _isHoverMode = false; // the tab you left may never report that the hover ended
+      const wv = document.querySelector(`webview[tab_id="${tabId}"]`);
+      if (wv?._statusLoading) showPhase(wv, "transferring", wv._statusUrl);
+      else hide();
+      // The old tab stays visible for a moment and a last request may have put its text back.
+      setTimeout(() => { if (_owner && !isShown(_owner)) hide(); }, 250);
+    });
   }
 
   // ─── Observer: watch for webviews ───────────────────────────────────────────
@@ -220,6 +246,7 @@
     // Attach to any webviews already present at load time
     scanAndAttach();
     wireRequests();
+    wireTabSwitches();
   }
 
   if (document.readyState === "loading") {

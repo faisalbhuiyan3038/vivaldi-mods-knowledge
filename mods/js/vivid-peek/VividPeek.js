@@ -1600,8 +1600,9 @@
           this.recordPeekNavigation(webviewId, nextUrl);
         }
       };
+      let pageLoading = false;
       webview.addEventListener("loadstart", (event) => {
-        void event;
+        if (event.isTopLevel) pageLoading = true;
         this.syncPeekNavigationControls(webviewId);
         const input = document.getElementById(`input-${webview.id}`);
         if (input !== null) {
@@ -1646,7 +1647,13 @@
           current.pageStable = true;
         }
         this.installPeekWebviewShortcutGuard(webviewId);
-        this.focusPeekWebview(webviewId);
+        // history.replaceState also ends in a loadstop, but without a loadstart.
+        // The Chrome Web Store calls it whenever it gets focus, so focusing
+        // here for those would loop and make the page flash.
+        if (pageLoading) {
+          pageLoading = false;
+          this.focusPeekWebview(webviewId);
+        }
         this.syncPeekNavigationControls(webviewId);
       });
       webview.addEventListener("newwindow", (event) => {

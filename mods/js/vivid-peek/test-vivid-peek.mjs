@@ -2,6 +2,7 @@
 // Checks that a closed peek leaves nothing behind: no Undo toast, no closed-tab entries, no "Restored workspace".
 // SANDBOX ONLY: it closes tabs, empties the closed-tabs list and restarts the harness browser.
 // Run: node mods/js/vivid-peek/test-vivid-peek.mjs
+import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { connect, launch, status } from '../../../tools/harness/vh.mjs';
 
@@ -106,6 +107,18 @@ try {
   if (t) await click(t.btn);
   ok('and undo reopens it', await until(() => has('peek3')));
   await toastGone();
+
+  // A page that rewrites its URL when it gets focus, as the Chrome Web Store does, must not be focused again for that
+  const focusServer = createServer((req, res) => res.writeHead(200, { 'content-type': 'text/html' }).end(
+    '<!doctype html><title>0</title><script>let n = 0; addEventListener("focus", () => { document.title = ++n; history.replaceState(n, ""); });</script>'));
+  await new Promise(r => focusServer.listen(0, '127.0.0.1', r));
+  await openPeek(`http://127.0.0.1:${focusServer.address().port}/?focus`);
+  await sleep(3000);
+  const focused = Number(await ev(`chrome.tabs.get([...ArcPeekDebug.webviews.values()][0].relatedTabId).then(t => t.title)`));
+  ok('a page that rewrites its URL on focus is not focused in a loop', focused > 0 && focused < 10, `focused ${focused} times`);
+  await closePeek();
+  focusServer.closeAllConnections();
+  focusServer.close();
 
   // 4. The workspace Vivaldi's menu makes during a peek goes away with the peek
   await openPeek('https://example.org/?peek4');
