@@ -5,6 +5,7 @@ Closing a tab, a tab stack or a window shows a toast with an **Undo** button and
 | | |
 |---|---|
 | **Type** | JS mod |
+| **Category** | Tabs |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (live, `test-undo-toast.mjs` through `tools/harness`) |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 | **Needs** | [vivid-toast](../vivid-toast/README.md). Optional: [vivid-menu](../vivid-menu/README.md), so an undone stack is a stack again |
@@ -40,6 +41,8 @@ Manual install and mod managers: [docs/getting-started/js-mods.md](../../../docs
   - When a stack shrinks to one tab, Vivaldi unstacks that tab just before closing it, so the mod treats a stack cleared less than a second ago as still there.
   - `chrome.sessions` restores tabs without their stack, so the mod rebuilds it with `VividMenu.moveToStack`.
 
+- **Tabs that aren't yours.** Some mods open hidden tabs for their own use, such as the two behind every [Vivid Peek](../vivid-peek/README.md) panel. Closing those shows no toast. If your mod opens such tabs, add their ids to the shared set: `(window.VModInternalTabs ||= new Set()).add(tab.id)`. Delete the id again if the tab becomes a normal one.
+
 ## Test
 
 With the harness Vivaldi running (`node tools/harness/vh.mjs launch`):
@@ -48,7 +51,7 @@ With the harness Vivaldi running (`node tools/harness/vh.mjs launch`):
 node mods/js/undo-toast/test-undo-toast.mjs
 ```
 
-The test covers a single tab, a three-tab stack (order and stack restored) and a whole window. The test window opens minimized and unfocused, so it never takes focus from whoever is at the keyboard.
+The test covers a single tab, a three-tab stack (order and stack restored), tabs other mods opened for themselves, and a whole window. The test window opens minimized and unfocused, so it never takes focus from whoever is at the keyboard.
 
 ## Known issues
 

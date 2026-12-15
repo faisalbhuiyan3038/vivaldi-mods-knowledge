@@ -5,6 +5,8 @@ Briefly shows an auto-hidden tab bar when you open, close or switch tabs. Mouse-
 | | |
 |---|---|
 | **Type** | JS mod + CSS |
+| **Category** | Tabs |
+| **Compare** | [before](before.png), [after](after.png) |
 | **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
 | **Author** | PaRr0tBoY |
 | **Upstream** | [PaRr0tBoY/Awesome-Vivaldi](https://github.com/PaRr0tBoY/Awesome-Vivaldi) |

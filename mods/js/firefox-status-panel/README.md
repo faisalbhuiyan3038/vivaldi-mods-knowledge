@@ -5,6 +5,7 @@ A Firefox-style status panel in the bottom-left corner. While the tab you're loo
 | | |
 |---|---|
 | **Type** | JS mod |
+| **Category** | Bars and panels |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (live in the harness: per-host request phases through a redirect chain, hover link, failed load, background tabs ignored) |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 

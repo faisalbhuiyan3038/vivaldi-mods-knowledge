@@ -5,6 +5,7 @@ A Markdown formatting toolbar for the Vivaldi Notes editor.
 | | |
 |---|---|
 | **Type** | JS mod |
+| **Category** | Tools |
 | **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
 | **Author** | Tam710562, sjudenim |
 | **License** | GPL-3.0 |

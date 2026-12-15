@@ -5,6 +5,7 @@ Tells you when a mod broke (usually after a Vivaldi update) instead of letting i
 | | |
 |---|---|
 | **Type** | JS mod |
+| **Category** | Tools |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (live, `test-mod-doctor.mjs` through `tools/harness`) |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 | **Optional** | [vivid-toast](../vivid-toast/README.md) for the toast (without it you still get the dot) |

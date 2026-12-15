@@ -30,7 +30,7 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 
 import locate
 import vivaldi_patcher as vp
-from catalog import IMAGE_EXT, REPO, Catalog, Mod
+from catalog import CATEGORIES, HELPERS, IMAGE_EXT, REPO, Catalog, Mod
 
 UI_DIR = Path(__file__).resolve().parent / "ui"
 REPO_URL = "https://github.com/faisalbhuiyan3038/vivaldi-mods-knowledge"
@@ -172,7 +172,7 @@ class App:
                 extras.append({"id": f"{kind}/{folder.name}", "kind": kind, "name": m.name,
                                "description": m.description,
                                "readme": (folder / "README.md").relative_to(REPO).as_posix()})
-        return {"mods": catalog.to_json(), "manual": extras, "problems": catalog.problems()}
+        return {"mods": catalog.to_json(), "categories": [*CATEGORIES, HELPERS], "manual": extras, "problems": catalog.problems()}
 
     def themes_json(self):
         out = []
@@ -189,6 +189,7 @@ class App:
             preview = next((p for p in previews if p.is_file()), previews[0])
             out.append({"id": folder.name, "name": settings.get("name", folder.name),
                         "preview": preview.relative_to(REPO).as_posix() if preview else None,
+                        "bg": settings.get("colorBg"), "highlight": settings.get("colorHighlightBg"),
                         "dark": _is_dark(settings.get("colorBg", "#000000"))})
         return out
 
@@ -253,6 +254,10 @@ class App:
                 custom += [f"{folder}/{p.name}" for p in sorted(d.iterdir())
                            if p.suffix.lower() in (".css", ".js") and f"{folder}/{p.name}" not in managed]
 
+        # Files of the user's own are theirs to keep: Apply puts them back every time.
+        own_files = {c.split("/", 1)[1] for c in custom}
+        unknown = [u for u in unknown if u not in own_files]
+
         applied = sel.get("appliedMods") or []
         applied_anywhere = bool(applied) or any(p.get("appliedMods") for p in own.values())
         # Mods updated in the repo since the last Apply (shared set and every profile's own set).
@@ -265,7 +270,7 @@ class App:
             "location": str(location),
             "label": entry.get("label") or locate.describe(location),
             "running": entry.get("running", False),
-            "saved": "saved" in entry.get("sources", []),
+            "removable": _removable(entry),
             "writable": locate.is_writable(newest.resources),
             "versions": [{"version": t.version, "patched": t.is_patched()} for t in targets],
             "newest": newest.version,
@@ -328,7 +333,7 @@ class App:
                 out.append(self.install_state(entry, catalog, index))
             except vp.PatchError as e:
                 out.append({"key": self.store.key(entry["location"]), "location": entry["location"],
-                            "label": entry.get("label", ""), "error": str(e)})
+                            "label": entry.get("label", ""), "removable": _removable(entry), "error": str(e)})
         return {
             "platform": platform_name(),
             "installs": out,
@@ -394,7 +399,8 @@ class App:
             for s in vp.read_profile_sets(stage):
                 for p in s["profiles"]:
                     vp.drop_profile_selection(stage, p)
-            self.store.set_selection(location, mods=[], appliedMods=[], appliedVersion=None, profiles={})
+            self.store.set_selection(location, mods=[], appliedMods=[], appliedVersion=None, profiles={},
+                                     stretchTabs=False)
         return {"log": out.getvalue(), "running": locate.vivaldi_running(location)}
 
     @staticmethod
@@ -418,6 +424,11 @@ class App:
         args = command + ["--vivaldi", str(location), "--mods", str(stage), "--version", target.version, "--yes",
                           *([f"--tab-width={vp.tab_width_value(stretch_tabs)}"] if vp.tab_width_value(stretch_tabs) else ["--no-stretch-tabs"])]
         run_elevated(args)
+
+
+def _removable(entry):
+    """Added by hand and not found any other way, so forgetting it really takes it off the list."""
+    return entry.get("sources") == ["saved"]
 
 
 def _is_dark(hex_colour):
@@ -522,7 +533,7 @@ class Handler(BaseHTTPRequestHandler):
 
         if path in ("/", "/index.html"):
             return self._static("index.html")
-        if path in ("/app.js", "/style.css", "/markdown.js"):
+        if path in ("/app.js", "/rules.js", "/markdown.js", "/style.css", "/schibsted-grotesk.woff2"):
             return self._static(path[1:])
         if path.startswith("/file/"):
             return self._repo_file(path[len("/file/"):])
@@ -613,7 +624,8 @@ class Handler(BaseHTTPRequestHandler):
         file = UI_DIR / name
         if not file.is_file():
             return self._send(404, "not found", "text/plain")
-        ctype = mimetypes.guess_type(name)[0] or "application/octet-stream"
+        # Windows takes types from the registry, which may not know fonts.
+        ctype = "font/woff2" if name.endswith(".woff2") else mimetypes.guess_type(name)[0] or "application/octet-stream"
         if ctype.startswith("text/") or name.endswith(".js"):
             ctype = ("text/javascript" if name.endswith(".js") else ctype) + "; charset=utf-8"
         csp = ("default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; "

@@ -5,6 +5,8 @@ Shows the domain prominently and the page title in the center of the address bar
 | | |
 |---|---|
 | **Type** | JS mod |
+| **Category** | Bars and panels |
+| **Compare** | [before](before.png), [after](after.png) |
 | **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
 | **Author** | Unknown: found on the Vivaldi forum (please add a link to the original post) |
 

@@ -5,6 +5,7 @@ A row of your favorite search engines in the address bar, so you can pick which 
 | | |
 |---|---|
 | **Type** | JS mod + CSS |
+| **Category** | Bars and panels |
 | **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
 | **Author** | wyrtensi |
 

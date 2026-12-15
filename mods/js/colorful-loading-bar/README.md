@@ -5,6 +5,7 @@ A thin gradient bar across the top of the window fills in while the current tab'
 | | |
 |---|---|
 | **Type** | JS mod + CSS |
+| **Category** | Pages and media |
 | **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 

@@ -5,6 +5,8 @@ A hovered tab gets a soft white outline and its icon zooms in. Works with the ta
 | | |
 |---|---|
 | **Type** | CSS |
+| **Category** | Tabs |
+| **Compare** | [before](before.png), [after](after.png) |
 | **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 

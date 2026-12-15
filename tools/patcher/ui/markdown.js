@@ -141,5 +141,30 @@
     return html.join('\n');
   }
 
-  window.renderMarkdown = render;
+  // Sections about installing by hand, testing and internals. The page folds them: its switch does the installing.
+  const FOLD = /^(install|test(s|ing|ed)?\b|how it works|for mod authors|why\b|api\b|changes|versions)/i;
+
+  // Split a mod's README into what to show and what to fold. The title, description, facts table and
+  // picture are dropped, because the page shows those itself.
+  function splitReadme(md) {
+    const main = [], rest = [];
+    let out = main, fence = false, intro = true, para = 0; // para: 0 before the description, 1 inside it, 2 after
+    for (const line of md.replace(/\r\n?/g, '\n').split('\n')) {
+      if (/^\s*(```|~~~)/.test(line)) fence = !fence;
+      const h = fence ? null : /^##\s+(.*)$/.exec(line);
+      if (h) { intro = false; out = FOLD.test(h[1]) ? rest : main; }
+      if (intro) {
+        if (/^#\s/.test(line)) continue;
+        if (/^\s*\|/.test(line)) { if (para === 1) para = 2; continue; }
+        if (para < 2 && !/^\s*(!\[|[-*]\s|>|```)/.test(line)) { if (line.trim()) para = 1; else if (para) para = 2; continue; }
+      }
+      if (!fence && /^!\[[^\]]*\]\(screenshot\.\w+\)\s*$/.test(line)) continue;
+      out.push(line);
+    }
+    return { main: main.join('\n'), rest: rest.join('\n') };
+  }
+
+  const api = { renderMarkdown: render, splitReadme };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else Object.assign(window, api);
 })();

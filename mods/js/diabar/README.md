@@ -5,6 +5,7 @@ AI chat in a web panel: ask about the page you're on, summarize, rewrite or tran
 | | |
 |---|---|
 | **Type** | JS mod |
+| **Category** | Pages and media |
 | **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
 | **Author** | PaRr0tBoY |
 | **Upstream** | [PaRr0tBoY/Awesome-Vivaldi](https://github.com/PaRr0tBoY/Awesome-Vivaldi) |

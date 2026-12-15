@@ -13,7 +13,8 @@ What it checks, for every folder under mods/js and mods/css (mods/archived is sk
   - every link in **Requires** / **Needs** / **Optional** / **Conflicts** points to a
     real mod folder (`../<id>/README.md`), and no dependency loops
   - a mod named in those rows is linked, not just written as text
-  - images the README shows exist
+  - a **Category** row with one of the page's categories (libraries need none)
+  - images the README shows or compares exist
   - two mods don't ship a file with the same name (they couldn't be on together)
   - the root README's catalog links the mod
 """
@@ -59,6 +60,9 @@ def missing_images(mod):
             continue
         if not (mod.folder / src).is_file():
             out.append(f"{mod.id}: README shows {src}, which doesn't exist")
+    for path in (mod.compare or {}).values():
+        if not path.is_file():
+            out.append(f"{mod.id}: the Compare row links {path.name}, which doesn't exist")
     return out
 
 

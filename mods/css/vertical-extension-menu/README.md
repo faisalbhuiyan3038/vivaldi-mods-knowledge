@@ -5,6 +5,7 @@ The extensions dropdown becomes a clean vertical list.
 | | |
 |---|---|
 | **Type** | CSS |
+| **Category** | Bars and panels |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 |
 | **Author** | PaRr0tBoY |
 | **Upstream** | [PaRr0tBoY/Awesome-Vivaldi](https://github.com/PaRr0tBoY/Awesome-Vivaldi) |

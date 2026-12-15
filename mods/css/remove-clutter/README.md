@@ -5,6 +5,8 @@ Hides scrollbars in the vertical tab bar and the workspace list, the tab bar's l
 | | |
 |---|---|
 | **Type** | CSS |
+| **Category** | Look |
+| **Compare** | [before](before.png), [after](after.png) |
 | **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
 | **Author** | PaRr0tBoY |
 | **Upstream** | [PaRr0tBoY/Awesome-Vivaldi](https://github.com/PaRr0tBoY/Awesome-Vivaldi) |

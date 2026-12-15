@@ -27,7 +27,8 @@ Machine-specific setup, such as running commands on another host, lives in `CLAU
 `tools/patcher/catalog.py` builds the mod list from each folder under `mods/js/` and `mods/css/` and its `README.md`. The README format is the mod's metadata, so changing it can change install behaviour:
 
 - `# Name` is the mod's name. `# Name (library)` marks a library.
-- The first paragraph under the title is the card description.
+- The first paragraph under the title is the description.
+- `| **Category** |` says where the page lists the mod: Tabs, Workspaces, Look, Pages and media, Bars and panels, or Tools. Lint fails without it, except for libraries.
 - `| **Requires** |`, `| **Optional** |` and `| **Conflicts** |` rows must **link** `../<id>/README.md`. A plain name is ignored, and lint flags it.
 - Every `.js` and `.css` directly in the folder is shipped into Vivaldi. Tests and helpers must use another extension, such as `.mjs` (`test-<id>.mjs`, `vivid-menu/test-helpers.mjs`).
 - File names must be unique across all mods.
@@ -41,6 +42,9 @@ Run these from the repo root. They are the CI `lint` job (`.github/workflows/tes
 ```sh
 python tools/patcher/lint_mods.py        # must print "All READMEs follow the pattern."
 python -m py_compile tools/patcher/*.py tools/themes/build_themes.py
+python tools/patcher/test_catalog.py     # what the catalog reads from a README
+python tools/patcher/test_webui.py       # the page server, on a made-up Vivaldi in a temp folder
+node --test tools/patcher/test_rules.mjs # the page's selection rules (Node 22+)
 python tools/patcher/smoke_test.py       # starts the ui server, checks its API and token, stops it
 shellcheck -s sh install.sh              # when install.sh changed and shellcheck is available
 ```

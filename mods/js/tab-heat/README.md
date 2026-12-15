@@ -5,6 +5,8 @@ Tabs fade gradually the longer you haven't looked at them, so the tabs you actua
 | | |
 |---|---|
 | **Type** | JS mod |
+| **Category** | Tabs |
+| **Compare** | [before](before.png), [after](after.png) |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (live, `test-tab-heat.mjs` through `tools/harness`) |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 

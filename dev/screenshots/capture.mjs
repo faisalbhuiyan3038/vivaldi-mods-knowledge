@@ -2,6 +2,7 @@
 //
 //   node dev/screenshots/capture.mjs [id,id,...]            -> dev/screenshots/out/<id>.png
 //   node dev/screenshots/capture.mjs [id,id,...] --install  -> also copies them to mods/<kind>/<id>/screenshot.png
+// Compare scenes also give <id>-before.png and <id>-after.png, for the installer page's before/after slider.
 //
 // 1280x720 (16:9) for mods, 1280x320 (4:1) for libraries, like the cards. See README.md next to this file.
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
@@ -368,7 +369,7 @@ const scenes = {
 // ---------------------------------------------------------------- run
 const args = process.argv.slice(2), install = args.includes('--install'), arg = args.find(a => !a.startsWith('--'));
 const wanted = (arg && arg !== 'all') ? arg.split(',').map(s => s.trim()).filter(Boolean) : Object.keys(scenes);
-const results = [];
+const results = [], pairs = new Set();
 try {
   for (const id of wanted) {
     const sc = scenes[id];
@@ -402,6 +403,8 @@ try {
         if (c.after) await c.after(T); else await sleep(500);
         const region2 = typeof c.region === 'function' ? await c.region(W, H) : c.region;
         const after = await strip(region2, c.scale || 2);
+        for (const [side, data] of [['before', before], ['after', after]]) writeFileSync(new URL(`${id}-${side}.png`, OUT), Buffer.from(data.split(',')[1], 'base64'));
+        pairs.add(id);
         await compose(id, before, after, c.labels, c.tall);
       } else {
         if (sc.preInject) await sc.preInject(T);
@@ -417,7 +420,11 @@ try {
   log('stop:', await stop().catch(e => e.message));
   server.close();
   for (const [id, r] of results) {
-    if (install && r === 'ok') copyFileSync(new URL(`${id}.png`, OUT), new URL(`../../mods/${manifest[id].kind}/${id}/screenshot.png`, import.meta.url));
+    if (install && r === 'ok') {
+      const to = name => new URL(`../../mods/${manifest[id].kind}/${id}/${name}.png`, import.meta.url);
+      copyFileSync(new URL(`${id}.png`, OUT), to('screenshot'));
+      if (pairs.has(id)) for (const side of ['before', 'after']) copyFileSync(new URL(`${id}-${side}.png`, OUT), to(side));
+    }
     console.log(id.padEnd(30), r + (install && r === 'ok' ? ' (installed)' : ''));
   }
 }

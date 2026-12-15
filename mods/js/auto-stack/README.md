@@ -5,6 +5,8 @@ One click proposes stacks for the loose tabs of the current workspace: a toolbar
 | | |
 |---|---|
 | **Type** | JS mod |
+| **Category** | Tabs |
+| **Compare** | [before](before.png), [after](after.png) |
 | **Tested on** | Vivaldi 8.3 (Chromium 156), Windows 11 (`test-auto-stack.mjs`, 11 checks) |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) (AI prompt adapted from PaRr0tBoY's Tidy Tabs) |
 | **Requires** | [ModCommands](../mod-commands/README.md). Optional: [mod-config](../mod-config/README.md) with an AI provider (or Ollama) for topic grouping, [vivid-toast](../vivid-toast/README.md) for the result toast |

@@ -5,6 +5,8 @@ A tab's icon pops once when its page finishes loading, and sits in a red ring wh
 | | |
 |---|---|
 | **Type** | JS mod |
+| **Category** | Tabs |
+| **Compare** | [before](before.png), [after](after.png) |
 | **Tested on** | Vivaldi 8.3.4191.52, Windows 11 (`test-smart-throbber.mjs`) |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 | **Upstream** | Port of the Smart throbber from Lumen, the Firefox kit in faisalbhuiyan3038's own Firefox repo `firefox-mods-knowledge` (MPL-2.0) |

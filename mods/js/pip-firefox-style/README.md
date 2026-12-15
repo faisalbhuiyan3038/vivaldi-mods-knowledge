@@ -5,6 +5,7 @@ Firefox / Yandex-style picture-in-picture: videos keep playing in PiP when you s
 | | |
 |---|---|
 | **Type** | Replacement for Vivaldi's own PiP script (`picture-in-picture.js`) + JS mod (`pip-window-helper.js`, the UI helper) |
+| **Category** | Pages and media |
 | **Tested on** | Vivaldi 8.3.4191.47 (Chromium 156), Windows 11 (see *Tested*) |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 | **Upstream** | PiP Plus player ported from the Firefox mod `firefox-pip-fix` in faisalbhuiyan3038's own Firefox repo `firefox-mods-knowledge` |

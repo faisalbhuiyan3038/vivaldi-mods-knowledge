@@ -5,6 +5,7 @@ Switching workspace no longer swaps the whole tab bar in one jump. The tabs slid
 | | |
 |---|---|
 | **Type** | JS mod |
+| **Category** | Workspaces |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (live, `test-workspace-slide.mjs` through `tools/harness`) |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 | **Needs** | [vivid-menu](../vivid-menu/README.md) |

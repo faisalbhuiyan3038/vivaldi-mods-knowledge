@@ -63,6 +63,7 @@
   chrome.tabs.onRemoved.addListener((tabId, info) => {
     const closed = atClose(known.get(tabId));
     known.delete(tabId);
+    if (window.VModInternalTabs?.has(tabId)) return; // a tab a mod opened for itself (Vivid Peek), not the user's
     if (info.isWindowClosing || info.windowId !== myWindow()) return;
     if (!burst) burst = { tabs: [] };
     burst.tabs.push(closed || { title: 'Tab' });

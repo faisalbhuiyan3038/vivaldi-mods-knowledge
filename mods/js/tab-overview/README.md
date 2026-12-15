@@ -5,6 +5,7 @@ Every tab in the current workspace as a live thumbnail card, with tab stacks sho
 | | |
 |---|---|
 | **Type** | JS mod + CSS |
+| **Category** | Tabs |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (live, through `tools/harness`) |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 | **Upstream** | Port of the Tab Overview from Lumen, the Firefox kit in faisalbhuiyan3038's own Firefox repo `firefox-mods-knowledge` |

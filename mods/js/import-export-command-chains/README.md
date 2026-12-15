@@ -5,6 +5,7 @@ Adds Import, Export and Copy to **Settings → Quick Commands → Command Chains
 | | |
 |---|---|
 | **Type** | JS mod |
+| **Category** | Tools |
 | **Tested on** | Vivaldi 8.3.4191.52, Windows 11 (live in the harness: buttons appear, also after leaving Command Chains and coming back; importing `restart-browser.json` adds the chain) |
 | **Author** | Tam710562 |
 

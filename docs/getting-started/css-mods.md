@@ -1,6 +1,6 @@
 # Use CSS mods
 
-**Easiest:** use the [Vivaldi Mods installer](install-mods.md). Its **Look tweaks** tab installs CSS mods with one switch each. It needs no experiment flag and no folder.
+**Easiest:** use the [Vivaldi Mods installer](install-mods.md). It installs CSS mods with one tick each, next to the other mods in their category. It needs no experiment flag and no folder.
 
 ## By hand
 

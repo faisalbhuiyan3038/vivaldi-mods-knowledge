@@ -88,7 +88,12 @@
   };
   // Workspace id no real workspace uses (real ids are creation timestamps).
   // Preloaded parallel tabs live there so no tab bar ever shows them.
+  // Vivaldi's workspace menu adds any id it doesn't know to the workspace list as
+  // "Restored workspace"; removeStashWorkspace() takes that entry out again.
   const PEEK_STASH_WORKSPACE_ID = 4242424242;
+  // Ids of tabs mods open for themselves, shared by all mods in this window.
+  // Undo Toast ignores their closing.
+  const internalTabs = (window.VModInternalTabs ||= new Set());
   const PEEK_RELATED_TAB_ADOPTION_CONFIG = {
     // Public chrome.tabs.update cannot currently detach Vivaldi related tabs into
     // tab strip tabs; keep this disabled until an internal dispatcher path is proven.
@@ -207,22 +212,105 @@
       window.dispatchEvent(new CustomEvent(eventName, { detail: { [key]: value } }));
     }
 
+    // A tab (or closed-tab entry) Peek made for itself: a peek's hidden runtime
+    // tab, or a preload that was never promoted out of the stash workspace.
+    isPeekInternalTab(tab) {
+      const viv = this.parseVivExtData(tab);
+      return (
+        !!viv.arcPeekRuntime ||
+        (!!viv.arcPeekPreload && viv.workspaceId === PEEK_STASH_WORKSPACE_ID)
+      );
+    }
+
+    async isStashWorkspaceListed() {
+      const pref = await vivaldi.prefs.get("vivaldi.workspaces.list");
+      const list = (Array.isArray(pref) ? pref : pref?.value) || [];
+      return list.some((workspace) => workspace.id === PEEK_STASH_WORKSPACE_ID);
+    }
+
+    // Vivaldi's own workspace actions, from main.html's webpack runtime (see
+    // mods/js/vivid-menu). Writing the workspaces pref instead doesn't stick:
+    // Vivaldi overwrites it from its store.
+    getWorkspaceActions() {
+      if (this._workspaceActions !== undefined) return this._workspaceActions;
+      this._workspaceActions = null;
+      const main = chrome.extension
+        .getViews()
+        .find((view) => view.location.pathname.endsWith("/main.html"));
+      let req = null;
+      main?.webpackChunkgapp_browser_react?.push([[Symbol("vivid-peek")], {}, (r) => { req = r; }]);
+      for (const id of Object.keys(req?.m || {})) {
+        if (!req.m[id].toString().includes("addWorkspaceWithId")) continue;
+        const found = Object.values(req(id)).find(
+          (value) => typeof value?.addWorkspaceWithId === "function" && typeof value.removeWorkspace === "function"
+        );
+        if (found) {
+          this._workspaceActions = found;
+          break;
+        }
+      }
+      if (!this._workspaceActions) {
+        console.warn("[ArcPeek] Vivaldi's workspace actions not found; a \"Restored workspace\" may stay behind");
+      }
+      return this._workspaceActions;
+    }
+
+    // Removes the "Restored workspace" Vivaldi made for the stash id, but only
+    // once no tab in any window is in it: removing a workspace closes its tabs,
+    // and the user may have put some there.
+    async removeStashWorkspace() {
+      try {
+        if (!(await this.isStashWorkspaceListed())) return;
+        const tabs = await this.queryTabs({});
+        if (tabs.some((tab) => this.parseVivExtData(tab).workspaceId === PEEK_STASH_WORKSPACE_ID)) return;
+        await this.getWorkspaceActions()?.removeWorkspace(this.getVivaldiWindowId(), PEEK_STASH_WORKSPACE_ID);
+      } catch (err) {
+        console.warn("[ArcPeek] removing the stash workspace failed:", err?.message || err);
+      }
+    }
+
+    // Takes closed peeks out of Vivaldi's closed tabs, so Ctrl+Shift+T and Undo
+    // Toast reopen the tab the user closed, not a peek.
+    async forgetClosedPeekTabs() {
+      try {
+        const entries = await new Promise((resolve) => chrome.sessions.getRecentlyClosed({}, resolve));
+        const sessionIds = (entries || [])
+          .filter((entry) => entry.tab && this.isPeekInternalTab(entry.tab))
+          .map((entry) => entry.tab.sessionId);
+        if (!sessionIds.length) return;
+        await new Promise((resolve) => vivaldi.utilities.clearRecentlyClosedTabs(sessionIds, resolve));
+      } catch (err) {
+        console.warn("[ArcPeek] clearing closed peek tabs failed:", err?.message || err);
+      }
+    }
+
+    async cleanUpAfterPeekTabs() {
+      await this.forgetClosedPeekTabs();
+      await this.removeStashWorkspace();
+    }
+
     // Closes this window's VividPeek tabs left over from the last session:
     // preloads in the stash workspace and the peeks' hidden runtime tabs.
     // A window has no open peeks yet when this runs, so every match is stale.
+    // Unmarked tabs in the stash workspace are the user's if the workspace is
+    // listed; if it isn't, nobody can see them and only Peek can have made them.
     async cleanupOrphanParallelTabs() {
       const windowId = this.getVivaldiWindowId();
       if (windowId === null) return;
       try {
         const tabs = await this.queryTabs({ windowId });
+        const listed = await this.isStashWorkspaceListed();
         const stale = tabs
-          .filter((tab) => {
-            const viv = this.parseVivExtData(tab);
-            return viv.workspaceId === PEEK_STASH_WORKSPACE_ID || !!viv.arcPeekRuntime;
-          })
+          .filter(
+            (tab) =>
+              this.isPeekInternalTab(tab) ||
+              (!listed && this.parseVivExtData(tab).workspaceId === PEEK_STASH_WORKSPACE_ID)
+          )
           .map((tab) => tab.id);
+        stale.forEach((id) => internalTabs.add(id));
         if (stale.length) await this.removeTab(stale);
       } catch (_) {}
+      await this.cleanUpAfterPeekTabs();
     }
 
     logOpenAction(stage, details = {}) {
@@ -739,6 +827,7 @@
         this.webviews.delete(webviewId);
         this.updatePeekTabVisibility();
         this.clearCloseShortcutGuard();
+        void this.cleanUpAfterPeekTabs();
 
         if (this.webviews.size === 0) {
           chrome.runtime.sendMessage({ type: "peek-closed" });
@@ -2197,6 +2286,7 @@
       });
 
       if (error || !tab?.id) return null;
+      internalTabs.add(tab.id);
       return { tab, panelId };
     }
 
@@ -2311,6 +2401,7 @@
       });
 
       if (error || !after?.id) return null;
+      if (adopted) internalTabs.delete(runtimeTabId);
       return {
         tab: after,
         adopted,
@@ -2347,10 +2438,17 @@
         this._dispatchFlag("vmod-suppress-tab-toast", "suppress", false);
       }
       if (!tab?.id) return null;
+      internalTabs.add(tab.id);
+      // Marks the tab as Peek's, also in a restored session and in closed tabs.
+      await this.updateTabVivExtData(tab.id, (viv) => ({
+        ...viv,
+        arcPeekPreload: { createdBy: "ArcPeek", createdAt: Date.now() },
+      })).catch(() => {});
 
       // The peek may have closed while the tab was being created.
       if (this.webviews.get(webviewId) !== data) {
-        this.removeTab(tab.id).catch(() => {});
+        await this.removeTab(tab.id);
+        await this.cleanUpAfterPeekTabs();
         return null;
       }
       data.parallelTabId = tab.id;
@@ -2448,6 +2546,10 @@
           workspaceId: targetWorkspaceId || "window",
         });
         if (moved?.success === false) throw new Error(moved.message || "tab move failed");
+
+        // It's the user's tab from here on: closing it offers Undo again.
+        internalTabs.delete(tabId);
+        await this.updateTabVivExtData(tabId, ({ arcPeekPreload, ...viv }) => viv).catch(() => {});
 
         // Position the tab right after the source tab so it feels like the
         // peek "became" this tab — same behaviour as the old parallel tab.

@@ -9,6 +9,9 @@ A mod is a folder `mods/js/<id>/` or `mods/css/<id>/` with a README.md:
       links after the word "optional", or followed by "(optional)", are optional
   | **Optional** | ... |       -> optional mods
   | **Conflicts** | ... |      -> mods that can't be on at the same time
+  | **Category** | Tabs |      -> where the page lists it, one of CATEGORIES
+                                (libraries need none: they go under Helpers)
+  | **Compare** | [before](before.png), [after](after.png) |  -> before/after pictures
   first ![](image) / screenshot.* -> screenshot
 
 Files: every .js/.css directly in the folder. `picture-in-picture.js` replaces
@@ -23,6 +26,9 @@ REPO = Path(__file__).resolve().parents[2]
 KINDS = ("js", "css")
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".gif", ".webp")
 PIP_FILE = "picture-in-picture.js"
+# The page lists mods under these, in this order, then the libraries under HELPERS.
+CATEGORIES = ("Tabs", "Workspaces", "Look", "Pages and media", "Bars and panels", "Tools")
+HELPERS = "Helpers"
 
 ROW_RE = re.compile(r"^\|\s*\*\*(.+?)\*\*\s*\|\s*(.*?)\s*\|\s*$")
 LINK_RE = re.compile(r"\[([^\]]*)\]\(([^)\s]+)\)")
@@ -69,12 +75,15 @@ class Mod:
         self.tested = ""
         self.type = ""
         self.author = ""
+        self.author_url = ""
         self.needs_text = ""
         self.library = False
         self.requires = []
         self.optional = []
         self.conflicts = []
+        self.category = "Tools"
         self.screenshot = None
+        self.compare = None    # {"before": path, "after": path}
         self.files = []        # [(file name, slot)]  slot: css | js | pip
         self.variants = []     # CSS-only folders with several files: pick one
         self.default_variant = None
@@ -99,7 +108,7 @@ class Mod:
         if not self.description:
             self.problems.append("no description paragraph under the title")
 
-        needs = []
+        needs, category = [], ""
         for line in lines:
             m = ROW_RE.match(line)
             if not m:
@@ -111,6 +120,8 @@ class Mod:
                 self.type = strip_md(value)
             elif label == "author":
                 self.author = strip_md(value)
+                links = [m.group(2) for m in LINK_RE.finditer(value)]
+                self.author_url = links[0] if len(links) == 1 and links[0].startswith("https://") else ""
             elif label in ("requires", "needs", "optional"):
                 req, opt = parse_deps(value, all_optional=(label == "optional"))
                 self.requires += req
@@ -118,6 +129,19 @@ class Mod:
                 needs.append(strip_md(value) if label != "optional" else "Optional: " + strip_md(value))
             elif label == "conflicts":
                 self.conflicts += mod_links(value)
+            elif label == "category":
+                category = strip_md(value)
+            elif label == "compare":
+                self._read_compare(value)
+        if self.library:
+            self.category = HELPERS
+        else:
+            known = next((c for c in CATEGORIES if c.lower() == category.lower()), None)
+            if known:
+                self.category = known
+            else:
+                what = f"'{category}' is not a category" if category else "no **Category** row"
+                self.problems.append(f"{what}; use one of: {', '.join(CATEGORIES)}")
         self.needs_text = " · ".join(needs)
         self.requires = list(dict.fromkeys(r for r in self.requires if r != self.id))
         self.optional = [o for o in dict.fromkeys(self.optional)
@@ -153,6 +177,18 @@ class Mod:
         if self.kind == "css" and len(self.files) > 1:
             self.variants = [name for name, _ in self.files]
             self.default_variant = self._pick_default_variant(text)
+
+    def _read_compare(self, value):
+        """The pictures may not be on disk (the installer's download leaves them out), so the README's word counts."""
+        found = {}
+        for m in LINK_RE.finditer(value):
+            path = (self.folder / m.group(2)).resolve()
+            if path.suffix.lower() in IMAGE_EXT and self.folder.resolve() in path.parents:
+                found[path.stem.lower()] = path
+        if "before" in found and "after" in found:
+            self.compare = {"before": found["before"], "after": found["after"]}
+        else:
+            self.problems.append("the **Compare** row needs links to before.png and after.png")
 
     @staticmethod
     def _first_paragraph(lines):
@@ -215,10 +251,12 @@ class Mod:
             return p.relative_to(repo).as_posix() if p else None
         return {
             "id": self.id, "kind": self.kind, "name": self.name, "description": self.description,
-            "tested": self.tested, "type": self.type, "author": self.author,
-            "library": self.library, "needs": self.needs_text,
+            "tested": self.tested, "type": self.type, "author": self.author, "authorUrl": self.author_url,
+            "library": self.library, "category": self.category, "needs": self.needs_text,
             "requires": self.requires, "optional": self.optional, "conflicts": self.conflicts,
-            "screenshot": rel(self.screenshot), "readme": rel(self.readme),
+            "screenshot": rel(self.screenshot),
+            "compare": {k: rel(p) for k, p in self.compare.items()} if self.compare else None,
+            "readme": rel(self.readme),
             "files": [n for n, _ in self.files],
             "variants": [{"file": v, "label": l} for v, l in self.variant_labels().items()] if self.variants else [],
             "defaultVariant": self.default_variant,

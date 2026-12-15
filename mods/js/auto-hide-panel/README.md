@@ -5,6 +5,7 @@ Opens Vivaldi panels on mouse-over and can close them when focus returns to the 
 | | |
 |---|---|
 | **Type** | JS mod |
+| **Category** | Bars and panels |
 | **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
 | **Author** | MasterLeo29, mbuch, nafumofu, PaRr0tBoY |
 | **Upstream** | [PaRr0tBoY/Awesome-Vivaldi](https://github.com/PaRr0tBoY/Awesome-Vivaldi) · [forum](https://forum.vivaldi.net/topic/28413/open-panels-on-mouse-over/22) |

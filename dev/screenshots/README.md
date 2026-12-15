@@ -1,6 +1,6 @@
 # Mod screenshots
 
-Takes the pictures on the installer's mod cards. Each mod is shown in the harness's sandbox Vivaldi (a fresh, throwaway profile per mod), with its libraries and optional extras loaded, and cropped to the card's shape: 16:9 for mods, 4:1 for libraries, 1280 px wide.
+Takes the pictures the installer page shows for each mod. Each mod is shown in the harness's sandbox Vivaldi (a fresh, throwaway profile per mod), with its libraries and optional extras loaded, and cropped to one shape: 16:9 for mods, 4:1 for libraries, 1280 px wide.
 
 ## Run
 
@@ -23,6 +23,8 @@ Every scene in `capture.mjs` is one of:
 | `run` | mods with something to show: a panel, a dialog, a menu | `tab-overview`, `vivid-peek`, `easy-files` |
 | `compare` | mods that change a thin strip of the window. Stock Vivaldi above, the same strip with the mod below, both enlarged | `tab-separators`, `tab-heat`, `yandex-address-bar` |
 | `film` | animations: three frames of one transition | `tab-switch-transition`, `workspace-slide` |
+
+A `compare` scene also saves its two strips as `<id>-before.png` and `<id>-after.png`, and `--install` copies them to the mod's folder as `before.png` and `after.png`. Add `| **Compare** | [before](before.png), [after](after.png) |` to the README's info table, and the installer page shows a slider instead of the screenshot. Both strips must show the same tabs at the same size: `colorful-loading-bar` has no Compare row because its two strips don't.
 
 Libraries use `run` with a 4:1 crop. A mod with no scene (`null`) keeps the installer's placeholder: `steady-close` (looks the same as stock in a still), `workspace-themes` (native menu), `workspace-tools` (OS window title), `vertical-extension-menu` (the sandbox has no extensions), `pip-firefox-style` (replaces a file in the Vivaldi install), `vivid-ai` and `vivid-markdown` (nothing visible).
 

@@ -5,6 +5,7 @@ Covers every browser window with a password screen at start-up. Unlocking one wi
 | | |
 |---|---|
 | **Type** | JS mod |
+| **Category** | Tools |
 | **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 | **Optional** | [ModCommands](../mod-commands/README.md), for the *Browser Lock: Change Password* Quick Command; [vivid-toast](../vivid-toast/README.md) to confirm the change |

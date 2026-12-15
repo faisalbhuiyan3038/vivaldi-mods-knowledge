@@ -5,6 +5,7 @@ Open links in a peek panel by holding the middle or right mouse button, or by mo
 | | |
 |---|---|
 | **Type** | JS mod + CSS |
+| **Category** | Pages and media |
 | **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
 | **Author** | biruktes, Tam710562, oudstand, PaRr0tBoY |
 | **Upstream** | [PaRr0tBoY/Awesome-Vivaldi](https://github.com/PaRr0tBoY/Awesome-Vivaldi) · [forum](https://forum.vivaldi.net/post/897615) |
@@ -35,6 +36,24 @@ The page behind Peek scales back while it's open. In Peek:
 - **Esc** or **Ctrl+W** closes it, **Ctrl+R** reloads it, **Ctrl+F** finds in it.
 - The toolbar has **Close**, **Split View** (opens the link as a tiled tab), **Copy Link** and **AI Summarize**, which summarizes the page with the provider set for *Arc Peek* in ModConfig.
 
+## How it works
+
+Each open peek uses two hidden tabs: one for the page in the panel, and a preloaded copy, so opening the peek as a tab is instant. Both close with the peek. They don't trigger [Undo Toast](../undo-toast/README.md) and don't stay in Vivaldi's closed tabs. Once you open a peek as a tab, it's a normal tab and can be undone like any other.
+
+**The "Restored workspace".** If you open Vivaldi's workspace menu while a peek is open, a workspace with this name appears. Vivaldi makes it for the preloaded copy. It isn't meant for your tabs, and it goes away when the peek closes.
+
+An older version of this mod may have left one behind. If it's empty, it's removed the next time Vivaldi starts or a peek closes. If it still has tabs, the mod leaves it and its tabs alone: move or close the tabs, and it goes away the same way.
+
 ## Options
 
 **Settings → Appearance → Mod Config**, panel *Arc Peek* (from [ModConfig](../mod-config/README.md)): click modifiers, long-press buttons, hold time and delay, the auto-open list (`pin` for pinned tabs, or domain patterns such as `*.example.com`), and background scaling. The same defaults are in `ICON_CONFIG` and `PEEK_BACKGROUND_CONFIG` at the top of `VividPeek.js`.
+
+## Test
+
+With the harness Vivaldi running (`node tools/harness/vh.mjs launch`):
+
+```
+node mods/js/vivid-peek/test-vivid-peek.mjs
+```
+
+The test covers what a closed peek leaves behind: no toast, no closed-tab entries and no workspace, also after a restart. It closes tabs and restarts the harness browser, so run it in the sandbox only.

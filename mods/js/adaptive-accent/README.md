@@ -5,6 +5,7 @@ A better *Accent from page*. It picks the colour the page actually shows at its 
 | | |
 |---|---|
 | **Type** | JS mod |
+| **Category** | Look |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (`test-adaptive-accent.mjs`, 52 checks) |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 | **Optional** | [ModCommands](../mod-commands/README.md), for the two Quick Commands entries; [mod-config](../mod-config/README.md), to pick frame or tab |

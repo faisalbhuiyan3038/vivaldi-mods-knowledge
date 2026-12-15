@@ -5,6 +5,7 @@ When a web page asks you to upload a file, pick it straight from your clipboard 
 | | |
 |---|---|
 | **Type** | JS mod |
+| **Category** | Pages and media |
 | **Tested on** | Vivaldi 8.3.4191.52, Windows 11 (live in the harness: the dialog with clipboard and download previews) |
 | **Author** | Tam710562 |
 | **Upstream** | [PaRr0tBoY/Awesome-Vivaldi](https://github.com/PaRr0tBoY/Awesome-Vivaldi) |

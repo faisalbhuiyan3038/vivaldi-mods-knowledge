@@ -9,8 +9,9 @@ It runs on Windows, macOS and Linux, and finds Vivaldi by itself: normal install
 | `vivaldi_patcher.py` | the patcher: command line, menu, bundling, backups |
 | `locate.py` | finds Vivaldi installs on each system |
 | `catalog.py` | reads the repo's mods from their folders and READMEs (no manifest) |
-| `webui.py`, `ui/` | the local web page (`ui` command) |
+| `webui.py`, `ui/` | the local web page (`ui` command). `ui/rules.js` works out what a choice brings along and changes; `ui/app.js` draws the page |
 | `lint_mods.py` | checks that every mod README follows the pattern `catalog.py` reads |
+| `test_catalog.py`, `test_webui.py`, `test_rules.mjs`, `smoke_test.py` | tests. None of them touch a real Vivaldi, unless you pass `smoke_test.py --roundtrip` |
 
 ## Usage
 
@@ -99,13 +100,15 @@ There's no manifest. `catalog.py` reads each `mods/js/<id>/` and `mods/css/<id>/
 
 | From | It takes |
 |---|---|
-| `# Title` | the name; `# Name (library)` marks a library, shown under *Helper libraries* |
+| `# Title` | the name; `# Name (library)` marks a library, shown under *Helpers* |
 | the first paragraph under the title | the description |
 | `\| **Requires** \|` or `\| **Needs** \|` row | links to `../<id>/README.md` are required mods; a link after the word "optional", or followed by "(optional)", is optional |
 | `\| **Optional** \|` row | optional mods |
 | `\| **Conflicts** \|` row | mods that can't be on together (both ways) |
-| `\| **Tested on** \|` row | shown on the card |
-| the first image in the README, else `screenshot.*` | the card picture |
+| `\| **Tested on** \|` row | shown with the mod's facts |
+| `\| **Category** \|` row | where the page lists the mod. Libraries always go under Helpers |
+| `\| **Compare** \|` row | links to `before.png` and `after.png`, shown as a slider instead of the picture |
+| the first image in the README, else `screenshot.*` | the mod's picture |
 | every `.js` / `.css` directly in the folder | the files to install; `picture-in-picture.js` replaces Vivaldi's own PiP script |
 
 A CSS-only folder with several `.css` files offers them as styles; you pick one. The default is the first style the README names in backticks, else the file without a suffix.

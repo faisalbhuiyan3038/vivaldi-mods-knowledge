@@ -5,6 +5,7 @@ Web panel icons turn monochrome to match the theme colors.
 | | |
 |---|---|
 | **Type** | JS mod |
+| **Category** | Look |
 | **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
 | **Author** | luetage, AltCode |
 | **Upstream** | [PaRr0tBoY/Awesome-Vivaldi](https://github.com/PaRr0tBoY/Awesome-Vivaldi) |

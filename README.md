@@ -18,15 +18,15 @@ irm https://raw.githubusercontent.com/faisalbhuiyan3038/vivaldi-mods-knowledge/m
 curl -fsSL https://raw.githubusercontent.com/faisalbhuiyan3038/vivaldi-mods-knowledge/main/install.sh | sh
 ```
 
-![The Vivaldi Mods page: switch mods on, press Apply](docs/images/installer-page.jpg)
+![The Vivaldi Mods page: tick mods, press Apply](docs/images/installer-page.jpg)
 
 Then:
 
-1. Switch on what you like. Mods that need a helper bring it along by themselves.
-2. Press **Apply**, then restart Vivaldi.
+1. Tick what you like. Mods that need a helper bring it along by themselves.
+2. Press **Review** to see what will change, then **Apply**, then restart Vivaldi.
 3. **After a Vivaldi update** your mods switch off. Open **Vivaldi Mods** from your Start menu, Desktop or app menu (the installer offers to add it), or paste the line again, and press **Re-apply**.
 
-**Remove all mods from this Vivaldi** at the bottom of the page puts Vivaldi back to normal. The **Themes** tab has the themes, ready to import.
+**Options → Remove all mods** puts Vivaldi back to normal. **Themes** has the themes, ready to import.
 
 The installer works with normal, standalone and custom-folder installs of Vivaldi. It needs no admin rights unless Vivaldi is installed for all users, and then your computer asks first. If you don't have Python, it downloads a private copy and changes nothing else on your system. You can read [install.ps1](install.ps1) and [install.sh](install.sh) before you run them. The [step-by-step guide](docs/getting-started/install-mods.md) covers each system, the permission prompts, and how to remove everything.
 
@@ -140,7 +140,7 @@ themes/<name>/           native Vivaldi themes (settings.json + art), built into
 tools/patcher/           the patcher, the mod catalog reader and the local web page
 tools/themes/            theme art generator, zip builder, sandbox preview
 tools/harness/           drives a test Vivaldi for mod tests (Node 22+)
-dev/screenshots/         takes the installer's card screenshots in that test Vivaldi
+dev/screenshots/         takes the installer's mod pictures in that test Vivaldi
 docs/                    getting started, tips, troubleshooting, reference
 _template/               copy this to start a new mod
 ```

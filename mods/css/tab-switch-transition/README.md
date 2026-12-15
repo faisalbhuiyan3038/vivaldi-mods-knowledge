@@ -5,6 +5,7 @@ An animated transition when you switch tabs.
 | | |
 |---|---|
 | **Type** | CSS |
+| **Category** | Tabs |
 | **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 

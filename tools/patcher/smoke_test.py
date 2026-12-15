@@ -35,6 +35,15 @@ def request(url, token=None, body=None):
         return e.code, {}
 
 
+def page_type(url):
+    """The Content-Type of a page file, or '' when it isn't served."""
+    try:
+        with urllib.request.urlopen(url, timeout=60) as r:
+            return r.headers.get("Content-Type", "") if r.read() else ""
+    except urllib.error.HTTPError:
+        return ""
+
+
 def roundtrip(selection, vivaldi=None):
     """patch --select, check window.html and the bundle, unpatch, check it's stock again."""
     sys.path.insert(0, str(HERE))
@@ -129,6 +138,11 @@ def main():
         status, mods = request(url + "/api/mods", token)
         check(status == 200 and len(mods.get("mods", [])) > 10, f"lists mods ({len(mods.get('mods', []))})")
         check(not mods.get("problems"), "no README problems: " + "; ".join(mods.get("problems", [])))
+        check(all(m.get("category") for m in mods.get("mods", [])), "every mod has a category")
+        for name, kind in (("", "text/html"), ("app.js", "text/javascript"), ("rules.js", "text/javascript"),
+                           ("markdown.js", "text/javascript"), ("style.css", "text/css"),
+                           ("schibsted-grotesk.woff2", "font/woff2")):
+            check(page_type(f"{url}/{name}").startswith(kind), f"serves /{name}")
         status, themes = request(url + "/api/themes", token)
         check(status == 200 and len(themes) > 0, f"lists themes ({len(themes)})")
 

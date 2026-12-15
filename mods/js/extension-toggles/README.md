@@ -11,6 +11,7 @@ Adds its own **Extension Toggles** toolbar button that opens a small menu for ma
 | | |
 |---|---|
 | **Type** | JS mod |
+| **Category** | Bars and panels |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (live in the harness with real clicks: switch, Turn all off / back on, Site access) |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 | **Requires** | [ModCommands](../mod-commands/README.md) (toolbar button, plus the **Extension Toggles** and **Toggle All Extensions** Quick Commands). Optional: [vivid-toast](../vivid-toast/README.md) for error toasts |

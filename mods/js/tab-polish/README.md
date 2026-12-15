@@ -5,6 +5,7 @@ A volume slider for every tab that plays sound, notes you can pin to a tab, and 
 | | |
 |---|---|
 | **Type** | JS mod + CSS |
+| **Category** | Tabs |
 | **Tested on** | Vivaldi 8.3.4191.47, Windows 11 (`test-tab-polish.mjs`, 27 checks) |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 | **Requires** | [VividMenu](../vivid-menu/README.md) (its CSS styles the mixer frame) |

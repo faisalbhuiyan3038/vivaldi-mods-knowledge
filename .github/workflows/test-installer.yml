@@ -21,6 +21,15 @@ jobs:
           python-version: '3.8'   # the oldest Python the patcher supports
       - name: Mod READMEs follow the pattern the installer reads
         run: python tools/patcher/lint_mods.py
+      - name: README reading and page server tests
+        run: |
+          python tools/patcher/test_catalog.py
+          python tools/patcher/test_webui.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Page selection rules
+        run: node --test tools/patcher/test_rules.mjs
       - name: Patcher compiles on Python 3.8
         run: python -m py_compile tools/patcher/*.py tools/themes/build_themes.py
       - name: Web page server (no Vivaldi)

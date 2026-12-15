@@ -62,23 +62,30 @@ Changing files inside Vivaldi.app breaks its code signature. Vivaldi still runs 
 
 ![The Vivaldi Mods page](../images/installer-page.jpg)
 
-- **Your Vivaldi** at the top shows the Vivaldi it found. If you have more than one (say, normal and Snapshot), pick one from the list. Each keeps its own mods.
-- **Features** are mods that add things to Vivaldi. **Look tweaks** are small visual changes. **Themes** are regular Vivaldi themes to download and import.
-- Flip a switch to turn a mod on. Some mods need a helper library; it's added for you ("Also adds VividMenu") and removed when nothing needs it.
-- **Turn all off** switches off every mod shown (Features and Look tweaks). Nothing changes until you press **Apply**, and **Undo changes** brings them back.
-- **Mods for** (shown when Vivaldi has more than one profile) picks whose mods you're changing. Every profile starts with the shared mods. Pick a profile and press **Start with no mods** to build its own set from scratch, or **Start from the shared mods** (or just flip a switch) to begin with a copy of the shared ones. Either way the other profiles don't change, like Firefox profiles. **Use the shared mods again** undoes it. The tab width and picture-in-picture always apply to every profile. If a slow computer sometimes opens a profile with the shared mods instead of its own, raise **More → Profile wait**.
-- Two mods that change the same parts of Vivaldi (Halo and Prism) can't be on together. The page asks which one you want.
-- **Read more** opens the mod's full description, with its options and known issues. Some mods work better with an optional extra, and the description offers to add it.
+- **At the top** is the Vivaldi it found. If you have more than one (say, normal and Snapshot), press it to pick another. Each keeps its own mods.
+- **On the left** are categories: Tabs, Look, Pages and media and so on. **Switched on** shows only what's on. **Search** looks through mods, themes and options at once.
+- **In the middle**, tick a mod to switch it on. Some mods need a helper. It comes along by itself and goes away when nothing needs it.
+- **On the right** is everything about the mod you picked: a picture (some have a before/after slider), what it needs, its style choices, options and known issues. Some mods work better with an extra one, and **Better with** offers to add it.
+- **Themes** are regular Vivaldi themes to download and import.
 
 ![A mod's details](../images/installer-details.jpg)
 
-- Press **Apply** in the bar at the bottom. When it says **Done!**, restart Vivaldi: close every Vivaldi window, then open it again.
+Nothing changes in Vivaldi until you apply:
+
+1. Press **Review** to compare what Vivaldi has now with what it will have after a restart. **Undo** puts everything back the way it was.
+2. Press **Apply**. When it says **Your mods are in**, restart Vivaldi: close every Vivaldi window, then open it again.
+
+**Turn all off** (under **All mods** and **Switched on**) unticks every mod. **Options → Remove all mods** puts Vivaldi back to normal right away.
+
+**Conflicts:** two mods that change the same parts of Vivaldi (Halo and Prism) can't be on together. Switching one on switches the other off, and the page tells you.
+
+**Profiles:** when Vivaldi has more than one profile, a second menu at the top picks whose mods you're changing. Every profile starts with the shared mods. Pick a profile and press **Start empty** to build its own set, or **Start from a copy** (or just tick a mod) to begin with the shared ones. The other profiles don't change, like Firefox profiles. **Use the shared mods again** undoes it. The tab width and picture-in-picture always apply to every profile. If a slow computer sometimes opens a profile with the shared mods instead of its own, raise **Options → Profile wait**.
 
 ![Done](../images/installer-done.png)
 
 If you already had mods from this collection installed by hand or with the patcher, the page reads them from Vivaldi and shows them switched on, so you carry on from where you were.
 
-**Your own files:** to keep a mod from somewhere else, put its `.css` or `.js` file in the folder shown under **More → Your own files**, then press Apply. It loads after the mods from the page.
+**Your own files:** to keep a mod from somewhere else, put its `.css` or `.js` file in the folder shown under **Options → Your own files**, then press Apply. It loads after the mods from the page.
 
 ## After a Vivaldi update
 
@@ -92,7 +99,7 @@ Opening it again also downloads the newest version of the mods, with any fixes.
 
 ## Standalone Vivaldi or a custom folder
 
-The page finds normal installs and any Vivaldi that is running. For a standalone Vivaldi, or one in an unusual place, press **Not the right one? Add a Vivaldi folder** and paste one of these:
+The page finds normal installs and any Vivaldi that is running. For a standalone Vivaldi, or one in an unusual place, press the Vivaldi at the top, then **Add a Vivaldi folder**, and paste one of these:
 
 | System | Paste |
 |---|---|

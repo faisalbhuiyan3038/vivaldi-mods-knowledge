@@ -61,7 +61,20 @@ const stacked = await ev(`new Promise(r => chrome.tabs.query({ currentWindow: tr
 ok('restored tabs are back in one stack', stacked.length === 3 && stacked[0] && stacked.every(g => g === stacked[0]), JSON.stringify(stacked));
 await waitGone();
 
-// 3. A whole window. It opens minimized and unfocused, so the test never takes focus from the user.
+// 3. Tabs a mod opened for itself (window.VModInternalTabs) are ignored
+const [own, own2, mine] = await open(['https://example.com/?ut=own', 'https://example.com/?ut=own2', 'https://example.org/?ut=mine']);
+await sleep(1500);
+await ev(`(window.VModInternalTabs ||= new Set()).add(${own}).add(${own2}), 1`);
+await ev(`new Promise(r => chrome.tabs.remove(${own}, r))`);
+await sleep(900);
+ok('no toast for a mod\'s own tab', !(await toastState()), JSON.stringify((await toastState())?.text));
+await ev(`new Promise(r => chrome.tabs.remove(${JSON.stringify([own2, mine])}, r))`);
+await sleep(900);
+t = await toastState();
+ok('closed together with a normal tab, only that one counts', !!t && !t.text.includes('tabs'), JSON.stringify(t?.text));
+for (let i = 0; i < 90 && (await toastState()); i++) await sleep(100); // let it time out
+
+// 4. A whole window. It opens minimized and unfocused, so the test never takes focus from the user.
 const win = await ev(`new Promise(r => chrome.windows.create({ url: ['https://example.com/?ut=w1', 'https://example.org/?ut=w2'], focused: false, state: 'minimized' }, w => r(w.id)))`);
 await sleep(2500);
 await ev(`new Promise(r => chrome.windows.remove(${win}, r))`);

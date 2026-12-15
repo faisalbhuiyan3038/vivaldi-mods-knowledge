@@ -5,6 +5,7 @@ WinUI 3 style page transitions: a new page rises into place, Back slides it in f
 | | |
 |---|---|
 | **Type** | JS mod |
+| **Category** | Pages and media |
 | **Tested on** | Vivaldi 8.3.4191.52, Windows 11 (`test-page-transitions.mjs`) |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 | **Optional** | [mod-config](../mod-config/README.md), to pick the style |

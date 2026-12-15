@@ -5,6 +5,7 @@ One sentence: what changes for the user.
 | | |
 |---|---|
 | **Type** | CSS / JS mod / JS mod + CSS / bundle.js patch / command chain |
+| **Category** | Where the installer page lists it: Tabs, Workspaces, Look, Pages and media, Bars and panels or Tools (delete this row for a library) |
 | **Tested on** | Vivaldi 8.2, Windows 11 (add every version/OS you checked) |
 | **Author** | [your-name](https://github.com/your-name) |
 | **Upstream** | Link to the original if you adapted someone's work (delete this row if not) |
