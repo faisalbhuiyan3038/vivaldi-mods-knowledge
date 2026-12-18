@@ -11,7 +11,7 @@ Thanks for helping! A one-line tip and a whole new mod are equally welcome.
    - `mods/command-chains/<chain-name>/` for exported Command Chains
 2. Fill in its `README.md`. Every field matters, **Tested on** most of all, because private APIs change between Vivaldi versions.
 3. Add a screenshot or GIF (`screenshot.png`, under 1 MB) for anything visual. The installer page shows it with the mod. [dev/screenshots](dev/screenshots/README.md) can take it for you in a sandbox Vivaldi.
-4. Add a row to the catalog in the root [README](README.md).
+4. Add a row to the root [README](README.md): under **Original mods** if you wrote it, **Community mods** if you're bringing in someone else's.
 5. Run `python tools/patcher/lint_mods.py`. It must say *All READMEs follow the pattern*.
 
 ### How the installer reads your README

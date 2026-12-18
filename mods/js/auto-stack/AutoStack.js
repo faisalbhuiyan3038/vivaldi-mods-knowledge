@@ -63,7 +63,7 @@
     console.assert(JSON.stringify(moves) === JSON.stringify([{ tabIds: [1, 2], title: 'a.com' }, { tabIds: [3], groupId: 9 }]), '[AutoStack] plan', moves);
   }
 
-  // AI grouping, prompt adapted from Tidy Tabs (mods/archived/tidy-tabs). Returns [{name, tabs}].
+  // AI grouping, prompt adapted from Tidy Tabs. Returns [{name, tabs}].
   async function byTopic(tabs, stacks, ai, signal) {
     tabs = tabs.slice(0, MAX_AI_TABS);
     const lines = tabs.map((t, i) => `${i}: ${host(t.url || t.pendingUrl)} | ${(t.title || 'Untitled').slice(0, 80)}`).join('\n');

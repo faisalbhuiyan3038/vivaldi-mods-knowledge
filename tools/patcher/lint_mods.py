@@ -7,7 +7,7 @@ There is no manifest: the installer (the `ui` page and `patch --select`) learns 
 mod's name, description and dependencies from its folder and README. This script
 catches the slips that would make it guess wrong. Exit code 1 if anything is wrong.
 
-What it checks, for every folder under mods/js and mods/css (mods/archived is skipped):
+What it checks, for every folder under mods/js and mods/css:
   - a `# Title` line and a description paragraph right under it
   - at least one .js or .css file in the folder
   - every link in **Requires** / **Needs** / **Optional** / **Conflicts** points to a

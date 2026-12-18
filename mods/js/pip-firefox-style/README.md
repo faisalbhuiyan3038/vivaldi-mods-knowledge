@@ -10,7 +10,6 @@ Firefox / Yandex-style picture-in-picture: videos keep playing in PiP when you s
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 | **Upstream** | PiP Plus player ported from the Firefox mod `firefox-pip-fix` in faisalbhuiyan3038's own Firefox repo `firefox-mods-knowledge` |
 | **Optional** | [vivid-menu](../vivid-menu/README.md), so **Back to tab** from fullscreen switches to the video's workspace |
-| **Conflicts** | [advanced-pip](../../archived/advanced-pip/README.md) (archived): both replace Vivaldi's PiP script |
 
 ## What it does
 

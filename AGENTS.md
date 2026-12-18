@@ -12,7 +12,6 @@ Machine-specific setup, such as running commands on another host, lives in `CLAU
 | `mods/css/<id>/` | CSS-only UI mods. Several `.css` files in one folder are offered as alternative styles |
 | `mods/bundle-patches/<id>/` | scripts that rewrite Vivaldi's `bundle.js` |
 | `mods/command-chains/<name>/` | exported Command Chains (`.json`) |
-| `mods/archived/<id>/` | dropped, unmaintained mods. The catalog and lint skip them. Don't fix them unless asked |
 | `themes/<name>/` | native themes: `settings.json`, plus `background.jpg` for art themes. `themes/dist/` is build output and git-ignored |
 | `tools/patcher/` | stdlib-only Python patcher, catalog reader, local web UI (`webui.py`, `ui/`), lint and smoke test. See its `README.md` |
 | `tools/themes/` | theme art renderer, zip builder and sandbox previewer |

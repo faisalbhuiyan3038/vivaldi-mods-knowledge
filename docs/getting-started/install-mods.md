@@ -70,22 +70,30 @@ Changing files inside Vivaldi.app breaks its code signature. Vivaldi still runs 
 
 ![A mod's details](../images/installer-details.jpg)
 
+### Apply
+
 Nothing changes in Vivaldi until you apply:
 
 1. Press **Review** to compare what Vivaldi has now with what it will have after a restart. **Undo** puts everything back the way it was.
 2. Press **Apply**. When it says **Your mods are in**, restart Vivaldi: close every Vivaldi window, then open it again.
 
-**Turn all off** (under **All mods** and **Switched on**) unticks every mod. **Options → Remove all mods** puts Vivaldi back to normal right away.
-
-**Conflicts:** two mods that change the same parts of Vivaldi (Halo and Prism) can't be on together. Switching one on switches the other off, and the page tells you.
-
-**Profiles:** when Vivaldi has more than one profile, a second menu at the top picks whose mods you're changing. Every profile starts with the shared mods. Pick a profile and press **Start empty** to build its own set, or **Start from a copy** (or just tick a mod) to begin with the shared ones. The other profiles don't change, like Firefox profiles. **Use the shared mods again** undoes it. The tab width and picture-in-picture always apply to every profile. If a slow computer sometimes opens a profile with the shared mods instead of its own, raise **Options → Profile wait**.
-
 ![Done](../images/installer-done.png)
 
-If you already had mods from this collection installed by hand or with the patcher, the page reads them from Vivaldi and shows them switched on, so you carry on from where you were.
+- **Turn all off** (under **All mods** and **Switched on**) unticks every mod.
+- **Options → Remove all mods** puts Vivaldi back to normal right away.
+- **Conflicts:** mods that change the same parts of Vivaldi (Halo and Prism) can't be on together. Switching one on switches the other off, and the page tells you.
+- **Mods you already had** from this collection, installed by hand or with the patcher, show up switched on.
+- **Your own files:** put a `.css` or `.js` file in the folder shown under **Options → Your own files**, then press Apply. It loads after the mods from the page.
 
-**Your own files:** to keep a mod from somewhere else, put its `.css` or `.js` file in the folder shown under **Options → Your own files**, then press Apply. It loads after the mods from the page.
+### Profiles
+
+When Vivaldi has more than one profile, a second menu at the top picks whose mods you're changing.
+
+- Every profile starts with the shared mods.
+- **Start empty** gives the profile its own set; **Start from a copy** (or ticking a mod) begins from the shared ones. Other profiles don't change.
+- **Use the shared mods again** undoes it.
+- Tab width and picture-in-picture always apply to every profile.
+- If a slow computer sometimes opens a profile with the shared mods instead of its own, raise **Options → Profile wait**.
 
 ## After a Vivaldi update
 

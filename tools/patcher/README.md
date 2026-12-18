@@ -96,7 +96,7 @@ When it opens a Vivaldi that is already patched, it reads the bundle's `mod:` ma
 
 ## How mods are found
 
-There's no manifest. `catalog.py` reads each `mods/js/<id>/` and `mods/css/<id>/` folder (`mods/archived` is skipped):
+There's no manifest. `catalog.py` reads each `mods/js/<id>/` and `mods/css/<id>/` folder:
 
 | From | It takes |
 |---|---|

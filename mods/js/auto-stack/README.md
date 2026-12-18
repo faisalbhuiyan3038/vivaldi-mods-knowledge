@@ -1,6 +1,6 @@
 # Auto Stack
 
-One click proposes stacks for the loose tabs of the current workspace: a toolbar button, or **Auto Stack Tabs** in Quick Commands (F2). You review and adjust the proposal in a preview, then **Apply** or **Discard** it. With an AI provider set up it groups tabs by topic; without one it stacks tabs from the same site. The on-demand successor to [tidy-tabs](../../archived/tidy-tabs/README.md) and [ai-tab-stack](../../archived/ai-tab-stack/README.md).
+One click proposes stacks for the loose tabs of the current workspace: a toolbar button, or **Auto Stack Tabs** in Quick Commands (F2). You review and adjust the proposal in a preview, then **Apply** or **Discard** it. With an AI provider set up it groups tabs by topic; without one it stacks tabs from the same site.
 
 | | |
 |---|---|

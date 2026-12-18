@@ -8,7 +8,7 @@ Main bar and extension toolbar icons grow and glow when you point at them, and d
 | **Category** | Look |
 | **Compare** | [before](before.png), [after](after.png) |
 | **Tested on** | Not recorded yet. Add your Vivaldi version in a PR. |
-| **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
+| **Author** | Unknown (please add) |
 
 ![Interactive Main Bar Icons](screenshot.png)
 
