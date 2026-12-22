@@ -16,7 +16,7 @@ What it checks, for every folder under mods/js and mods/css:
   - a **Category** row with one of the page's categories (libraries need none)
   - images the README shows or compares exist
   - two mods don't ship a file with the same name (they couldn't be on together)
-  - the root README's catalog links the mod
+  - mods/README.md lists the mod, under the same category as the installer page
 """
 
 import re
@@ -78,14 +78,28 @@ def file_clashes(catalog):
     return out
 
 
-def missing_from_catalog(catalog):
-    readme = catalog.repo / "README.md"
+def mod_list_problems(catalog):
+    """Mods missing from mods/README.md, or listed under another category than the installer's."""
+    readme = catalog.repo / "mods" / "README.md"
     if not readme.is_file():
-        return []
-    text = readme.read_text(encoding="utf-8")
-    return [f"{mod.id}: no row in the root README catalog (link mods/{mod.kind}/{mod.id}/README.md)"
-            for mod in catalog.mods.values()
-            if f"mods/{mod.kind}/{mod.id}/README.md" not in text]
+        return ["mods/README.md is missing"]
+    listed, heading = {}, ""
+    for line in readme.read_text(encoding="utf-8").splitlines():
+        if line.startswith("## "):
+            heading = line[3:].strip()
+        elif line.startswith("|"):
+            for m in LINK_RE.finditer(line):
+                listed.setdefault(m.group(2), []).append(heading)
+    out = []
+    for mod in catalog.mods.values():
+        link = f"{mod.kind}/{mod.id}/README.md"
+        headings = listed.get(link)
+        if not headings:
+            out.append(f"{mod.id}: no row in mods/README.md (link {link})")
+        elif headings != [mod.category]:
+            out.append(f"{mod.id}: mods/README.md lists it under {', '.join(headings)}; "
+                       f"it belongs once, under {mod.category}")
+    return out
 
 
 def lint(repo=REPO):
@@ -95,7 +109,7 @@ def lint(repo=REPO):
         problems += unlinked_mentions(mod, catalog)
         problems += missing_images(mod)
     problems += file_clashes(catalog)
-    problems += missing_from_catalog(catalog)
+    problems += mod_list_problems(catalog)
     return catalog, problems
 
 

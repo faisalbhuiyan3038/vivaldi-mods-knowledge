@@ -27,6 +27,10 @@ All items go into Vivaldi's own native menus, so they follow your theme and menu
 
 ## Install
 
+Switch on **Stack Tools** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
+
+### By hand
+
 1. Install [VividMenu](../vivid-menu/README.md) first.
 2. Copy `StackTools.js` into the patcher's `js/` folder, below `VividMenu.js` in `order.txt`.
 3. Run `python tools/patcher/vivaldi_patcher.py patch` and restart Vivaldi.

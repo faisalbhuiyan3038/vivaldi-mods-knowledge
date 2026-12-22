@@ -22,6 +22,10 @@ When nothing is wrong, it stays out of sight. There's just a line in the console
 
 ## Install
 
+Switch on **Mod Doctor** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
+
+### By hand
+
 Copy `ModDoctor.js` into the patcher's `js/` folder and run `python tools/patcher/vivaldi_patcher.py patch`. Checks 1 and 3 need a bundle built by this version of the patcher, so run `patch` again if you patched before.
 
 ## For mod authors

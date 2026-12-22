@@ -14,6 +14,10 @@ Thin vertical lines between tabs in a horizontal tab bar, like Microsoft Edge, s
 
 ## Install
 
+Switch on **Tab Separators** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
+
+### By hand
+
 1. Open `vivaldi://experiments` and turn on **Allow for using CSS modifications**.
 2. Put `TabSeparators.css` in your CSS mods folder, then pick that folder in **Settings → Appearance → Custom UI Modifications**.
 3. Restart Vivaldi.

@@ -119,7 +119,7 @@ The page remembers it next time.
 
 ## Remove everything
 
-1. On the page, press **Remove all mods from this Vivaldi** at the bottom (for each Vivaldi you modded). Vivaldi goes back to normal; your settings, tabs and themes are untouched.
+1. On the page, open **Options → Remove all mods** (for each Vivaldi you modded). Vivaldi goes back to normal; your settings, tabs and themes are untouched.
 2. Delete the Vivaldi Mods folder:
    - Windows: `%LOCALAPPDATA%\vivaldi-mods` (paste that into File Explorer's address bar)
    - macOS: `~/Library/Application Support/vivaldi-mods`

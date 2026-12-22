@@ -1,5 +1,8 @@
+// Load each bundle from build-bundles.py in a fresh test Vivaldi and report mods that throw.
+//   node dev/live-load/load-bundles.mjs <output folder>/manifest.json [label,label]
+// Read tools/harness/AGENTS.md first. Exits 1 if any bundle fails.
 import { readFileSync } from 'node:fs';
-import { launch, evaluate, inject, stop } from './tools/harness/vh.mjs';
+import { launch, evaluate, inject, stop } from '../../tools/harness/vh.mjs';
 const manifest = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const only = process.argv[3] ? process.argv[3].split(',') : null;

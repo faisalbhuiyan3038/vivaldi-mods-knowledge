@@ -15,6 +15,8 @@ Makes web panels behave more like Edge's sidebar:
 
 ## Install
 
+The [Vivaldi Mods installer](../../../README.md#install-mods) can't add this one, because it needs a script that changes Vivaldi's `bundle.js`. You need Python 3.
+
 1. Close Vivaldi.
 2. Run `python3 patch-bundle.py` (`python` on Windows). It finds `bundle.js` on Windows, Linux and macOS automatically; pass a path for portable installs: `python3 patch-bundle.py "<path to bundle.js>"`. Before the first change it saves the stock file as `bundle.js.orig`.
 3. Install `edge-panel-mod.js` as a JS mod, e.g. copy it into `tools/patcher/js/` and run the [patcher](../../../tools/patcher/README.md).

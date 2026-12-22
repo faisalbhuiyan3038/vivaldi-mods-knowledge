@@ -15,8 +15,14 @@ A tab's icon pops once when its page finishes loading, and sits in a red ring wh
 
 ## Install
 
+Switch on **Smart Throbber** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
+
+### By hand
+
 1. Copy `SmartThrobber.js` into the [patcher](../../../tools/patcher/README.md)'s `js/` folder.
 2. Run `python tools/patcher/vivaldi_patcher.py patch` and restart Vivaldi.
+
+## Set up
 
 For the ring that spins while connecting and fills while loading, Vivaldi already has it: set **Settings → Tabs → loading indicator** to **Progress Icon**.
 

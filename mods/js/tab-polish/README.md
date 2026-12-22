@@ -23,6 +23,10 @@ A volume slider for every tab that plays sound, notes you can pin to a tab, and 
 
 ## Install
 
+Switch on **Tab Polish** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
+
+### By hand
+
 1. Install [VividMenu](../vivid-menu/README.md) first (both its files). Updating? Copy its `VividMenu.js` again too: an older one leaves notes out of the hover card.
 2. Copy `TabPolish.js` into the patcher's `js/` folder (below `VividMenu.js` in `order.txt`) and `TabPolish.css` into `css/`.
 3. Run `python tools/patcher/vivaldi_patcher.py patch` and restart Vivaldi.

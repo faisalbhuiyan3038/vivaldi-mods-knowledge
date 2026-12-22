@@ -37,9 +37,12 @@ The values are Lumen's Prism spec (`lumen/docs/05-concept-spec.md`), 1:1.
 
 ## Install
 
+Switch on **Prism** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
+
+### By hand
+
 1. Copy `Prism.css` and `Prism-fonts.css` into the patcher's `css/` folder and `Prism.js` into `js/`. `Prism-fonts.css` (185 KB, the fonts embedded) is optional. Without it, Prism uses Vivaldi's font.
 2. Run `python tools/patcher/vivaldi_patcher.py patch`, then restart Vivaldi. Run it again after each Vivaldi update.
-3. Turn on **Settings → Themes → Editor → Accent from page** so the frame follows each site. Without it, Prism uses your theme's accent.
 
 ### Just the font
 
@@ -47,7 +50,11 @@ To get only Prism's interface font (Sora, with DM Mono for shortcuts) on your ow
 
 Manual install and mod managers: [docs/getting-started/js-mods.md](../../../docs/getting-started/js-mods.md).
 
-### Don't combine with Halo
+## Set up
+
+Turn on **Settings → Themes → Editor → Accent from page** so the frame follows each site. Without it, Prism uses your theme's accent.
+
+## Don't combine with Halo
 
 [Halo](../halo/README.md) restyles the same surfaces. Use one or the other: disable `Halo.css` and `Halo.js` in the patcher's `order.txt` (prefix them with `#`). Also turn off these visual-only CSS mods to avoid conflicts: [tab-hover-effects](../../css/tab-hover-effects/README.md), [tab-switch-transition](../../css/tab-switch-transition/README.md) and [interactive-mainbar-icons](../../css/interactive-mainbar-icons/README.md). Functional mods can stay. The [yandex-address-bar](../yandex-address-bar/README.md) domain chip is blended into the pill.
 

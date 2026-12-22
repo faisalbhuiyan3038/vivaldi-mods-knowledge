@@ -72,9 +72,13 @@ Firefox / Yandex-style picture-in-picture: videos keep playing in PiP when you s
 
 ## Install
 
-**With the repo's [patcher](../../../tools/patcher/README.md) (recommended):** copy `picture-in-picture.js` to `tools/patcher/picture-in-picture/picture-in-picture.js` and `pip-window-helper.js` into `tools/patcher/js/`, then run `python tools/patcher/vivaldi_patcher.py patch`. It backs up the stock file, and `unpatch` restores it. Re-run after every Vivaldi update.
+Switch on **Firefox-style Picture-in-Picture for Vivaldi** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
 
-**By hand:**
+### By hand
+
+**With the [patcher](../../../tools/patcher/README.md):** copy `picture-in-picture.js` to `tools/patcher/picture-in-picture/picture-in-picture.js` and `pip-window-helper.js` into `tools/patcher/js/`, then run `python tools/patcher/vivaldi_patcher.py patch`. It backs up the stock file, and `unpatch` restores it. Re-run after every Vivaldi update.
+
+**Without the patcher:**
 
 1. Close Vivaldi.
 2. Go to `<Vivaldi>\Application\<version>\resources\vivaldi\components\picture-in-picture\`

@@ -13,7 +13,11 @@ A thin gradient bar across the top of the window fills in while the current tab'
 
 ## Install
 
-JS mods are injected into Vivaldi's `window.html`. The easiest way is the repo's [one-time patcher](../../../tools/patcher/README.md):
+Switch on **Colorful Loading Bar** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
+
+### By hand
+
+With the [patcher](../../../tools/patcher/README.md):
 
 1. Copy `colorful-loading-bar.js` into `tools/patcher/js/` and `colorful-loading-bar.css` into `tools/patcher/css/`.
 2. Run `python tools/patcher/vivaldi_patcher.py patch`.

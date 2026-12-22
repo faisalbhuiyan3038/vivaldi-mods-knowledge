@@ -13,7 +13,11 @@ A Firefox-style status panel in the bottom-left corner. While the tab you're loo
 
 ## Install
 
-JS mods are injected into Vivaldi's `window.html`. The easiest way is the repo's [one-time patcher](../../../tools/patcher/README.md):
+Switch on **Firefox-Style Status Panel** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
+
+### By hand
+
+With the [patcher](../../../tools/patcher/README.md):
 
 1. Copy `firefox-status-panel.js` into the patcher's mods folder (`.js` into `tools/patcher/js/`).
 2. Run `python tools/patcher/vivaldi_patcher.py patch`.

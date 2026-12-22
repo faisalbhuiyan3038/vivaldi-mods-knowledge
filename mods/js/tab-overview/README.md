@@ -24,6 +24,10 @@ Every tab in the current workspace as a live thumbnail card, with tab stacks sho
 
 ## Install
 
+Switch on **Tab Overview** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
+
+### By hand
+
 1. Copy `TabOverview.js` and `ModCommands.js` (from `mods/js/mod-commands/`) into the patcher's `js/` folder and `TabOverview.css` into its `css/` folder.
 2. Run `python tools/patcher/vivaldi_patcher.py patch`, then restart Vivaldi. Run it again after each Vivaldi update.
 

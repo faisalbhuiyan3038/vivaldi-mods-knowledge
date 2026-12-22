@@ -39,6 +39,10 @@ Due snoozes are checked every minute and at startup, so a snooze that came due w
 
 ## Install
 
+Switch on **Tab Shelf** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
+
+### By hand
+
 1. Install [VividMenu](../vivid-menu/README.md) first.
 2. Copy `TabShelf.js` into the patcher's `js/` folder, below `VividMenu.js` in `order.txt`. For the toolbar button, copy `ModCommands.js` too.
 3. Run `python tools/patcher/vivaldi_patcher.py patch` and restart Vivaldi.

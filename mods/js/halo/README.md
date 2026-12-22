@@ -23,15 +23,23 @@ The browser frame steps back: tabs and the address bar fold into a floating isla
 
 ## Install
 
+Switch on **Halo** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
+
+### By hand
+
 1. Copy `Halo.css` and `Halo.js` into the patcher's mods folder (`css/` and `js/`).
 2. Run `python tools/patcher/vivaldi_patcher.py patch`, then restart Vivaldi. Run it again after each Vivaldi update.
-3. Turn on Vivaldi's own features that Halo builds on:
-   - **Settings → Appearance → Layout presets → Auto-hide** for the island. Without it you get the restyle and the glow, and the bars stay in place.
-   - **Settings → Themes → Editor → Accent from page** for the glow to follow each page's color. Otherwise it uses your theme's accent.
 
 Manual install and mod managers: [docs/getting-started/js-mods.md](../../../docs/getting-started/js-mods.md).
 
-### Retire overlapping mods
+## Set up
+
+Turn on Vivaldi's own features that Halo builds on:
+
+- **Settings → Appearance → Layout presets → Auto-hide** for the island. Without it you get the restyle and the glow, and the bars stay in place.
+- **Settings → Themes → Editor → Accent from page** for the glow to follow each page's color. Otherwise it uses your theme's accent.
+
+## Retire overlapping mods
 
 Halo restyles tabs, toolbar buttons and transitions. Turn off these visual-only CSS mods to avoid fights (on the installer page, or with `#` in front of their line in the patcher's `css/order.txt`): [tab-hover-effects](../../css/tab-hover-effects/README.md), [tab-switch-transition](../../css/tab-switch-transition/README.md) and [interactive-mainbar-icons](../../css/interactive-mainbar-icons/README.md). Functional mods (VividPeek, SearchEngineSelector, EasyFiles, and so on) can stay.
 

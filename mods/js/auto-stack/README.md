@@ -32,11 +32,18 @@ Drag a tab to another stack, to *Not stacked*, or to the *new stack* drop zone. 
 
 ## Install
 
+Switch on **Auto Stack** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
+
+### By hand
+
 1. Copy `ModCommands.js` and `AutoStack.js` (plus `VividToast.js` if you want toasts) into the patcher's `js/` folder.
 2. Run `python tools/patcher/vivaldi_patcher.py patch` and restart Vivaldi.
-3. For topic grouping, install [mod-config](../mod-config/README.md) and add a provider with its key in **Settings → Appearance → Mod Config → AI Config**. Auto Stack uses the default provider, or the one picked for *Auto Stack* under Module Assignment. A local endpoint (Ollama) needs no key. Changes apply at the next click, without re-patching.
+
+## Set up
 
 The button lands after the address field on first run. Move or remove it with **Customize Toolbar**; removed stays removed.
+
+For topic grouping, install [mod-config](../mod-config/README.md) and add a provider with its key in **Settings → Appearance → Mod Config → AI Config**. Auto Stack uses the default provider, or the one picked for *Auto Stack* under Module Assignment. A local endpoint (Ollama) needs no key. Changes apply at the next click, without re-patching.
 
 ## How it works
 

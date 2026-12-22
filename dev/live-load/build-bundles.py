@@ -1,6 +1,12 @@
+"""Bundle every mod with the helpers it needs, for load-bundles.mjs to try in the test Vivaldi.
+
+    python dev/live-load/build-bundles.py <output folder>
+
+Writes one .js per mod that has requirements, ALL.js with every mod, and manifest.json.
+"""
 import json, sys, tempfile
 from pathlib import Path
-sys.path.insert(0, "tools/patcher")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "patcher"))
 import vivaldi_patcher as vp
 from catalog import Catalog
 cat = Catalog()

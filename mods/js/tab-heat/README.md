@@ -28,6 +28,10 @@ Tabs fade gradually the longer you haven't looked at them, so the tabs you actua
 
 ## Install
 
+Switch on **Tab Heat** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
+
+### By hand
+
 1. Copy `TabHeat.js` into the patcher's `js/` folder.
 2. Run `python tools/patcher/vivaldi_patcher.py patch`, then restart Vivaldi. Run it again after each Vivaldi update.
 

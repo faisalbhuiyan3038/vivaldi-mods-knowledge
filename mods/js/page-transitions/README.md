@@ -15,6 +15,10 @@ WinUI 3 style page transitions: a new page rises into place, Back slides it in f
 
 ## Install
 
+Switch on **Page Transitions** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
+
+### By hand
+
 1. Copy `PageTransitions.js` into the [patcher](../../../tools/patcher/README.md)'s `js/` folder.
 2. Run `python tools/patcher/vivaldi_patcher.py patch` and restart Vivaldi.
 

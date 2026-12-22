@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Mods for the Vivaldi browser's UI (JS, CSS, bundle.js patches, command chains), native themes, a Python patcher and one-line installer that apply them, and docs. `README.md` is the catalog and overview. `CONTRIBUTING.md` holds the full mod rules. Read both before adding a mod.
+Mods for the Vivaldi browser's UI (JS, CSS, bundle.js patches, command chains), native themes, a Python patcher and one-line installer that apply them, and docs. `README.md` is the front page for Vivaldi users, `mods/README.md` lists every mod, and `CONTRIBUTING.md` holds the full mod rules. Read the last two before adding a mod.
 
 Machine-specific setup, such as running commands on another host, lives in `CLAUDE.md` when it exists. Follow it alongside this file.
 
@@ -19,6 +19,7 @@ Machine-specific setup, such as running commands on another host, lives in `CLAU
 | `install.ps1`, `install.sh` | one-line installers: download the repo, find or fetch Python, then run `vivaldi_patcher.py ui` |
 | `docs/` | getting-started, tips, troubleshooting, reference. `docs/README.md` indexes them |
 | `dev/screenshots/` | takes the installer's card screenshots in the harness sandbox. See its `README.md` |
+| `dev/live-load/` | bundles every mod with its helpers and loads them in the harness sandbox to catch load errors |
 | `_template/README.md` | starting point for a new mod's README |
 
 ## How mods are discovered (no manifest)
@@ -71,7 +72,7 @@ Never kill `vivaldi.exe` by name, and never touch the user's everyday Vivaldi pr
 - **New mod:**
   1. Copy `_template/` to the right `mods/<kind>/<kebab-case-id>/`.
   2. Fill in every README field, **Tested on** most of all (Vivaldi version and OS).
-  3. Add a catalog row to the root `README.md`. Lint fails without it.
+  3. Add a row to `mods/README.md`, under the same category as in the mod's README. Lint fails without it.
   4. Add `screenshot.png` (under 1 MB) for visual mods.
 - **Changing a mod:** update its **Tested on** line if you verified it on a new version. Keep credit and license for community-made mods: name the authors and link the upstream.
 - **Private Vivaldi APIs and minified code change between versions.**

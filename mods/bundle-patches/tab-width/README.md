@@ -10,7 +10,11 @@ Raises Vivaldi's maximum tab width (default 180px), so tabs can stretch further 
 
 ## Install
 
-**Easiest:** the installer page has this built in: **Options → Tab width**, with any width in px or *Fill the bar*. From the command line: `python tools/patcher/vivaldi_patcher.py patch --tab-width 300` (or `--stretch-tabs` for 5200, tabs fill the bar).
+Open the [Vivaldi Mods installer](../../../README.md#install-mods) and go to **Options → Tab width**. Set any width in px or choose *Fill the bar*, press **Apply** and restart Vivaldi.
+
+### By hand
+
+**With the [patcher](../../../tools/patcher/README.md):** `python tools/patcher/vivaldi_patcher.py patch --tab-width 300` (or `--stretch-tabs` for 5200, tabs fill the bar).
 
 **With the script** (sets 300; edit `REPLACE_PATTERN` for another value):
 
@@ -20,7 +24,7 @@ node update-bundle.js "<Vivaldi>/Application/<version>/resources/vivaldi/bundle.
 BUNDLE_PATH="<path to bundle.js>" node update-bundle.js
 ```
 
-**By hand:**
+**In a text editor:**
 
 1. Open `Application/<version>/resources/vivaldi/bundle.js` in a text editor (back it up first).
 2. Find the constant declaration with the value `180,` (the default max tab width). Its name changes between releases because the file is minified.

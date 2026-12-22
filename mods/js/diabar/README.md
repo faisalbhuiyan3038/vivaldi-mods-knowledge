@@ -15,15 +15,21 @@ AI chat in a web panel: ask about the page you're on, summarize, rewrite or tran
 
 ## Install
 
-JS mods are injected into Vivaldi's `window.html`. The easiest way is the repo's [one-time patcher](../../../tools/patcher/README.md):
+Switch on **Diabar** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
 
-1. Copy `Diabar.js`, `VividAI.js`, `VividMarkdown.js`, `ModConfig.js` and `VividToast.js` into `tools/patcher/js/`, and `VividToast.css` into `tools/patcher/css/`. The installer page adds the libraries by itself.
+### By hand
+
+With the [patcher](../../../tools/patcher/README.md):
+
+1. Copy `Diabar.js`, `VividAI.js`, `VividMarkdown.js`, `ModConfig.js` and `VividToast.js` into `tools/patcher/js/`, and `VividToast.css` into `tools/patcher/css/`.
 2. Run `python tools/patcher/vivaldi_patcher.py patch`.
 3. Restart Vivaldi. Run the patcher again after every Vivaldi update.
 
-4. Set an AI provider and key in **Settings → Appearance → Mod Config**, panel *AI Config* (from [ModConfig](../mod-config/README.md)). Diabar uses the *Diabar* module's provider, or the default one.
-
 Doing it by hand or with a mod manager is covered in [docs/getting-started/js-mods.md](../../../docs/getting-started/js-mods.md).
+
+## Set up
+
+Set an AI provider and key in **Settings → Appearance → Mod Config**, panel *AI Config* (from [ModConfig](../mod-config/README.md)). Diabar uses the *Diabar* module's provider, or the default one.
 
 ## Use
 

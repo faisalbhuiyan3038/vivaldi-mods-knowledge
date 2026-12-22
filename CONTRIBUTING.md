@@ -11,7 +11,7 @@ Thanks for helping! A one-line tip and a whole new mod are equally welcome.
    - `mods/command-chains/<chain-name>/` for exported Command Chains
 2. Fill in its `README.md`. Every field matters, **Tested on** most of all, because private APIs change between Vivaldi versions.
 3. Add a screenshot or GIF (`screenshot.png`, under 1 MB) for anything visual. The installer page shows it with the mod. [dev/screenshots](dev/screenshots/README.md) can take it for you in a sandbox Vivaldi.
-4. Add a row to the root [README](README.md): under **Original mods** if you wrote it, **Community mods** if you're bringing in someone else's.
+4. Add a row to the [mod list](mods/README.md), under the same category as in your README. If you're bringing in someone else's mod, end the row with "By" and their name.
 5. Run `python tools/patcher/lint_mods.py`. It must say *All READMEs follow the pattern*.
 
 ### How the installer reads your README
@@ -51,6 +51,30 @@ Every `.js` and `.css` file directly in the folder is installed, so keep tests a
 | A setup walkthrough | `docs/getting-started/` |
 
 Keep it short, link to it from [docs/README.md](docs/README.md), and say which Vivaldi version you checked it on.
+
+## Repo layout
+
+```text
+install.ps1, install.sh  one-line installers (download, find Python, open the page)
+mods/                    README.md is the list of all mods
+  css/<mod>/             CSS for the Vivaldi UI
+  js/<mod>/              JS (+ its CSS) injected into window.html
+  bundle-patches/<mod>/  scripts that patch bundle.js
+  command-chains/<name>/ exported Command Chains
+themes/<name>/           native Vivaldi themes (settings.json + art), built into importable zips
+tools/patcher/           the patcher, the mod catalog reader and the local web page
+tools/themes/            theme art generator, zip builder, sandbox preview
+tools/harness/           drives a test Vivaldi for mod tests (Node 22+)
+dev/screenshots/         takes the installer's mod pictures in that test Vivaldi
+dev/live-load/           loads every mod in that test Vivaldi and reports errors
+docs/                    guides, tips, troubleshooting, reference
+_template/               copy this to start a new mod
+```
+
+## Working without the installer
+
+- **Mods:** the [patcher](tools/patcher/README.md) works from the command line, e.g. `python tools/patcher/vivaldi_patcher.py patch --select tab-shelf,tab-heat`. By hand: [CSS mods](docs/getting-started/css-mods.md), [JS mods](docs/getting-started/js-mods.md).
+- **Themes:** `python tools/themes/build_themes.py` builds the zips into `themes/dist/`. See [themes](themes/README.md#making-and-changing-themes).
 
 ## Testing
 

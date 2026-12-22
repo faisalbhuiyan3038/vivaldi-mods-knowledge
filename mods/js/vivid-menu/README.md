@@ -13,6 +13,10 @@ Lets mods add items to Vivaldi's **native** right-click menus and work with stac
 
 ## Install
 
+The [Vivaldi Mods installer](../../../README.md#install-mods) adds VividMenu when a mod you switch on needs it. You can also switch it on yourself under **Helpers**.
+
+### By hand
+
 Copy `VividMenu.js` into the patcher's `js/` folder and `VividMenu.css` into `css/`, **above** the mods that use it in `order.txt`. Then run `python tools/patcher/vivaldi_patcher.py patch` and restart Vivaldi. See [docs/getting-started/js-mods.md](../../../docs/getting-started/js-mods.md).
 
 ## API

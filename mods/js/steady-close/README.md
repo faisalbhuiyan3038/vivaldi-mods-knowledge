@@ -17,6 +17,10 @@ Close tabs one after another without chasing the close button. When you close a 
 
 ## Install
 
+Switch on **Steady Close** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
+
+### By hand
+
 1. Copy `SteadyClose.js` into the patcher's `js/` folder.
 2. Run `python tools/patcher/vivaldi_patcher.py patch`, then restart Vivaldi. Run it again after each Vivaldi update.
 

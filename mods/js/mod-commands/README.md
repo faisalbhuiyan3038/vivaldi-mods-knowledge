@@ -13,6 +13,10 @@ Lets mods add their own commands to Vivaldi's **Quick Commands** (F2), and optio
 
 ## Install
 
+The [Vivaldi Mods installer](../../../README.md#install-mods) adds ModCommands when a mod you switch on needs it. You can also switch it on yourself under **Helpers**.
+
+### By hand
+
 Copy `ModCommands.js` into the patcher's `js/` folder with the mods that use it, run `python tools/patcher/vivaldi_patcher.py patch`, and restart Vivaldi.
 
 ## For mod authors

@@ -14,6 +14,10 @@ Hovered links show just below the pointer instead of in the bottom-left corner. 
 
 ## Install
 
+Switch on **Status Panel Under Cursor** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
+
+### By hand
+
 1. Copy `StatusPanelUnderCursor.js` and `firefox-status-panel.js` into the [patcher](../../../tools/patcher/README.md)'s `js/` folder.
 2. Run `python tools/patcher/vivaldi_patcher.py patch` and restart Vivaldi.
 

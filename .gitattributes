@@ -10,4 +10,3 @@
 docs/reference/ export-ignore
 dev/ export-ignore
 tools/harness/ export-ignore
-_tmp_* export-ignore

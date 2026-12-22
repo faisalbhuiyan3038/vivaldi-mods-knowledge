@@ -22,8 +22,14 @@ In a vertical tab bar, tabs you open from another tab (a link opened in a new ta
 
 ## Install
 
+Switch on **Tree Tabs** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
+
+### By hand
+
 1. Copy `TreeTabs.js` into the patcher's `js/` folder.
 2. Run `python tools/patcher/vivaldi_patcher.py patch`, then restart Vivaldi. Run it again after each Vivaldi update.
+
+## Set up
 
 For the tree to form, links have to open next to the tab they came from. That's Vivaldi's default (**Settings → Tabs → New Tab Position → Next to Related Tab**).
 

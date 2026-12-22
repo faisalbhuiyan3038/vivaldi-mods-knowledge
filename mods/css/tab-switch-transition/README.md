@@ -26,6 +26,10 @@ Measured on Vivaldi 8.3.4191.47 (desktop GPU, 10 switches between two Wikipedia 
 
 ## Install
 
+Switch on **Tab Switch Transition** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi. Pick one of the styles under **Style**.
+
+### By hand
+
 1. Open `vivaldi://experiments` and turn on **Allow for using CSS modifications**.
 2. Put one of the files above in your CSS mods folder, then pick that folder in **Settings → Appearance → Custom UI Modifications**.
 3. Restart Vivaldi.

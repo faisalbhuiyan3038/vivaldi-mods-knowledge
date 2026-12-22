@@ -20,8 +20,14 @@ Adds its own **Extension Toggles** toolbar button that opens a small menu for ma
 
 ## Install
 
+Switch on **Extension Toggles** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
+
+### By hand
+
 1. Copy `ExtensionToggles.js`, `ModCommands.js` and (optional) `FindProblemExtension.js` into the patcher's `js/` folder.
 2. Run `python tools/patcher/vivaldi_patcher.py patch` and restart Vivaldi.
+
+## Set up
 
 The button is added to the address bar toolbar on first run. Move or remove it like any other (right-click the toolbar → **Customize Toolbar**); once removed it stays removed, and **Extension Toggles** in Quick Commands still opens the menu.
 

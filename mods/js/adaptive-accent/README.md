@@ -46,9 +46,16 @@ Pages scripts can't reach (`vivaldi://` pages, the extension store) keep Vivaldi
 
 ## Install
 
+Switch on **Adaptive Accent** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
+
+### By hand
+
 1. Copy `AdaptiveAccent.js` into the patcher's `js/` folder, and [`ModCommands.js`](../mod-commands/README.md) for the Quick Commands entries (optional).
 2. Run `python tools/patcher/vivaldi_patcher.py patch` and restart Vivaldi.
-3. Turn on **Settings → Themes → Editor → Accent from page** for your theme. The mod only acts while it's on, so themes that keep their own colours (the [art themes](../../../themes/README.md#art-themes)) are left alone. The [Mist](../../../themes/README.md#solid-themes) theme has it on already.
+
+## Set up
+
+Turn on **Settings → Themes → Editor → Accent from page** for your theme. The mod only acts while it's on, so themes that keep their own colours (the [art themes](../../../themes/README.md#art-themes)) are left alone. The [Mist](../../../themes/README.md#solid-themes) theme has it on already.
 
 ## Options
 

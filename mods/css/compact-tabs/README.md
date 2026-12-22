@@ -15,6 +15,10 @@ Shorter tabs with less space between them: 30px tabs become 24px in a horizontal
 
 ## Install
 
+Switch on **Compact Tabs** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
+
+### By hand
+
 1. Open `vivaldi://experiments` and turn on **Allow for using CSS modifications**.
 2. Put `CompactTabs.css` in your CSS mods folder, then pick that folder in **Settings → Appearance → Custom UI Modifications**.
 3. Restart Vivaldi.

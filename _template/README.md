@@ -16,8 +16,16 @@ One sentence: what changes for the user.
 
 ## Install
 
+Switch on **Mod Name** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
+
+### By hand
+
 1. …
 2. …
+
+## Set up
+
+Vivaldi settings or keys the mod needs before it works. The installer page shows this section but folds **Install**, so don't put them there. Delete this section if there are none.
 
 ## Options
 

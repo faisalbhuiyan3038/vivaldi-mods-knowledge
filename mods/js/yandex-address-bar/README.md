@@ -14,7 +14,11 @@ Shows the domain prominently and the page title in the center of the address bar
 
 ## Install
 
-JS mods are injected into Vivaldi's `window.html`. The easiest way is the repo's [one-time patcher](../../../tools/patcher/README.md):
+Switch on **Yandex-Style Address Bar** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
+
+### By hand
+
+With the [patcher](../../../tools/patcher/README.md):
 
 1. Copy `YbAddressBar.js` into the patcher's mods folder (`.js` into `tools/patcher/js/`).
 2. Run `python tools/patcher/vivaldi_patcher.py patch`.

@@ -15,9 +15,13 @@ Open links in a peek panel by holding the middle or right mouse button, or by mo
 
 ## Install
 
-JS mods are injected into Vivaldi's `window.html`. The easiest way is the repo's [one-time patcher](../../../tools/patcher/README.md):
+Switch on **Arc Peek** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
 
-1. Copy `VividPeek.js`, `VividAI.js`, `VividMarkdown.js` and `ModConfig.js` into `tools/patcher/js/`, and `VividPeek.css` into `tools/patcher/css/`. The installer page adds the libraries by itself.
+### By hand
+
+With the [patcher](../../../tools/patcher/README.md):
+
+1. Copy `VividPeek.js`, `VividAI.js`, `VividMarkdown.js` and `ModConfig.js` into `tools/patcher/js/`, and `VividPeek.css` into `tools/patcher/css/`.
 2. Run `python tools/patcher/vivaldi_patcher.py patch`.
 3. Restart Vivaldi. Run the patcher again after every Vivaldi update.
 

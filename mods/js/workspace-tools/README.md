@@ -21,6 +21,10 @@ The workspace's name in the window title, so the taskbar and Alt+Tab tell your w
 
 ## Install
 
+Switch on **Workspace Tools** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
+
+### By hand
+
 1. Install [VividMenu](../vivid-menu/README.md) first.
 2. Copy `WorkspaceTools.js` into the patcher's `js/` folder, below `VividMenu.js` in `order.txt`.
 3. Run `python tools/patcher/vivaldi_patcher.py patch` and restart Vivaldi.

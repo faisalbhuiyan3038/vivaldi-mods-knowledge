@@ -14,7 +14,11 @@ A Markdown formatting toolbar for the Vivaldi Notes editor.
 
 ## Install
 
-JS mods are injected into Vivaldi's `window.html`. The easiest way is the repo's [one-time patcher](../../../tools/patcher/README.md):
+Switch on **Markdown Editor for Notes** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
+
+### By hand
+
+With the [patcher](../../../tools/patcher/README.md):
 
 1. Copy `markdown-editor-for-notes.js` into the patcher's mods folder (`.js` into `tools/patcher/js/`).
 2. Run `python tools/patcher/vivaldi_patcher.py patch`.

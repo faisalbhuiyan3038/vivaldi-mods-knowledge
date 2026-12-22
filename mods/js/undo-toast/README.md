@@ -21,6 +21,10 @@ Closing a tab, a tab stack or a window shows a toast with an **Undo** button and
 
 ## Install
 
+Switch on **Undo Toast** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
+
+### By hand
+
 1. Copy `UndoToast.js` into the patcher's `js/` folder, along with `VividToast.js` and `VividToast.css` (and `VividMenu.js` for stacks) if you don't have them yet.
 2. Run `python tools/patcher/vivaldi_patcher.py patch`, then restart Vivaldi. Run it again after each Vivaldi update.
 

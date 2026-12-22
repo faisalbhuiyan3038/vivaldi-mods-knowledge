@@ -17,6 +17,10 @@ The extensions dropdown becomes a clean vertical list.
 
 ## Install
 
+Switch on **Vertical Extension Menu** in the [Vivaldi Mods installer](../../../README.md#install-mods), press **Apply** and restart Vivaldi.
+
+### By hand
+
 1. Open `vivaldi://experiments` and turn on **Allow for using CSS modifications**.
 2. Put `Extensions.css` in your CSS mods folder, then pick that folder in **Settings → Appearance → Custom UI Modifications**.
 3. Restart Vivaldi.
