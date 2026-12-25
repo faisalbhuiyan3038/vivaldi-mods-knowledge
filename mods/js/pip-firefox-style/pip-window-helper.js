@@ -31,6 +31,7 @@
   // Chromium always opens a document PiP window bottom-right on the primary monitor and forgets where you put it.
   // We remember the last place (monitor + nearest corner + size) and move every new PiP window there.
   const PLACEMENT_KEY = 'fpip.placement';
+  const FRAMELESS_KEY = 'fpip.frameless'; // hide the title bar (with frameless/pip-frame.exe)
   const createdAt = new Map(); // windowId -> time created (to identify a freshly opened PiP window)
   const bounds = new Map();    // windowId -> last known bounds
   const pipByTab = new Map();  // opener tabId -> PiP windowId
@@ -299,6 +300,12 @@
     switch (msg.fpip) {
       case 'ping':
         return { ok: true, version: VERSION };
+
+      // Read, or with `on` set, the "hide the title bar" setting.
+      case 'frameless': {
+        if (typeof msg.on === 'boolean') await chrome.storage.local.set({ [FRAMELESS_KEY]: msg.on });
+        return { ok: true, on: (await chrome.storage.local.get(FRAMELESS_KEY))[FRAMELESS_KEY] === true };
+      }
 
       // The probe in an extension page saw a video: inject the PiP mod into that frame.
       case 'injectPip': {

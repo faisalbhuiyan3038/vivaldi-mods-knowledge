@@ -22,7 +22,7 @@
   if (window.__vivaldiFirefoxPip) return;
   window.__vivaldiFirefoxPip = true;
 
-  const VERSION = '1.1.0';
+  const VERSION = '1.2.0';
   const LOG = (...a) => console.debug('[FPiP]', ...a);
 
   // —— Constants ——
@@ -34,6 +34,10 @@
   const SETTINGS_KEY = 'vivaldi.fpip.settings';
   const SIZE_KEY = 'vivaldi.fpip.size';
   const SVG_NS = 'http://www.w3.org/2000/svg';
+  // Invisible characters at the start of the PiP window's title tell frameless/pip-frame.exe to hide its title bar.
+  // Chromium names a PiP window after the page, once, when it opens: so the page's title has them for that moment.
+  const FRAMELESS_MARK = '\u2063\u2063\u2063';
+  let frameless = false; // kept by the UI helper: settings here can be per site
 
   const POSITIONS = [
     'top-left', 'top-center', 'top-right',
@@ -1292,6 +1296,17 @@
     video::-webkit-media-text-track-container{transition:transform .25s var(--ease);transform:translateY(calc(var(--sub-lift,0) * -1vh))}
     .fp-root.show-ui video::-webkit-media-text-track-container{transform:translateY(calc(var(--lift) * -1 + 12px - var(--sub-lift,0) * 1vh))}
 
+    /* frameless window: pip-frame.exe reads the cursor under a press to know what is being dragged */
+    .dragbar{position:fixed;top:0;left:0;right:0;height:min(52px,26vh);cursor:move}
+    .edge{position:fixed;z-index:9}
+    .edge.n,.edge.s{left:0;right:0;height:6px;cursor:ns-resize}
+    .edge.w,.edge.e{top:0;bottom:0;width:6px;cursor:ew-resize}
+    .edge.n{top:0} .edge.s{bottom:0} .edge.w{left:0} .edge.e{right:0}
+    .edge.nw,.edge.ne,.edge.sw,.edge.se{width:14px;height:14px}
+    .edge.nw,.edge.se{cursor:nwse-resize} .edge.ne,.edge.sw{cursor:nesw-resize}
+    .edge.nw,.edge.ne{top:0} .edge.sw,.edge.se{bottom:0}
+    .edge.nw,.edge.sw{left:0} .edge.ne,.edge.se{right:0}
+
     /* controls layer */
     .ui{position:fixed;inset:0;opacity:0;transition:opacity .22s var(--ease);pointer-events:none}
     .fp-root.show-ui .ui{opacity:1}
@@ -1665,7 +1680,15 @@
       const sc = window.screen;
       const size = fitSize(videoAspect(video) || 16 / 9, scaleCache || DEFAULT_SCALE,
         sc.availWidth * 0.9, sc.availHeight * 0.9);
-      const win = await window.documentPictureInPicture.requestWindow({ width: size.w, height: size.h });
+      const title = document.title;
+      const marked = FRAMELESS_MARK + title;
+      if (frameless) document.title = marked;
+      let win;
+      try {
+        win = await window.documentPictureInPicture.requestWindow({ width: size.w, height: size.h });
+      } finally {
+        if (document.title === marked) document.title = title;
+      }
       const s = new PlayerSession('pip', win, video, auto);
       session = s;
       s.mount();
@@ -1843,7 +1866,7 @@
       this.settingsPanel = h(doc, 'div', { class: 'panel settings-panel', hidden: true, role: 'dialog', 'aria-label': 'Player settings' });
       this.renderSettings();
 
-      this.root.append(this.stage, this.spinner, this.capEl, this.flashEl, this.rippleL, this.rippleR,
+      this.root.append(this.stage, ...(this.mode === 'pip' && frameless ? this.framelessParts() : []), this.spinner, this.capEl, this.flashEl, this.rippleL, this.rippleR,
         ui, this.speedPanel, this.settingsPanel, this.mini, this.osdEl, this.tipEl);
       this.applyLook();
 
@@ -1879,6 +1902,12 @@
     frame() {
       const { win } = this;
       return { dw: Math.max(0, win.outerWidth - win.innerWidth), dh: Math.max(0, win.outerHeight - win.innerHeight) };
+    }
+
+    // What the hidden title bar and border were for: a strip to drag the window by, and edges to resize it.
+    framelessParts() {
+      return ['dragbar', 'edge n', 'edge s', 'edge w', 'edge e', 'edge nw', 'edge ne', 'edge sw', 'edge se']
+        .map((c) => h(this.doc, 'div', { class: c }));
     }
 
     async trackPlacement() {
@@ -3445,6 +3474,12 @@
         return h(d, 'label', { class: 'row' }, inp, h(d, 'span', { text: label }));
       };
 
+      // Shared by all sites, so the UI helper keeps it.
+      const framelessBox = h(d, 'input', { type: 'checkbox' });
+      framelessBox.checked = frameless;
+      const framelessRow = h(d, 'label', { class: 'row' }, framelessBox,
+        h(d, 'span', { text: 'Hide the title bar, on all sites (Windows; needs UI helper and pip-frame, see the README)' }));
+
       const num = (key, label) => {
         const s = SCHEMA[key];
         const inp = h(d, 'input', { type: s.range ? 'range' : 'number', min: s.min, max: s.max, step: s.step });
@@ -3510,6 +3545,11 @@
         raw.blacklist = blacklist.value;
         S = normalize(raw);
         await Store.set(SETTINGS_KEY, S);
+        if (framelessBox.checked !== frameless) {
+          const r = await Helper.ask({ fpip: 'frameless', on: framelessBox.checked }, 1500);
+          if (r && r.ok) frameless = r.on;
+          else { close(); Hover.toast('Hiding the title bar needs the UI helper'); return; }
+        }
         applySettings();
         close();
         Hover.toast('Picture-in-picture settings saved');
@@ -3534,6 +3574,7 @@
                 check('iframeReload', 'Players embedded from other sites: reload into the enhanced window (off: native PiP)'),
                 check('iframeNativePlayer', 'Embedded players: keep the site’s own player and controls in the PiP window'),
                 check('rememberPlacement', 'Open PiP where I last left it (any monitor; needs UI helper)'),
+                framelessRow,
                 check('pauseOnClose', 'Pause the video when the PiP window is closed'),
                 check('captionsOnByDefault', 'Turn captions on by default'),
                 num('seekInterval', 'Seek step (s)'),
@@ -3645,6 +3686,7 @@
     uiPrefs = prefs && typeof prefs === 'object' ? { remaining: !!prefs.remaining } : {};
     patchPagePip();
     Frame.init();
+    Helper.ask({ fpip: 'frameless' }, 1500).then((r) => { frameless = !!(r && r.on); });
 
     let lastMove = 0;
     document.addEventListener('mousemove', (e) => {

@@ -90,6 +90,19 @@ Switch on **Firefox-style Picture-in-Picture for Vivaldi** in the [Vivaldi Mods 
 
 Vivaldi updates overwrite both files, so copy them in again after each update.
 
+## Hide the title bar (optional, Windows 10/11)
+
+Chromium draws a title bar on every enhanced PiP window, and a mod can't switch it off. `frameless/pip-frame.exe`, a small program that runs next to Vivaldi, hides it: the PiP window goes inside a borderless window that shows only the video. It is still Chromium's own window, so nothing is captured or re-encoded.
+
+1. In the `frameless` folder, run `powershell -ExecutionPolicy Bypass -File install.ps1`. It builds the program from `pip-frame.cs` with the compiler that comes with Windows, starts it, and has it start when you sign in. No administrator rights needed.
+2. Right-click the PiP button on a video, turn on **Hide the title bar, on all sites** and save. Tabs that are already open need a reload. This needs the UI helper.
+
+Drag the window by its top edge area, and resize it from its edges and corners. Players embedded from another site and other sites' own PiP windows keep their title bar.
+
+> **Don't end `pip-frame.exe` in Task Manager while a PiP window is open: that crashes Vivaldi.** Windows destroys the PiP window along with it. To stop it safely, run `pip-frame.exe --stop` (it's in `%LOCALAPPDATA%\VivaldiPipFrame`), which gives the window its title bar back. Signing out and shutting down are handled the same way.
+
+To remove it, run `install.ps1` with `-Uninstall` and turn the setting off.
+
 ## Flags for automatic PiP on tab switch
 
 The automatic part uses Chromium's auto-PiP media-session hook, the same one *Better Auto PiP* needs. Open `vivaldi://flags`, search for **picture-in-picture**, and enable:
@@ -151,6 +164,7 @@ There are two places, and both save to the same settings.
 - Enhanced window on/off. Off means native PiP, as before.
 - Players embedded from other sites: reload into the enhanced window (off by default; see above). Set it from the hover button on the player itself, since settings can be per site.
 - Open PiP where you last left it (on by default; needs the UI helper)
+- Hide the title bar, on all sites (off by default; needs the UI helper and `pip-frame.exe`, see above)
 - Pause when the PiP window is closed, captions on by default, seek step
 - Minimum video duration and size for the button and auto-PiP
 - Button position (grid), opacity and toggle shortcut
@@ -197,7 +211,7 @@ Fixtures (the `firefox-pip-fix` pages with LF line endings): Playerjs DOM captio
 
 ## Notes and limitations
 
-- Chromium always draws a thin title bar on document PiP windows, showing the site's origin and Chromium's own back-to-tab button. It sits above the video and doesn't cover it.
+- Chromium always draws a thin title bar on document PiP windows, showing the site's origin and Chromium's own back-to-tab button. It sits above the video and doesn't cover it. On Windows it can be hidden: see *Hide the title bar*.
 - The mod's own "Back to tab" button puts the video back, switches to its tab and closes PiP.
 - While a video is fullscreen on another monitor, its tab lives in that fullscreen window. Leave with F, Esc or the buttons. Closing that window with Alt+F4 closes the tab, just like closing any window.
 - Caption mirroring depends on each site's markup. YouTube is the most reliable. The other sites are best effort and may break when a site changes its player. Crunchyroll draws subtitles on a canvas, so they can't be mirrored.
