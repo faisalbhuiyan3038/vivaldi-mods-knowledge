@@ -1277,6 +1277,17 @@
     }
   }
 
+  // Mirror: the captions of a player in a frame, as seen from the top page.
+  class RemoteCaptions {
+    constructor(session, video) { this.s = session; this.video = video; this.on = false; this.core = null; }
+    available() { return false; }
+    initialState() { return false; }
+    set() { this.s.updateCC(); }
+    setOffset() {}
+    refresh() {}
+    teardown() {}
+  }
+
   // —— Player stylesheet (PiP window document, or the fullscreen-window overlay's shadow root) ——
   // Everything hangs off .fp-root: the PiP window's <body>, or a <div> inside the overlay. The root is a size
   // container, so the layout adapts to the window (@container tiers below) — PiP windows can be tiny.
@@ -1291,7 +1302,7 @@
 
     /* video */
     .stage{position:fixed;inset:0;background:#000}
-    .stage video{position:absolute!important;inset:0!important;left:0!important;top:0!important;
+    .stage :is(video,canvas){position:absolute!important;inset:0!important;left:0!important;top:0!important;
       width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
       margin:0!important;padding:0!important;transform:scale(var(--zoom,1))!important;object-fit:var(--fit,contain)!important;
       display:block!important;visibility:visible!important;opacity:1!important;background:#000}
@@ -1655,9 +1666,10 @@
         const v = e.composedPath()[0];
         if (!v || v.tagName !== 'VIDEO') return;
         e.preventDefault();
-        if (!session || session.video !== v) openPip(v);
+        if ((!session || session.video !== v) && (!Mirror.source || Mirror.source.video !== v)) openPip(v);
       } else if (e.detail === 'exit') {
         if (session) { e.preventDefault(); session.close('toggle'); }
+        else if (Mirror.source) { e.preventDefault(); Mirror.close(); }
       } else if (e.detail === 'auto') {
         // Keep our enterpictureinpicture handler; the site's would open native PiP.
         if (S.autoPip) e.preventDefault();
@@ -1670,7 +1682,7 @@
   let opening = false;
 
   class PlayerSession {
-    static async open(video, auto) {
+    static async open(video, auto) { // a <video> of this page, or a RemoteVideo
       // Size the window to the video's shape (no black bars), at the size the user last left a PiP window.
       const sc = window.screen;
       const size = fitSize(videoAspect(video) || 16 / 9, scaleCache || DEFAULT_SCALE,
@@ -1713,6 +1725,7 @@
       this.win = win;
       this.doc = win.document;
       this.video = video;
+      this.remote = video instanceof RemoteVideo;
       this.uiState = null;
       this.auto = auto;
       this.closeReason = null;
@@ -1723,7 +1736,7 @@
       this.loop = null;   // { a, b } while an A-B loop runs
       this.loopA = null;  // A set, waiting for B
       this.cleanup = [];
-      this.captions = new Captions(this, video);
+      this.captions = this.remote ? new RemoteCaptions(this, video) : new Captions(this, video);
       // Aspect fitting: resizes we make ourselves must not be "corrected" again.
       this.placing = false;
       this.fitting = false;
@@ -1745,7 +1758,35 @@
       const { win, doc, video } = this;
       const wasPlaying = !video.paused;
 
-      // Leave a placeholder where the video was, so we can put it back exactly.
+      if (!this.remote) this.leavePlaceholder();
+      this.buildUi();
+      if (this.remote) {
+        this.stage.appendChild(video.attach(doc));
+      } else {
+        // Move the real video element into the player. The browser's own video controls (controls attribute)
+        // would show through ours on hover, so they're off while the video is in the player.
+        this.hadControls = video.hasAttribute('controls');
+        if (this.hadControls) video.removeAttribute('controls');
+        patchPageContains();
+        video.setAttribute('data-fpip-moved', '');
+        this.stage.appendChild(video);
+        if (wasPlaying && video.paused) video.play().catch(() => {});
+      }
+
+      this.bindEvents();
+      this.updateAll();
+      this.captions.set(this.captions.initialState());
+      this.showUi();
+      if (this.mode === 'pip') {
+        this.lastContent = { w: win.innerWidth, h: win.innerHeight };
+        LOG(this.remote ? 'Mirror opened' : 'Document PiP opened', this.auto ? '(auto)' : '');
+        this.trackPlacement();
+      }
+    }
+
+    // Left where the video was, so we can put it back exactly.
+    leavePlaceholder() {
+      const { video } = this;
       const r = video.getBoundingClientRect();
       const cs = getComputedStyle(video);
       const ph = this.placeholder = document.createElement('div');
@@ -1760,11 +1801,15 @@
       this.parent = video.parentNode;
       this.next = video.nextSibling;
       if (this.parent) this.parent.insertBefore(ph, video);
+    }
 
-      // Build the player UI: in the PiP document, or in a full-viewport overlay (shadow DOM) in the page.
+    // The player UI: in the PiP document, or in a full-viewport overlay (shadow DOM). A mirror always uses the
+    // overlay: this page can read its PiP window, but must not get at another site's picture.
+    buildUi() {
+      const { doc } = this;
       const style = doc.createElement('style');
-      if (this.mode === 'pip') {
-        doc.title = document.title || location.hostname;
+      if (this.mode === 'pip') doc.title = document.title || location.hostname;
+      if (this.mode === 'pip' && !this.remote) {
         style.textContent = PIP_CSS;
         doc.head.appendChild(style);
         this.root = doc.body;
@@ -1831,7 +1876,7 @@
       // over [time | back · play · forward | volume, speed, loop, snapshot, captions, fullscreen].
       this.btnBack = btn('replay', `Back ${S.seekInterval}s`, '←', 'skip', () => this.seek(-S.seekInterval));
       this.btnFwd = btn('replay', `Forward ${S.seekInterval}s`, '→', 'skip fwd', () => this.seek(S.seekInterval));
-      if (this.mode === 'frame') this.btnFs.hidden = true; // Chromium has no fullscreen for a PiP window
+      if (this.mode === 'frame' || this.remote) this.btnFs.hidden = true; // Chromium has no fullscreen for a PiP window
       const ui = h(doc, 'div', { class: 'ui' },
         h(doc, 'div', { class: 'shade-top' }),
         h(doc, 'div', { class: 'shade-bottom' }),
@@ -1856,25 +1901,6 @@
       this.root.append(this.stage, this.spinner, this.capEl, this.flashEl, this.rippleL, this.rippleR,
         ui, this.speedPanel, this.settingsPanel, this.mini, this.osdEl, this.tipEl);
       this.applyLook();
-
-      // Move the real video element into the player. The browser's own video controls (controls attribute)
-      // would show through ours on hover, so they're off while the video is in the player.
-      this.hadControls = video.hasAttribute('controls');
-      if (this.hadControls) video.removeAttribute('controls');
-      patchPageContains();
-      video.setAttribute('data-fpip-moved', '');
-      this.stage.appendChild(video);
-      if (wasPlaying && video.paused) video.play().catch(() => {});
-
-      this.bindEvents();
-      this.updateAll();
-      this.captions.set(this.captions.initialState());
-      this.showUi();
-      if (this.mode === 'pip') {
-        this.lastContent = { w: win.innerWidth, h: win.innerHeight };
-        LOG('Document PiP opened', this.auto ? '(auto)' : '');
-        this.trackPlacement();
-      }
     }
 
     // Placement memory (UI helper): move this PiP window to where the user last left one, and keep track of the
@@ -2039,7 +2065,7 @@
       // In the page overlay, catch keys before the site's own player shortcuts do.
       this.on(isPip ? doc : win, 'keydown', (e) => this.onKey(e), !isPip);
       // Wheel: seek over the seek bar or with Shift, volume anywhere else (if enabled). Panels scroll normally.
-      this.on(isPip ? doc : this.root, 'wheel', (e) => {
+      this.on(isPip && !this.remote ? doc : this.root, 'wheel', (e) => {
         const path = e.composedPath();
         if (path.includes(this.settingsPanel) || path.includes(this.speedPanel)) return;
         const up = (e.deltaY || e.deltaX) < 0;
@@ -2055,11 +2081,12 @@
     }
 
     onKey(e) {
+      if (this.remote && !e.isTrusted) return; // keys made up by the page around the player
       const v = this.video;
       const consume = () => { e.preventDefault(); e.stopPropagation(); };
       if (e.key === 'Escape' && this.panelOpen()) { consume(); this.closePanels(); return; }
       // Keys typed into a panel control (sliders, selects) stay there.
-      const t = e.composedPath()[0];
+      const t = this.host ? this.scope.activeElement : e.composedPath()[0]; // the path ends at our closed shadow root
       if (t && t.closest && t.closest('.panel') && /^(INPUT|SELECT)$/.test(t.tagName)) return;
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.startsWith('Arrow')) {
         consume();
@@ -2252,7 +2279,7 @@
       c.height = v.videoHeight;
       let blob = null;
       try {
-        c.getContext('2d').drawImage(v, 0, 0);
+        c.getContext('2d').drawImage(this.remote ? v.view : v, 0, 0, c.width, c.height);
         blob = await new Promise((res, rej) => { try { c.toBlob(res, 'image/png'); } catch (e) { rej(e); } });
       } catch (e) { LOG('snapshot:', e && e.message); }
       if (!blob) { this.toast('Snapshot unavailable for this video', { icon: 'camera' }); return; }
@@ -2478,7 +2505,7 @@
     async toggleFullscreen() {
       const { doc, win } = this;
       if (this.mode === 'window') return this.close('pip');
-      if (this.mode === 'frame') return;
+      if (this.mode === 'frame' || this.remote) return;
       if (doc.fullscreenElement) {
         await doc.exitFullscreen().catch(() => {});
         return this.updateFs();
@@ -2903,16 +2930,20 @@
       this.cleanup = [];
 
       if (this.hadControls) v.setAttribute('controls', '');
-      if (this.placeholder.isConnected) {
+      if (this.remote) {
+        // The player never left its page: only tell it (below) to stop sending.
+      } else if (this.placeholder.isConnected) {
         this.placeholder.replaceWith(v);
       } else if (this.parent && this.parent.isConnected) {
         this.parent.insertBefore(v, this.next && this.next.parentNode === this.parent ? this.next : null);
       } else {
         try { v.pause(); } catch (_) { /* ignore */ }
       }
-      this.placeholder.remove();
-      v.removeAttribute('data-fpip-moved');
-      if (this.host) {
+      if (this.placeholder) this.placeholder.remove();
+      if (!this.remote) v.removeAttribute('data-fpip-moved');
+      if (this.host && this.remote) {
+        v.stop();
+      } else if (this.host) {
         this.host.remove();
         const de = document.documentElement.style;
         if (this.prevOverflow) de.setProperty('overflow', this.prevOverflow, this.prevOverflowPrio);
@@ -2934,6 +2965,289 @@
       LOG(this.mode === 'pip' ? 'Document PiP closed' : 'Fullscreen window closed', reason || '(window)');
     }
   }
+
+  // —— Live mirror of a player in a frame from another site ——
+  // Opt-in (embedMode 'mirror'). The player stays where it is. The frame's copy of this script reads its video's
+  // pictures and transfers them (ImageBitmaps: nothing is encoded) to the top page's copy, which shows them in the
+  // enhanced window and sends the controls back. Both go over a MessagePort only the two copies have: a page that
+  // embeds a player may not read its picture. To prove to the frame that the port comes from us, the top page's copy
+  // returns a one-time code that travels through the UI helper, out of reach of any page.
+  const PICTURE_MAX = 1920;
+  const num = (v, def) => (typeof v === 'number' && !Number.isNaN(v) ? v : def);
+
+  // Top page: stands in for the frame's <video> in PlayerSession.
+  class RemoteVideo extends EventTarget {
+    constructor(port, state) {
+      super();
+      this.port = port;
+      this.sent = 0; // commands sent; states from before the last one are out of date
+      this.s = {};
+      this.merge(state);
+      this.stopped = false;
+      port.onmessage = (e) => this.receive(e.data);
+      port.addEventListener('close', () => this.lost());
+      this.aliveTimer = setTimeout(() => this.lost(), 4000); // the frame gave up waiting for us
+    }
+
+    // Everything here comes from another site: take only what a video can report.
+    merge(s) {
+      if (!s || typeof s !== 'object') return;
+      const ranges = (r) => (Array.isArray(r) ? r.filter((x) => Array.isArray(x) && Number.isFinite(x[0]) && Number.isFinite(x[1])) : []);
+      this.s = {
+        t: num(s.t, 0), d: num(s.d, NaN), paused: s.paused !== false, ended: s.ended === true, muted: s.muted === true,
+        vol: clamp(num(s.vol, 1), 0, 1), rate: clamp(num(s.rate, 1), 0.0625, 16), w: num(s.w, 0), h: num(s.h, 0),
+        ready: num(s.ready, 0), buffered: ranges(s.buffered), seekable: ranges(s.seekable)
+      };
+      this.at = performance.now();
+    }
+
+    receive(m) {
+      if (!m || typeof m !== 'object') return;
+      clearTimeout(this.aliveTimer);
+      if (m.b instanceof ImageBitmap) {
+        this.port.postMessage({ ack: 1 });
+        if (this.stopped || !this.ctx) { m.b.close(); return; }
+        if (this.view.width !== m.b.width || this.view.height !== m.b.height) { this.view.width = m.b.width; this.view.height = m.b.height; }
+        this.ctx.transferFromImageBitmap(m.b);
+      } else if (typeof m.ev === 'string' && !this.stopped) {
+        if (m.n === this.sent) this.merge(m.s);
+        const all = m.ev === 'sync' ? ['timeupdate', 'play', 'volumechange', 'ratechange'] : [m.ev];
+        all.forEach((t) => this.dispatchEvent(new Event(t)));
+      } else if (m.gone) {
+        this.lost();
+      } else if (m.close && !this.stopped) {
+        this.dispatchEvent(new Event('fpip-toggle'));
+      }
+    }
+
+    lost() { if (!this.stopped) this.dispatchEvent(new Event('fpip-lost')); }
+
+    attach(doc) {
+      this.view = doc.createElement('canvas');
+      this.ctx = this.view.getContext('bitmaprenderer', { alpha: false });
+      return this.view;
+    }
+
+    // Stop the pictures now. The port stays a moment longer: closing the window can still pause the player.
+    stop() {
+      if (this.stopped) return;
+      this.stopped = true;
+      clearTimeout(this.aliveTimer);
+      this.port.postMessage({ do: 'stop' });
+      setTimeout(() => this.port.close(), 1000);
+    }
+
+    send(msg) { this.port.postMessage({ ...msg, n: ++this.sent }); }
+    set(key, field, value) {
+      this.s.t = this.currentTime; // before the speed or the time changes
+      this.at = performance.now();
+      this.s[field] = value;
+      this.send({ set: { [key]: value } });
+    }
+
+    get currentTime() {
+      const s = this.s;
+      const t = s.paused || s.ended || s.ready < 3 ? s.t : s.t + ((performance.now() - this.at) / 1000) * s.rate;
+      return Number.isFinite(s.d) ? Math.min(t, s.d) : t;
+    }
+    set currentTime(v) { this.set('currentTime', 't', v); this.s.ended = false; }
+    get volume() { return this.s.vol; }
+    set volume(v) { this.set('volume', 'vol', v); }
+    get muted() { return this.s.muted; }
+    set muted(v) { this.set('muted', 'muted', v); }
+    get playbackRate() { return this.s.rate; }
+    set playbackRate(v) { this.set('playbackRate', 'rate', v); }
+    get duration() { return this.s.d; }
+    get paused() { return this.s.paused; }
+    get ended() { return this.s.ended; }
+    get videoWidth() { return this.s.w; }
+    get videoHeight() { return this.s.h; }
+    get readyState() { return this.s.ready; }
+    get buffered() { return RemoteVideo.ranges(this.s.buffered); }
+    get seekable() { return RemoteVideo.ranges(this.s.seekable); }
+    static ranges(r) { return { length: r.length, start: (i) => r[i][0], end: (i) => r[i][1] }; }
+    getAttribute() { return null; }
+    play() { this.set('play', 'paused', false); return Promise.resolve(); }
+    pause() { this.set('play', 'paused', true); }
+  }
+
+  // Frame: reads the video's pictures and answers the top page's player.
+  class MirrorSource {
+    constructor(video, port, track) {
+      this.video = video;
+      this.port = port;
+      this.inFlight = 0;
+      this.n = 0;
+      this.canvas = null;
+      this.reader = null;
+      port.onmessage = (e) => this.receive(e.data);
+      port.addEventListener('close', () => this.stop());
+      this.listeners = ['play', 'pause', 'ended', 'timeupdate', 'durationchange', 'loadedmetadata', 'seeked', 'progress', 'volumechange',
+        'ratechange', 'resize', 'waiting', 'playing', 'canplay', 'emptied', 'loadeddata', 'encrypted'];
+      this.onEvent = (e) => this.event(e.type);
+      this.listeners.forEach((t) => video.addEventListener(t, this.onEvent));
+      // Removed or navigating: nothing else tells the top page (a port's "close" event doesn't come then).
+      this.onLeave = () => { this.port.postMessage({ gone: 1 }); this.stop(); };
+      window.addEventListener('pagehide', this.onLeave);
+      this.pump(track);
+      this.still();
+      this.report('sync');
+    }
+
+    report(ev) { this.port.postMessage({ ev, n: this.n, s: Mirror.state(this.video) }); }
+
+    event(type) {
+      if (type === 'encrypted') { this.stop(); return; } // protected from here on
+      // A new source brings a new track (an ad, then the film). It may be one we can't read.
+      if (type === 'loadeddata') {
+        const track = Mirror.grab(this.video);
+        if (!track) { this.stop(); return; }
+        this.pump(track);
+      }
+      if ((type === 'seeked' || type === 'loadeddata') && this.video.paused) this.still();
+      if (type !== 'loadeddata') this.report(type);
+    }
+
+    async pump(track) {
+      this.endTrack();
+      this.track = track;
+      const reader = this.reader = new MediaStreamTrackProcessor({ track, maxBufferSize: 1 }).readable.getReader();
+      for (;;) {
+        let r;
+        try { r = await reader.read(); } catch (_) { return; }
+        if (r.done) return;
+        // At most two pictures on their way: a slow PC gets fewer of them, not older ones.
+        if (reader === this.reader && this.inFlight < 2) this.picture(r.value, r.value.displayWidth, r.value.displayHeight);
+        r.value.close();
+      }
+    }
+
+    // While the video is paused no new pictures come by themselves.
+    still() {
+      const v = this.video;
+      if (v.readyState >= 2 && v.videoWidth) this.picture(v, v.videoWidth, v.videoHeight);
+    }
+
+    picture(img, w, h) {
+      const k = Math.min(1, PICTURE_MAX / w);
+      w = Math.round(w * k); h = Math.round(h * k);
+      if (!this.canvas || this.canvas.width !== w || this.canvas.height !== h) {
+        this.canvas = new OffscreenCanvas(w, h);
+        this.ctx = this.canvas.getContext('2d', { alpha: false });
+      }
+      this.ctx.drawImage(img, 0, 0, w, h);
+      const b = this.canvas.transferToImageBitmap();
+      this.inFlight++;
+      this.port.postMessage({ b }, [b]);
+    }
+
+    receive(m) {
+      if (!m || typeof m !== 'object') return;
+      if (m.ack) { this.inFlight--; return; }
+      if (m.do === 'stop') { this.stop(false); return; }
+      if (!m.set) return;
+      const v = this.video;
+      this.n = m.n;
+      const [[key, value]] = Object.entries(m.set);
+      if (key === 'play') {
+        if (value) v.pause();
+        else v.play().catch(() => {}).then(() => { if (Mirror.source === this) this.report('sync'); });
+      } else if (['currentTime', 'volume', 'muted', 'playbackRate'].includes(key)) {
+        v[key] = value;
+      }
+      if (Mirror.source === this) this.report('sync');
+    }
+
+    endTrack() {
+      if (this.reader) this.reader.cancel().catch(() => {});
+      if (this.track) this.track.stop();
+      this.reader = this.track = null;
+    }
+
+    // `hangUp` false: the top page may still have a last word (pause).
+    stop(hangUp = true) {
+      this.endTrack();
+      this.listeners.forEach((t) => this.video.removeEventListener(t, this.onEvent));
+      window.removeEventListener('pagehide', this.onLeave);
+      if (Mirror.source === this) Mirror.source = null;
+      if (hangUp) this.port.close();
+    }
+  }
+
+  const Mirror = {
+    // Frame
+    pending: null, // { code, video, track, done }
+    source: null,  // the running MirrorSource
+    get active() { return !!(this.pending || this.source); },
+
+    state(v) {
+      const ranges = (r) => Array.from({ length: r.length }, (_, i) => [r.start(i), r.end(i)]);
+      return { t: v.currentTime, d: v.duration, paused: v.paused, ended: v.ended, muted: v.muted, vol: v.volume, rate: v.playbackRate,
+        w: v.videoWidth, h: v.videoHeight, ready: v.readyState, buffered: ranges(v.buffered), seekable: ranges(v.seekable) };
+    },
+
+    // The video's picture as a track, or null: DRM, or a file from a site that doesn't let this one read it.
+    grab(v) {
+      if (v.mediaKeys || typeof MediaStreamTrackProcessor === 'undefined') return null;
+      try {
+        const stream = v.captureStream();
+        stream.getAudioTracks().forEach((t) => t.stop()); // the sound stays in the tab
+        return stream.getVideoTracks()[0] || null;
+      } catch (e) { LOG('Mirror: can\'t read this video:', e && e.message); return null; }
+    },
+
+    // Ask the top page's copy for a mirror. False: use native PiP instead.
+    async request(video, auto) {
+      const track = this.grab(video);
+      if (!track) return false;
+      const code = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+      const r = await Helper.ask({ fpip: 'mirrorOffer', code }, 1000);
+      const ok = !!(r && r.ok) && await new Promise((resolve) => {
+        this.pending = { code, video, track, done: resolve };
+        Frame.waiting = resolve;
+        Frame.post({ type: 'open', mode: 'mirror', auto, state: this.state(video) });
+        setTimeout(() => resolve(false), 2500);
+      });
+      this.pending = null;
+      if (!ok) track.stop();
+      return ok;
+    },
+
+    // The top page's answer. The code shows that it comes from our script there and not from the page.
+    accept(msg, port) {
+      const p = this.pending;
+      if (!p || !port || msg.code !== p.code) return;
+      this.pending = null;
+      this.source = new MirrorSource(p.video, port, p.track);
+      p.done(true);
+    },
+
+    // Closed from the player's page (button, shortcut).
+    close() { if (this.source) this.source.port.postMessage({ close: 1 }); },
+
+    // Top page
+    async open(msg, e) {
+      const refuse = () => Frame.post({ type: 'opened', ok: false }, e.source);
+      // The helper only hands out the code of the very site that asks, so no other frame can pass for the player.
+      const r = await Helper.ask({ fpip: 'mirrorTake', origin: e.origin }, 1000);
+      if (!r || !r.ok || opening) { refuse(); return; }
+      opening = true;
+      if (session) session.close('replace');
+      const ch = new MessageChannel();
+      const video = new RemoteVideo(ch.port1, msg.state);
+      try {
+        const s = await PlayerSession.open(video, !!msg.auto);
+        video.addEventListener('fpip-lost', () => s.close('navigate'));
+        video.addEventListener('fpip-toggle', () => s.close('toggle'));
+      } catch (err) {
+        LOG('Mirror: could not open the PiP window:', err && err.message);
+        video.stop();
+        refuse();
+        return;
+      } finally { opening = false; }
+      e.source.postMessage({ [FRAME_MSG]: { type: 'mirror', code: r.code } }, e.origin, [ch.port2]);
+    }
+  };
 
   // —— Opening PiP (document PiP first, native video PiP as fallback) ——
   async function openNativePip(video) {
@@ -2958,6 +3272,11 @@
         if (session.video === video) { session.close('toggle'); return true; }
         session.close('replace');
       }
+      if (Mirror.source) {
+        const same = Mirror.source.video === video;
+        Mirror.close();
+        if (same) return true;
+      }
       if (document.pictureInPictureElement === video) {
         await document.exitPictureInPicture().catch(() => {});
         return true;
@@ -2967,6 +3286,8 @@
       // page to move the whole player frame into the enhanced window (see Frame).
       if (IN_FRAME && S.preferDocumentPip && embedReloads()) {
         if (await Frame.request(video, auto)) return true;
+      } else if (IN_FRAME && S.preferDocumentPip && S.embedMode === 'mirror') {
+        if (await Mirror.request(video, auto)) return true;
       } else if (!IN_FRAME && S.preferDocumentPip && 'documentPictureInPicture' in window) {
         try {
           await PlayerSession.open(video, auto);
@@ -3196,6 +3517,7 @@
         try { fromTop = fromTop || e.source === window.top.opener; } catch (_) { /* ignore */ }
         if (!fromTop) return;
         if (msg.type === 'opened' && this.waiting) { const w = this.waiting; this.waiting = null; w(!!msg.ok); }
+        else if (msg.type === 'mirror') Mirror.accept(msg, e.ports[0]);
         else if (msg.type === 'resume' && msg.state) this.resume(msg);
         else if (msg.type === 'toggle' && e.source === window.parent) togglePipForPage();
         return;
@@ -3212,6 +3534,7 @@
           this.post({ type: 'opened', ok: false }, e.source);
           return;
         }
+        if (msg.mode === 'mirror') { Mirror.open(msg, e); return; }
         this.open(iframe, msg, e.source);
       } else if (msg.type === 'hello') {
         const p = this.pending;
@@ -3242,6 +3565,7 @@
 
   function togglePipForPage() {
     if (session) { session.close('toggle'); return; }
+    if (Mirror.source) { Mirror.close(); return; }
     if (document.pictureInPictureElement) { document.exitPictureInPicture().catch(() => {}); return; }
     const v = findBestVideo();
     if (v) { openPip(v); return; }
@@ -3285,7 +3609,7 @@
 
     onEnter() {
       LOG('Auto-PiP: browser asked (enterpictureinpicture)');
-      if (!S.autoPip || this.suppressed() || isBlacklisted() || session || document.pictureInPictureElement) return;
+      if (!S.autoPip || this.suppressed() || isBlacklisted() || session || Mirror.active || document.pictureInPictureElement) return;
       const v = findAutoVideo();
       if (v) openPip(v, { auto: true });
     },
@@ -3320,7 +3644,7 @@
         // Fallback for when the mediaSession route is not available. Usually needs a recent user gesture.
         const delay = Math.max(S.autoDelay, this.registered ? 400 : 0);
         setTimeout(async () => {
-          if (document.hidden && !session && !opening && !this.suppressed() && !document.pictureInPictureElement && !v.paused) {
+          if (document.hidden && !session && !Mirror.active && !opening && !this.suppressed() && !document.pictureInPictureElement && !v.paused) {
             LOG('Auto-PiP: browser did not ask; trying visibilitychange fallback');
             const ok = await openPip(v, { auto: true });
             if (!ok) this.nudge();

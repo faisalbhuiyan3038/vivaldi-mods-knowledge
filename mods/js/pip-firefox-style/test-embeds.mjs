@@ -1,0 +1,334 @@
+// Live test for players embedded from another site. It runs the two mod files in a COPY of Vivaldi, in the hidden sandbox
+// (tools/harness/AGENTS.md), and wipes the sandbox profile first. It refuses to touch the installed Vivaldi.
+//   robocopy "%LOCALAPPDATA%\Vivaldi\Application" <copy>\Application /E
+//   ffmpeg -f lavfi -i testsrc2=s=1920x1080:r=24:d=40 -f lavfi -i "sine=f=300:d=40,volume=0.001" -c:v libx264 -pix_fmt yuv420p -g 24 -c:a aac -movflags +faststart <clips>\wide.mp4
+//   the same with s=640x480 for <clips>\narrow.mp4
+//   VIVALDI_EXE=<copy>\Application\vivaldi.exe node mods/js/pip-firefox-style/test-embeds.mjs <clips> [parts, e.g. 1,3]
+import http from 'node:http';
+import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { check, finish } from '../vivid-menu/test-helpers.mjs';
+import { attach, evaluate, input, launch, list, stop } from '../../../tools/harness/vh.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const clips = process.argv[2];
+const only = process.argv[3]?.split(',');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const until = async (fn, ms = 6000) => { for (const end = Date.now() + ms; ;) { const v = await fn(); if (v || Date.now() > end) return v; await sleep(100); } };
+
+// ---------- the copied Vivaldi ----------
+const exe = resolve(process.env.VIVALDI_EXE || '');
+const real = resolve(process.env.LOCALAPPDATA || '', 'Vivaldi').toLowerCase();
+if (!process.env.VIVALDI_EXE || !existsSync(exe) || exe.toLowerCase().startsWith(real) || /program files/i.test(exe)) throw new Error('set VIVALDI_EXE to a copy of Vivaldi, never the installed one');
+if (!clips || !existsSync(join(clips, 'wide.mp4'))) throw new Error('usage: test-embeds.mjs <folder with wide.mp4 and narrow.mp4> [parts]');
+await stop();
+{
+  const version = readdirSync(dirname(exe)).filter(n => /^\d+(\.\d+){3}$/.test(n)).pop();
+  const ui = join(dirname(exe), version, 'resources', 'vivaldi');
+  const original = f => existsSync(join(ui, f + '.vmp-orig')) ? join(ui, f + '.vmp-orig') : join(ui, f); // the copy may already be patched
+  copyFileSync(join(here, 'picture-in-picture.js'), join(ui, 'components/picture-in-picture/picture-in-picture.js'));
+  copyFileSync(join(here, 'pip-window-helper.js'), join(ui, 'pip-window-helper.js'));
+  if (existsSync(join(ui, 'bundle.js.vmp-orig'))) copyFileSync(original('bundle.js'), join(ui, 'bundle.js'));
+  const tag = '<script src="pip-window-helper.js"></script>';
+  writeFileSync(join(ui, 'window.html'), readFileSync(original('window.html'), 'utf8').replace(tag, '').replace('</body>', tag + '</body>'));
+}
+
+// ---------- pages ----------
+const P = 8765, HOST = `http://localhost:${P}`, PLAYER = `http://127.0.0.1:${P}`; // two different sites
+const files = { '/wide.mp4': readFileSync(join(clips, 'wide.mp4')), '/narrow.mp4': readFileSync(join(clips, 'narrow.mp4')) };
+const server = http.createServer((q, r) => {
+  const u = new URL(q.url, 'http://' + q.headers.host), clip = files[u.pathname];
+  if (clip) {
+    const m = /bytes=(\d+)-(\d*)/.exec(q.headers.range || ''), a = m ? +m[1] : 0, b = m?.[2] ? +m[2] : clip.length - 1;
+    r.writeHead(m ? 206 : 200, { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'content-length': b - a + 1, ...(m ? { 'content-range': `bytes ${a}-${b}/${clip.length}` } : {}) });
+    return r.end(clip.subarray(a, b + 1));
+  }
+  r.setHeader('content-type', 'text/html');
+  if (u.pathname === '/embed') return r.end(`<!doctype html><title>player</title><script>window.born = performance.timeOrigin</script><body style="margin:0;background:#000">
+    <video src="${u.searchParams.get('src') || '/wide.mp4'}" style="width:100%;height:100vh;display:block" loop onclick="this.paused ? this.play() : this.pause()"></video>`);
+  if (u.pathname === '/') return r.end(`<!doctype html><title>Host page</title><body style="margin:20px;height:2000px"><p>before</p>
+    <iframe id=f src="${PLAYER}/embed${u.search}" style="width:800px;height:450px;border:0" allow="autoplay; picture-in-picture"></iframe><p>after</p>`);
+  r.end('<title>other</title>other');
+}).listen(P);
+
+// ---------- driving it ----------
+// HOST and PLAYER mean the two pages, not other tabs of those sites.
+const find = async target => {
+  const t = (await list()).find(x => target === HOST ? /^http:\/\/localhost:\d+\/(\?|$)/.test(x.url) : x.url.startsWith(target));
+  if (!t) throw new Error(`no target ${target}`);
+  return t;
+};
+// A target that goes away in the middle of a call (a reloading player) never answers.
+const within = (p, ms, what) => Promise.race([p, new Promise((_, bad) => setTimeout(() => bad(new Error(`no answer: ${what}`)), ms).unref())]);
+// Run fn in a CDP target: in the page's own world, or in the mod's (world: 'mod').
+const run = (target, fn, args, world, ms = 6000) => within(runIn(target, fn, args, world), ms, String(fn).slice(0, 90));
+async function runIn(target, fn, args = [], world = 'main') {
+  const t = await find(target);
+  const c = await attach(t);
+  try {
+    const seen = [];
+    c.on('Runtime.executionContextCreated', e => seen.push(e.context));
+    await c.send('Runtime.enable');
+    const expression = `(${fn})(...${JSON.stringify(args)})`;
+    let contextId;
+    if (world === 'mod') {
+      for (const x of seen.filter(x => !x.auxData?.isDefault)) {
+        const r = await c.send('Runtime.evaluate', { expression: '!!window.__vivaldiFirefoxPip', contextId: x.id }).catch(() => null);
+        if (r?.result.value) contextId = x.id;
+      }
+      if (!contextId) throw new Error('the PiP mod is not running in ' + t.url);
+    }
+    const r = await c.send('Runtime.evaluate', { expression, contextId, awaitPromise: true, returnByValue: true, userGesture: false });
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+    return r.result.value;
+  } finally { c.close(); }
+}
+const inFrame = (fn, ...a) => run(PLAYER, fn, a), inTop = (fn, ...a) => run(HOST, fn, a);
+const modInFrame = (fn, ...a) => run(PLAYER, fn, a, 'mod'), modInTop = (fn, ...a) => run(HOST, fn, a, 'mod');
+
+// Run fn(element) on the first element with this tag inside the mod's closed shadow roots.
+async function inShadow(target, test, fn, ...args) {
+  const c = await attach(await find(target));
+  try {
+    const { root } = await c.send('DOM.getDocument', { depth: -1, pierce: true });
+    const all = [];
+    const walk = (n, inside) => { if (inside && n.nodeType === 1) all.push(n); for (const k of n.children || []) walk(k, inside); for (const s of n.shadowRoots || []) if (s.shadowRootType === 'closed') walk(s, true); };
+    walk(root, false);
+    const node = all.find(test);
+    if (!node) return undefined;
+    const { object } = await c.send('DOM.resolveNode', { nodeId: node.nodeId });
+    const r = await c.send('Runtime.callFunctionOn', { objectId: object.objectId, functionDeclaration: `function(...a){return (${fn})(this,...a)}`, arguments: args.map(value => ({ value })), returnByValue: true, awaitPromise: true });
+    return r.result.value;
+  } finally { c.close(); }
+}
+
+const ui = (fn, ...a) => evaluate(`(${fn})(...${JSON.stringify(a)})`);
+const activeTab = () => ui(async () => (await chrome.tabs.query({ active: true })).find(t => /^http|^about/.test(t.url || t.pendingUrl))?.id);
+let tab = 0;
+// Open the host page with the player in it, and wait until the video can play.
+async function open(query = '', mode = '') {
+  if (tab) await ui(id => chrome.tabs.remove(id).catch(() => {}), tab);
+  tab = await ui(async url => (await chrome.tabs.create({ url, active: true })).id, `${HOST}/${query}`);
+  await until(() => inFrame(() => document.querySelector('video')?.readyState >= 2).catch(() => false), 10000);
+  await until(() => modInFrame(() => true).catch(() => false));
+  if (mode && await modInFrame(m => { const k = 'vivaldi.fpip.settings', s = JSON.stringify({ embedMode: m }), had = localStorage.getItem(k); localStorage.setItem(k, s); return had !== s; }, mode)) await open(query);
+}
+// Page coordinates inside the player -> window coordinates.
+async function at(x, y) {
+  const w = await ui(id => { const r = document.querySelector(`webview[tab_id="${id}"]`).getBoundingClientRect(); return { x: r.left, y: r.top }; }, tab);
+  const f = await inTop(() => { const r = document.querySelector('#f').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width }; });
+  return { x: w.x + f.x + (x < 0 ? f.w + x : x), y: w.y + f.y + y };
+}
+// Click the mod's button in the player (top right of the video).
+async function clickButton(button = 'left') {
+  const p = await at(-31, 31);
+  await input({ action: 'move', x: p.x - 60, y: p.y + 60 });
+  await sleep(200);
+  await input({ action: 'move', ...p });
+  await sleep(150);
+  await input({ action: 'click', ...p, button });
+}
+const setSettings = async raw => { await modInFrame(s => localStorage.setItem('vivaldi.fpip.settings', JSON.stringify(s)), raw); };
+const pipWindow = () => ui(async () => (await chrome.windows.getAll()).find(w => w.alwaysOnTop) || null);
+
+const shut = () => modInTop(() => documentPictureInPicture.window?.close()).catch(() => {});
+const videoState = () => inFrame(() => { const v = document.querySelector('video'); return { t: v.currentTime, paused: v.paused, volume: v.volume, muted: v.muted, rate: v.playbackRate, born: window.born }; });
+const play = async () => { await input({ action: 'click', ...await at(300, 250) }); await until(async () => !(await videoState()).paused); };
+// Real keys and clicks in the PiP window.
+async function inPip(events) {
+  const c = await attach((await list()).find(t => t.type === 'page' && t.url === 'about:blank'));
+  try { for (const [method, params] of events) await within(c.send(method, params), 5000, method); } finally { c.close(); }
+}
+const VK = { ' ': 32, ArrowRight: 39, ArrowLeft: 37, ArrowDown: 40 };
+const key = async (k, code = k) => { const e = { key: k, code, windowsVirtualKeyCode: VK[k] || k.toUpperCase().charCodeAt(0), ...(k.length === 1 ? { text: k } : {}) };
+  await inPip([['Input.dispatchKeyEvent', { type: k.length === 1 ? 'keyDown' : 'rawKeyDown', ...e }], ['Input.dispatchKeyEvent', { type: 'keyUp', ...e, text: undefined }]]); await sleep(400); };
+const pipButton = async label => { // found in the closed shadow root, clicked with the mouse
+  const p = await inShadow('about:blank', n => n.nodeName === 'BUTTON' && n.attributes.some((a, i) => a === 'aria-label' && n.attributes[i + 1] === label), b => { const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  if (!p) throw new Error('no button ' + label);
+  await inPip([['Input.dispatchMouseEvent', { type: 'mouseMoved', ...p }], ...['mousePressed', 'mouseReleased'].map(type => ['Input.dispatchMouseEvent', { type, ...p, button: 'left', clickCount: 1 }])]);
+};
+const pipLabel = label => inShadow('about:blank', n => n.nodeName === 'BUTTON' && n.attributes.some((a, i) => a === 'aria-label' && n.attributes[i + 1] === label), () => true);
+// A coarse fingerprint of the picture on show.
+const picture = () => inShadow('about:blank', n => n.nodeName === 'CANVAS', c => { const o = new OffscreenCanvas(16, 9), x = o.getContext('2d'); x.drawImage(c, 0, 0, 16, 9); return [...x.getImageData(0, 0, 16, 9).data].filter((_, i) => i % 4 !== 3); });
+// Count the pictures shown in the PiP window (from the mod's world, which is where they are drawn).
+const countPictures = () => modInTop(() => {
+  const w = documentPictureInPicture.window, proto = w.ImageBitmapRenderingContext.prototype, show = proto.transferFromImageBitmap;
+  window.__shown = 0;
+  proto.transferFromImageBitmap = function (b) { window.__shown++; window.__size = [b.width, b.height]; return show.call(this, b); };
+});
+const pictures = () => modInTop(() => window.__shown);
+const pictureRate = async (ms = 3000) => { const a = await pictures(), t = Date.now(); await sleep(ms); return ((await pictures()) - a) / (Date.now() - t) * 1000; };
+const openMirror = async (query = '', { playing = true } = {}) => {
+  await open(query, 'mirror');
+  if (playing) await play();
+  await clickButton();
+  const w = await until(pipWindow);
+  if (w) await countPictures();
+  return w;
+};
+
+const started = Date.now();
+const part = async (name, fn) => {
+  if (only && !only.includes(name.split(' ')[0])) return;
+  console.log('\n' + name);
+  try { await fn(); } catch (e) { check(name, false, e.stack?.slice(0, 500)); }
+  console.log(`(${((Date.now() - started) / 1000).toFixed(0)} s)`);
+};
+
+await launch({ fresh: true });
+try {
+  await part('1 settings', async () => {
+    const isSelect = n => n.nodeName === 'SELECT';
+    const modeAfter = async raw => {
+      if (!tab) await open();
+      await setSettings(raw);
+      await open();
+      await clickButton('right');
+      return until(() => inShadow(PLAYER, isSelect, s => s.value), 2000);
+    };
+    check('old "reload" setting carries over', await modeAfter({ iframeReload: true }) === 'reload');
+    check('old "own player" setting carries over', await modeAfter({ iframeReload: true, iframeNativePlayer: true }) === 'reload-own');
+    check('an unknown value means native', await modeAfter({ embedMode: 'x' }) === 'native');
+    check('no old setting means native', await modeAfter({}) === 'native');
+    const options = await inShadow(PLAYER, isSelect, s => [...s.options].map(o => o.value));
+    check('the dialog offers the five choices', JSON.stringify(options) === '["native","mirror","window","reload","reload-own"]', options);
+    await inShadow(PLAYER, isSelect, s => { s.value = 'mirror'; s.closest('.dialog').querySelector('.save').click(); });
+    await sleep(300);
+    const saved = await modInFrame(() => JSON.parse(localStorage.getItem('vivaldi.fpip.settings')));
+    check('saving keeps the choice', saved.embedMode === 'mirror' && !('iframeReload' in saved), saved);
+
+    await open('', 'reload');
+    await clickButton();
+    check('"reload" still opens the enhanced window', !!(await until(pipWindow)));
+    check('and shows the player with our controls', await until(() => inFrame(() => !!document.querySelector('#vivaldi-fpip-fullwindow')).catch(() => false), 10000));
+  });
+
+  await part('2 mirror', async () => {
+    const w = await openMirror();
+    const before = await videoState();
+    check('a click in the player opens an always-on-top window', w?.alwaysOnTop === true);
+    const rate = await pictureRate();
+    check('pictures arrive at the clip\'s rate', rate >= 20, rate);
+    check('they are full size', JSON.stringify(await modInTop(() => window.__size)) === '[1920,1080]');
+    check('the page can\'t get at them in the PiP window', await inTop(() => { const d = documentPictureInPicture.window.document; return !d.querySelector('canvas,video') && !d.body.innerText.trim(); }));
+    const other = await ui(async url => (await chrome.tabs.create({ url, active: true })).id, HOST + '/other');
+    await sleep(13000); // Chromium slows down hidden pages after a while
+    const hidden = await pictureRate();
+    check('they keep coming in a hidden tab', hidden >= 20, hidden);
+    const after = await videoState();
+    check('the player did not reload', after.born === before.born && after.t > before.t + 10, [before, after]);
+    await ui(id => chrome.tabs.remove(id), other);
+    await shut();
+  });
+
+  await part('3 only for us', async () => {
+    await open(`?src=${encodeURIComponent(HOST + '/wide.mp4')}`, 'mirror');
+    await play();
+    await clickButton();
+    check('unreadable video opens native PiP', await until(() => inFrame(() => !!document.pictureInPictureElement)));
+    check('and no enhanced window', (await pipWindow()) === null);
+    await open('', 'mirror');
+    await play();
+    // The page answers the player before the mod does, asks for a mirror through a frame of its own, and listens everywhere.
+    await inTop(key => {
+      const got = window.got = { port: 0, bitmap: 0, code: 0 };
+      let asked = false;
+      const player = document.querySelector('#f').contentWindow;
+      const forge = code => { const ch = new MessageChannel(); ch.port1.onmessage = () => got.port++; player.postMessage({ [key]: { type: 'mirror', code } }, '*', [ch.port2]); };
+      const look = e => {
+        if (e.data?.b || e.ports?.length) got.bitmap++;
+        const m = e.data?.[key];
+        if (m?.type !== 'open' || asked) return;
+        asked = true;
+        forge('x'); forge(undefined); forge(m.code);
+        mine.contentWindow.eval(`addEventListener('message', e => { if (e.data?.['${key}']?.code) parent.got.code++; }); parent.postMessage(${JSON.stringify({ [key]: m })}, '*')`);
+      };
+      const mine = document.createElement('iframe');
+      mine.src = '/other'; mine.style.cssText = 'width:500px;height:300px';
+      document.body.append(mine);
+      window.addEventListener('message', look, true);
+      return new Promise(r => { mine.onload = () => r(1); });
+    }, 'vivaldi-fpip-frame');
+    await clickButton();
+    await sleep(2500);
+    const got = await inTop(() => window.got);
+    check('forged messages get no pictures, no port and no code', got.port + got.bitmap + got.code === 0, got);
+    await shut();
+  });
+
+  await part('4 controls', async () => {
+    await openMirror();
+    await key(' ', 'Space');
+    check('Space pauses the real video', (await videoState()).paused);
+    check('and the button follows', await pipLabel('Play'));
+    const still = await picture();
+    const a = await videoState();
+    await key('ArrowRight');
+    const b = await videoState();
+    check('right arrow seeks the real video', Math.abs(b.t - a.t - 10) < 0.5, [a.t, b.t]);
+    check('sought while paused: the picture changes', JSON.stringify(await picture()) !== JSON.stringify(still));
+    await key('ArrowRight'); await key('ArrowLeft'); await key('ArrowLeft');
+    check('several seeks add up', Math.abs((await videoState()).t - a.t) < 0.5);
+    for (let i = 0; i < 5; i++) await key('ArrowDown');
+    await key('m', 'KeyM'); await key(']', 'BracketRight');
+    const c = await videoState();
+    check('volume, mute and speed reach the real video', Math.abs(c.volume - 0.5) < 0.01 && c.muted && c.rate === 1.25, c);
+    await inFrame(() => { document.querySelector('video').play(); });
+    check('a change on the site\'s own player shows in PiP', await until(() => pipLabel('Pause')));
+    await inTop(() => { const w = documentPictureInPicture.window; w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: ' ', bubbles: true })); });
+    await sleep(300);
+    check('the page can\'t press keys for the user', !(await videoState()).paused);
+    await inFrame(() => { const v = document.querySelector('video'); v.src = '/narrow.mp4'; v.play(); });
+    await until(async () => (await modInTop(() => window.__size))?.[0] === 640);
+    const shape = await until(() => inTop(() => { const w = documentPictureInPicture.window, r = w.innerWidth / w.innerHeight; return Math.abs(r - 4 / 3) < 0.03 && r; }));
+    check('new source: the window takes its shape', !!shape);
+    check('and pictures continue', await pictureRate(1500) >= 15);
+    await pipButton('Close');
+    await sleep(500);
+    check('X pauses and closes', (await videoState()).paused && (await pipWindow()) === null);
+  });
+
+  await part('5 opening and closing', async () => {
+    const html = () => Promise.all([inTop, inFrame].map(f => f(() => { const c = document.documentElement.cloneNode(true); c.querySelector('#vivaldi-fpip-host')?.remove(); return c.outerHTML; })));
+    await open('', 'mirror');
+    const before = await html();
+    await clickButton();
+    check('opened while paused', !!(await until(pipWindow)));
+    check('a picture, not black', await until(async () => (await picture())?.some(v => v > 60)));
+    await modInFrame(() => { window.__sent = 0; const p = OffscreenCanvas.prototype, f = p.transferToImageBitmap; p.transferToImageBitmap = function () { window.__sent++; return f.call(this); }; });
+    await key(' ', 'Space');
+    await sleep(700);
+    const sending = await modInFrame(() => window.__sent);
+    await pipButton('Back to tab');
+    await sleep(700);
+    check('Back to tab keeps playing', (await pipWindow()) === null && !(await videoState()).paused);
+    const atClose = await modInFrame(() => window.__sent);
+    await sleep(1000);
+    check('nothing is captured after closing', sending > 5 && await modInFrame(() => window.__sent) === atClose, [sending, atClose]);
+    const after = await html();
+    check('the page is unchanged', JSON.stringify(after) === JSON.stringify(before), after);
+    await clickButton();
+    await until(pipWindow);
+    await clickButton();
+    check('the button closes it again', await until(async () => !(await pipWindow())));
+    await clickButton();
+    await until(pipWindow);
+    await inTop(() => document.querySelector('#f').remove());
+    check('removing the player closes the PiP window', await until(async () => !(await pipWindow())));
+    // Leaving the tab right after a click opens it by itself; coming back closes it.
+    await open('', 'mirror');
+    await play();
+    const other = await ui(async url => (await chrome.tabs.create({ url, active: true })).id, HOST + '/other');
+    check('switching tabs opens it', !!(await until(pipWindow)));
+    await ui(id => chrome.tabs.remove(id), other);
+    await ui(id => chrome.tabs.update(id, { active: true }), tab);
+    check('returning to the tab closes it', await until(async () => !(await pipWindow())));
+    check('and keeps playing', !(await videoState()).paused);
+  });
+} finally {
+  if (tab) await ui(id => chrome.tabs.remove(id), tab).catch(() => {});
+  await stop();
+  server.close();
+}
+finish();

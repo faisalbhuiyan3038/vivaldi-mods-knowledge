@@ -21,6 +21,10 @@
   const VERSION = 2;
   const PIP_COMPONENT_ID = 'jffbochibkahlbbmanpmndnhmeliecah'; // Vivaldi's internal picture-in-picture component
   const LOG = (...a) => console.debug('[FPiP helper]', ...a);
+  // The site a message comes from, as the browser reports it. "null" (a sandboxed frame) says nothing.
+  const originOf = (sender) => {
+    try { const o = sender.origin || new URL(sender.url).origin; return o === 'null' ? null : o; } catch (_) { return null; }
+  };
 
   // Every Vivaldi window runs its own copy of window.html (and of this helper). Only the window that currently
   // holds the sender's tab answers, so each request is handled exactly once.
@@ -34,6 +38,7 @@
   const createdAt = new Map(); // windowId -> time created (to identify a freshly opened PiP window)
   const bounds = new Map();    // windowId -> last known bounds
   const pipByTab = new Map();  // opener tabId -> PiP windowId
+  const offers = new Map();    // tabId -> { code, origin, until } (a player in a frame asks to be mirrored)
   const applied = new Map();   // PiP windowId -> the saved placement we restored it from (to avoid drift)
   const rememberBounds = (w) => bounds.set(w.id, { left: w.left, top: w.top, width: w.width, height: w.height });
   chrome.windows.onCreated.addListener((w) => { createdAt.set(w.id, Date.now()); rememberBounds(w); });
@@ -337,6 +342,21 @@
         await chrome.tabs.move(tab.id, { windowId: target, index: Number.isInteger(msg.origIndex) ? msg.origIndex : -1 });
         LOG('tab', tab.id, 'back in window', target, 'at', msg.origIndex);
         return { ok: true };
+      }
+
+      // Live mirror: a player's frame leaves a one-time code, and the top page's script fetches it to prove to the
+      // frame who it is. Pages can't talk to this helper, and only the site that left the code can be asked for.
+      case 'mirrorOffer': {
+        const origin = originOf(sender);
+        if (!origin || !sender.frameId || typeof msg.code !== 'string' || msg.code.length !== 32) return { ok: false };
+        offers.set(tab.id, { code: msg.code, origin, until: Date.now() + 10000 });
+        return { ok: true };
+      }
+      case 'mirrorTake': {
+        const o = offers.get(tab.id);
+        if (!o || sender.frameId || o.origin !== msg.origin || Date.now() > o.until) return { ok: false };
+        offers.delete(tab.id);
+        return { ok: true, code: o.code };
       }
 
       // A PiP window just opened for this tab: move it to where the user last left one.
