@@ -68,6 +68,7 @@ Point at a link and its address appears in the bottom-left corner, so you can se
 | **[Tab Shelf](mods/js/tab-shelf/README.md)**<br>Tabs you haven't used for 12 hours close into a searchable archive. You can also snooze a tab until later.<br><img src="mods/js/tab-shelf/screenshot.png" width="400" alt="Tab Shelf"> | **[Tree Tabs](mods/js/tree-tabs/README.md)**<br>In a vertical tab bar, tabs sit indented under the tab that opened them.<br><img src="mods/js/tree-tabs/screenshot.png" width="400" alt="Tree Tabs"> |
 | **[Arc Peek](mods/js/vivid-peek/README.md)**<br>Hold the middle or right mouse button on a link to open it in a panel over the page.<br><img src="mods/js/vivid-peek/screenshot.png" width="400" alt="Arc Peek"> | **[Undo Toast](mods/js/undo-toast/README.md)**<br>Close a tab, stack or window and an Undo button appears for a few seconds.<br><img src="mods/js/undo-toast/screenshot.png" width="400" alt="Undo Toast"> |
 
+- **[Containers](mods/js/containers/README.md):** stay signed in to several accounts of the same site, side by side in one window.
 - **[Workspace Themes](mods/js/workspace-themes/README.md):** give each workspace its own theme.
 - **[Firefox-style Picture-in-Picture](mods/js/pip-firefox-style/README.md):** videos keep playing in a small window when you switch tabs, with captions and fullscreen on any monitor.
 

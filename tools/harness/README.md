@@ -110,6 +110,7 @@ The classic console-serialization probe for `Runtime.enable` no longer fires on 
 - **Prefs.** `vivaldi.prefs.get` returns either the value or `{value, …}`; `getPrefs` handles both. Examples: `vivaldi.auto_hide.enabled`, and `vivaldi.theme.schedule.o_s` to force a light or dark theme.
 - **Covered windows.** `launch` turns off occlusion tracking. Otherwise a covered or hidden window counts as invisible and Vivaldi stops rendering tabs. If you start Vivaldi yourself, add `--disable-features=CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows`.
 - **Non-default install.** Set `VIVALDI_EXE` (for example `M:/Vivaldi/Application/vivaldi.exe`).
+- **Mods with a helper extension.** Set `VH_EXT` to its folder; `launch` loads it.
 - **Hidden desktop internals.** `vhdesk.ps1` creates the desktop with the normal desktop's DACL, so Chromium's sandboxed processes can open it. It holds the desktop until Vivaldi's first window is up; otherwise the empty desktop is destroyed and Vivaldi dies at startup.
 
 ## What it can and can't reach (verified on 8.3.4191.52)

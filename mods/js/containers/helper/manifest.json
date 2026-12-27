@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "Containers Helper",
+  "version": "1.0.0",
+  "minimum_chrome_version": "128",
+  "description": "Works with the Containers mod for Vivaldi: keeps the logins of container tabs apart. Does nothing on its own.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAy+8nDB1gOF/fHfxqdalp3h2ZbYAn5sys6nEHp4qVQO0YKmfZpP9F1r+L6ZHw4yyup+3lQRz13z6gOMh8pMpKcc1H7epOtktAuMS65gxDNHG0P3LUJ6I+/JsCJ4O/M5EsYiLO8Jt21ud+1RC+vE7T1sVmUcIwSTWElQMulkW01bTFvIXh5rurv4KxtP2jeaucClKtfw5gnqeeDoKGtX16RpQltlnnwGsbyvZtwRcwMULO/YAsXYJ6w7IQH53YWQ7wGkAxx6bRW+qV3NIq2drND1lM9bT73yte9zQl5xrOhVEhqNlsM0C7GYpPm/26gNjLIsXBSAOW5h3Jy1dbrs4WUQIDAQAB",
+  "background": {
+    "service_worker": "sw.js"
+  },
+  "permissions": [
+    "declarativeNetRequest",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "relay.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true,
+      "match_origin_as_fallback": true
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "shim.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true,
+      "match_origin_as_fallback": true,
+      "world": "MAIN"
+    }
+  ]
+}
