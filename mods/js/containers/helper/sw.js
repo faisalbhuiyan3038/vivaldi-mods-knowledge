@@ -10,6 +10,7 @@ const setGuard = hosts => dnr.updateDynamicRules({ removeRuleIds: [1], addRules:
 // No mod after 15 s (a Vivaldi update removes mods): never leave sites blocked.
 chrome.runtime.onStartup.addListener(() => setTimeout(async () => { if (!(await dnr.getSessionRules()).length) setGuard([]); }, 15000));
 
+let menuDone = Promise.resolve();
 const calls = {
   // {reset} drops every old rule first. Resolves only once Vivaldi enforces the new ones.
   async rules({ reset, remove = [], add = [], guard }) {
@@ -20,13 +21,15 @@ const calls = {
   // Rules live until the browser closes, so none means the browser has just started.
   hello: async () => ({ version: chrome.runtime.getManifest().version, rules: (await dnr.getSessionRules()).length,
     guard: (await dnr.getDynamicRules())[0]?.condition.requestDomains || [] }),
-  async menu({ title, items }) {
-    await chrome.contextMenus.removeAll();
-    if (!items.length) return;
-    chrome.contextMenus.create({ id: 'root', title, contexts: ['link'], targetUrlPatterns: ['http://*/*', 'https://*/*'] });
-    for (const i of items) chrome.contextMenus.create({ id: 'c:' + i.id, parentId: 'root', title: i.title.replace(/&/g, '&&'), contexts: ['link'], targetUrlPatterns: ['http://*/*', 'https://*/*'] });
-  },
+  // One at a time: two at once would both clear the menu, then both add the same items.
+  menu: m => (menuDone = menuDone.catch(() => {}).then(() => buildMenu(m))),
 };
+async function buildMenu({ title, items }) {
+  await chrome.contextMenus.removeAll();
+  if (!items.length) return;
+  chrome.contextMenus.create({ id: 'root', title, contexts: ['link'], targetUrlPatterns: ['http://*/*', 'https://*/*'] });
+  for (const i of items) chrome.contextMenus.create({ id: 'c:' + i.id, parentId: 'root', title: i.title.replace(/&/g, '&&'), contexts: ['link'], targetUrlPatterns: ['http://*/*', 'https://*/*'] });
+}
 chrome.runtime.onMessageExternal.addListener((m, sender, reply) => {
   if (sender.id !== VIVALDI || !Object.hasOwn(calls, m?.call)) return;
   Promise.resolve(calls[m.call](m)).then(value => reply({ ok: true, value }), e => reply({ ok: false, error: String(e?.message || e) }));

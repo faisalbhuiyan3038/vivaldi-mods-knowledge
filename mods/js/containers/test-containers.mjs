@@ -302,6 +302,13 @@ await part('10 reopen a closed tab', async () => {
 await part('11 page-link menu, leader closes', async () => {
   const sw = await attach((await list()).find(t => t.type === 'service_worker' && t.url.includes('illeoamodbhddblibclnnolelbpllgai')));
   const items = (await sw.send('Runtime.evaluate', { expression: `Promise.all(['c:c1','c:c4','c:temp'].map(i => chrome.contextMenus.update(i, {}).then(() => 1, () => 0)))`, awaitPromise: true, returnByValue: true })).result.value;
+  // Loading the helper by hand makes the mod send the menu twice at once.
+  const errors = [];
+  sw.on('Log.entryAdded', e => errors.push(e.entry.text)); sw.on('Runtime.exceptionThrown', e => errors.push(e.exceptionDetails.text));
+  await sw.send('Log.enable'); await sw.send('Runtime.enable'); errors.length = 0;
+  await evaluate(`Promise.all([1, 2, 3].map(() => chrome.runtime.sendMessage('illeoamodbhddblibclnnolelbpllgai', { call: 'menu', title: 'Open Link in Container', items: ['c1', 'c4', 'temp'].map(id => ({ id, title: id })) })))`);
+  await new Promise(r => setTimeout(r, 300));
+  check('menu updates sent at the same moment cause no errors', !errors.length, errors);
   const n = seen.length;
   await sw.send('Runtime.evaluate', { expression: `chrome.contextMenus.onClicked.dispatch({ menuItemId: 'c:c1', linkUrl: '${A}/me?menu' }, { id: 1, windowId: ${await evaluate('VividMenu.windowId')} })` });
   sw.close();

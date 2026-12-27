@@ -65,6 +65,7 @@ themes/<name>/           native Vivaldi themes (settings.json + art), built into
 tools/patcher/           the patcher, the mod catalog reader and the local web page
 tools/themes/            theme art generator, zip builder, sandbox preview
 tools/harness/           drives a test Vivaldi for mod tests (Node 22+)
+dev/install.ps1          runs the installer on this checkout or on a branch
 dev/screenshots/         takes the installer's mod pictures in that test Vivaldi
 dev/live-load/           loads every mod in that test Vivaldi and reports errors
 docs/                    guides, tips, troubleshooting, reference
@@ -75,6 +76,25 @@ _template/               copy this to start a new mod
 
 - **Mods:** the [patcher](tools/patcher/README.md) works from the command line, e.g. `python tools/patcher/vivaldi_patcher.py patch --select tab-shelf,tab-heat`. By hand: [CSS mods](docs/getting-started/css-mods.md), [JS mods](docs/getting-started/js-mods.md).
 - **Themes:** `python tools/themes/build_themes.py` builds the zips into `themes/dist/`. See [themes](themes/README.md#making-and-changing-themes).
+
+## Testing the installer before it's on main
+
+On Windows, from the repo root:
+
+```powershell
+.\dev\install.ps1                  # this checkout, uncommitted changes included
+.\dev\install.ps1 -Branch feat/x   # a branch pushed to GitHub, with its own install.ps1
+```
+
+It runs the real installer with its files and your picks in `%LOCALAPPDATA%\vivaldi-mods-dev`, so your normal Vivaldi Mods folder and shortcut stay as they are. **Apply still changes the Vivaldi you pick on the page**, and mod files you added by hand in the normal folder aren't carried over. Use a standalone Vivaldi for throwaway tests.
+
+On macOS and Linux, from the repo root:
+
+```sh
+VIVALDI_MODS_SOURCE="$PWD" VIVALDI_MODS_HOME="$HOME/.vivaldi-mods-dev" VIVALDI_MODS_NO_SHORTCUT=1 sh install.sh
+```
+
+For a branch, check it out first.
 
 ## Testing
 
