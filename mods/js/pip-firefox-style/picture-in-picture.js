@@ -3185,10 +3185,19 @@
 
     report(ev) { this.port.postMessage({ ev, n: this.n, s: Mirror.state(this.video) }); }
 
+    // The player threw this <video> away (removing a playing video pauses it).
+    lost() {
+      if (this.video.isConnected) return false;
+      this.onLeave();
+      return true;
+    }
+
     event(type) {
       if (type === 'encrypted') { this.stop(); return; } // protected from here on
-      // A new source brings a new track (an ad, then the film). It may be one we can't read.
-      if (type === 'loadeddata') {
+      if (this.lost()) return;
+      // A new source brings a new track (an ad, then the film), and so does playing again after the end. It may be one
+      // we can't read.
+      if (type === 'loadeddata' || (type === 'playing' && this.track && this.track.readyState === 'ended')) {
         const track = Mirror.grab(this.video);
         if (!track) { this.stop(); return; }
         this.pump(track);
@@ -3241,7 +3250,7 @@
         if (this.captions.core ? !S.subsBridge : this.captions.on) this.captions.refresh();
         return;
       }
-      if (!m.set) return;
+      if (!m.set || this.lost()) return;
       const v = this.video;
       this.n = m.n;
       const [[key, value]] = Object.entries(m.set);
@@ -3291,7 +3300,10 @@
       try {
         const stream = v.captureStream();
         stream.getAudioTracks().forEach((t) => t.stop()); // the sound stays in the tab
-        return stream.getVideoTracks()[0] || null;
+        const track = stream.getVideoTracks()[0] || null;
+        // Chromium gives every stream it ever handed out new tracks for each new source. We take a new stream then.
+        stream.addEventListener('addtrack', (e) => { if (e.track !== track) e.track.stop(); });
+        return track;
       } catch (e) { LOG('Mirror: can\'t read this video:', e && e.message); return null; }
     },
 
@@ -3299,9 +3311,8 @@
     async request(video, auto) {
       const track = this.grab(video);
       if (!track) return false;
-      const code = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
-      const r = await Helper.ask({ fpip: 'mirrorOffer', code }, 1000);
-      const ok = !!(r && r.ok) && await new Promise((resolve) => {
+      const code = await Frame.offer('mirror');
+      const ok = !!code && await new Promise((resolve) => {
         this.pending = { code, video, track, done: resolve };
         Frame.waiting = resolve;
         Frame.post({ type: 'open', mode: 'mirror', auto, state: this.state(video) });
@@ -3327,9 +3338,8 @@
     // Top page
     async open(msg, e) {
       const refuse = () => Frame.post({ type: 'opened', ok: false }, e.source);
-      // The helper only hands out the code of the very site that asks, so no other frame can pass for the player.
-      const r = await Helper.ask({ fpip: 'mirrorTake', origin: e.origin }, 1000);
-      if (!r || !r.ok || opening) { refuse(); return; }
+      const code = await Frame.take('mirror', e);
+      if (!code || opening) { refuse(); return; }
       opening = true;
       if (session) session.close('replace');
       const ch = new MessageChannel();
@@ -3344,7 +3354,7 @@
         refuse();
         return;
       } finally { opening = false; }
-      e.source.postMessage({ [FRAME_MSG]: { type: 'mirror', code: r.code } }, e.origin, [ch.port2]);
+      e.source.postMessage({ [FRAME_MSG]: { type: 'mirror', code } }, e.origin, [ch.port2]);
     }
   };
 
@@ -3355,13 +3365,24 @@
   const SmallWindow = {
     shown: null, // { iframe, source, attrs, overflow }
 
-    async toggle(iframe, source) {
+    async toggle(iframe, e) {
+      const source = e.source;
       const answer = (ok) => Frame.post({ type: 'opened', ok }, source);
-      if (this.shown) { answer(true); this.leave(); return; }
       // Moving the tab needs the user's click, as opening a PiP window does.
-      if (!navigator.userActivation.isActive || !(await Helper.available())) { answer(false); return; }
+      const asked = navigator.userActivation.isActive;
+      if (!(await Frame.take('window', e))) { answer(false); return; }
+      if (this.shown) { answer(true); this.leave(); return; }
+      if (!asked) { answer(false); return; }
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen(); // can't be in both
+        this.fill(iframe, source);
+      } catch (err) {
+        LOG('Small window: could not fill the page:', err && err.message);
+        this.restore();
+        answer(false);
+        return;
+      }
       answer(true);
-      this.fill(iframe, source);
       const s = window.screen;
       const r = await Helper.ask({ fpip: 'openSmall', remember: S.rememberPlacement,
         screen: { left: s.availLeft, top: s.availTop, width: s.availWidth, height: s.availHeight } }, 6000);
@@ -3371,7 +3392,10 @@
       Hover.toast('Could not open the small window');
     },
 
-    leave() { Helper.ask({ fpip: 'closeSmall' }); },
+    async leave() {
+      const r = await Helper.ask({ fpip: 'closeSmall' });
+      if (!r || !r.ok) this.restore(); // not in a small window any more
+    },
 
     fill(iframe, source) {
       const root = document.documentElement;
@@ -3448,7 +3472,7 @@
       } else if (IN_FRAME && S.preferDocumentPip && S.embedMode === 'mirror') {
         if (await Mirror.request(video, auto)) return true;
       } else if (IN_FRAME && S.preferDocumentPip && S.embedMode === 'window' && !auto) {
-        if (await Frame.request(video, false, 'window')) return true;
+        if (await Frame.offer('window') && await Frame.request(video, false, 'window')) return true;
       } else if (!IN_FRAME && S.preferDocumentPip && 'documentPictureInPicture' in window) {
         try {
           await PlayerSession.open(video, auto);
@@ -3526,6 +3550,18 @@
       if (!t) { LOG('Frame route: subtitle track not found again:', cc.label || cc.lang); return; }
       t.mode = mode;
       if (session && session.video === v) { session.captions.set(mode === 'showing'); }
+    },
+
+    // Anyone can post messages between frames, so what a frame asks for goes past the UI helper too: this script leaves
+    // a one-time code there, and the top page's copy only gets the one left by the very site that asks.
+    async offer(mode) {
+      const code = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+      const r = await Helper.ask({ fpip: 'offer', mode, code }, 1000);
+      return r && r.ok ? code : null;
+    },
+    async take(mode, e) {
+      const r = await Helper.ask({ fpip: 'take', mode, origin: e.origin }, 1000);
+      return r && r.ok ? r.code : null;
     },
 
     // —— frame side ——
@@ -3697,7 +3733,7 @@
           return;
         }
         if (msg.mode === 'mirror') { Mirror.open(msg, e); return; }
-        if (msg.mode === 'window') { SmallWindow.toggle(iframe, e.source); return; }
+        if (msg.mode === 'window') { SmallWindow.toggle(iframe, e); return; }
         this.open(iframe, msg, e.source);
       } else if (msg.type === 'hello') {
         const p = this.pending;

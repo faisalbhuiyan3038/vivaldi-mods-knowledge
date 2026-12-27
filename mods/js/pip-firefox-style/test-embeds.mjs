@@ -52,7 +52,7 @@ const server = http.createServer((q, r) => {
   if (u.pathname === '/embed') return r.end(`<!doctype html><title>player</title><script>window.born = performance.timeOrigin</script><body style="margin:0;background:#000">
     <video src="${u.searchParams.get('src') || '/wide.mp4'}" style="width:100%;height:100vh;display:block" loop onclick="this.paused ? this.play() : this.pause()">${cc}</video>${draw}`);
   if (u.pathname === '/') return r.end(`<!doctype html><title>Host page</title><body style="margin:20px;height:2000px"><p>before</p>
-    <iframe id=f src="${PLAYER}/embed${u.search}" style="width:800px;height:450px;border:0" allow="autoplay; picture-in-picture; encrypted-media"></iframe><p>after</p>`);
+    <iframe id=f src="${PLAYER}/embed${u.search}" style="width:800px;height:450px;border:0" allow="autoplay; picture-in-picture; encrypted-media; fullscreen"></iframe><p>after</p>`);
   r.end('<title>other</title>other');
 }).listen(P);
 
@@ -491,6 +491,72 @@ try {
     await sleep(500);
     await modInFrame(() => documentPictureInPicture.window.close());
     check('closing puts the video back, paused', await until(async () => (await inPage()) && (await videoState()).paused));
+  });
+  await part('10 mirror, long run', async () => {
+    await openMirror();
+    await modInFrame(() => { const p = HTMLMediaElement.prototype, f = p.captureStream; window.streams = []; p.captureStream = function () { const s = f.call(this); window.streams.push(s); return s; }; });
+    const live = () => modInFrame(() => window.streams.flatMap(s => s.getVideoTracks()).filter(t => t.readyState === 'live').length);
+    await inFrame(() => { const v = document.querySelector('video'); v.loop = false; v.currentTime = v.duration - 0.5; });
+    await until(() => inFrame(() => document.querySelector('video').ended));
+    await key(' ', 'Space');
+    await until(async () => !(await videoState()).paused);
+    check('played again after the end: the picture moves', await pictureRate(1500) >= 15);
+    const swap = src => inFrame(src => { const v = document.querySelector('video'); v.src = src; return v.play(); }, src);
+    await swap('/narrow.mp4'); await sleep(1000); await swap('/wide.mp4'); await sleep(1000);
+    check('only one capture runs after two new sources', await live() === 1, await live());
+    await pipButton('Close'); await sleep(500);
+    await swap('/narrow.mp4'); await sleep(1000);
+    check('and none after closing', await live() === 0, await live());
+    await openMirror();
+    await inFrame(() => { const v = document.querySelector('video'), n = v.cloneNode(true); v.replaceWith(n); });
+    check('the player swaps its video element: the window closes', await until(async () => !(await pipWindow())));
+  });
+
+  await part('11 small window, on purpose only', async () => {
+    const KEY = 'vivaldi-fpip-frame';
+    const forge = async () => { // right after a real click in the page
+      const home = await place();
+      const p = await at(300, 250); await input({ action: 'click', ...p });
+      await inFrame(k => { window.top.postMessage({ [k]: { type: 'open', mode: 'window', state: {} } }, '*'); }, KEY);
+      await sleep(2000);
+      return (await place()).windowId === home.windowId && inTop(() => !document.querySelector('#f').hasAttribute('popover'));
+    };
+    await open('', 'native');
+    check('a frame can\'t open it by itself', await forge());
+    await open('', 'window');
+    check('nor where the user chose it', await forge());
+
+    await play();
+    // The site's own fullscreen button, pressed for real.
+    const siteFullscreen = async () => {
+      await inFrame(() => { const b = document.createElement('button'); b.style.cssText = 'position:fixed;left:0;bottom:0;width:80px;height:40px'; b.onclick = () => { b.remove(); document.querySelector('video').requestFullscreen().catch(e => { window.fsError = e.message; }); }; document.body.append(b); });
+      const h = await inFrame(() => innerHeight);
+      await input({ action: 'click', ...await at(40, h - 20) });
+    };
+    await siteFullscreen();
+    check('(the player is fullscreen)', await until(() => inTop(() => !!document.fullscreenElement)));
+    const home = await place();
+    await modInFrame(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', code: 'KeyP', altKey: true, bubbles: true })); });
+    check('from a fullscreen player it opens', !!(await until(async () => (await place()).windowId !== home.windowId)) && await inTop(() => document.querySelector('#f').matches(':popover-open') && !document.fullscreenElement));
+    await until(() => inSmall(() => true)); await sleep(700);
+    check('the bar names the site', (await inSmall(() => document.querySelector('#fpip-bar').textContent)).startsWith('localhost'));
+
+    await sleep(300);
+    await siteFullscreen();
+    await sleep(1500);
+    const fs = await inFrame(() => [!!document.fullscreenElement, window.fsError, innerWidth, innerHeight]);
+    const box = await inSmall(() => { const w = document.querySelector('webview').getBoundingClientRect(); return [w.top, innerHeight - w.bottom].map(Math.round).join(); });
+    check('the site\'s fullscreen button fills the screen', fs[0] && box === '0,0', [fs, box, await place()]);
+    await inFrame(() => document.fullscreenElement && document.exitFullscreen()); await sleep(1200);
+    check('and comes back to the small window', (await place()).width <= 700 && await inTop(() => document.querySelector('#f').matches(':popover-open')), await place());
+
+    // Main window closed, then the player opens a tab: normal window, normal page.
+    await ui(id => chrome.windows.remove(id), home.windowId);
+    await sleep(500);
+    const windowId = (await place()).windowId;
+    const ad = await ui(async (url, windowId) => (await chrome.tabs.create({ url, windowId, active: false })).id, HOST + '/other', windowId);
+    check('no main window, new tab: the page is itself again', await until(() => inTop(() => !document.querySelector('#f').hasAttribute('popover'))) && !(await inSmall(() => true)));
+    await ui(id => chrome.tabs.remove(id), ad);
   });
 } finally {
   if (tab) await ui(id => chrome.tabs.remove(id), tab).catch(() => {});

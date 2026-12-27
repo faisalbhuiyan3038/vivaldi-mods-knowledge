@@ -9,7 +9,7 @@
 //   pipOpened/pipClosed → remember where you leave PiP windows (monitor, corner, size — for all sites) and open
 //                     new ones there, like Firefox;
 //   openSmall/closeSmall → move a tab with an embedded player into a small window that shows only the player, and back;
-//   mirrorOffer/mirrorTake → prove to the page that a request for a live mirror comes from this mod in the player's frame.
+//   offer/take → prove to the page that a request (live mirror, small window) comes from this mod in the player's frame.
 // It also injects the PiP mod into extensions' own pages (chrome-extension://), which Vivaldi skips.
 //
 // Install: copy this file into resources\vivaldi\custom-js\ (or wherever your other window.html mods live)
@@ -226,6 +226,7 @@
   const stored = async (key) => (await chrome.storage.local.get(key))[key] || null;
   let small = null; // this window's entry
   let bar = null;
+  let showSite = null;
 
   async function openSmall(tab, msg) {
     const home = await homeOf(tab.id);
@@ -249,6 +250,11 @@
     return { ok: true, windowId: win.id };
   }
 
+  // The page gets its own look back.
+  const collapse = (tabId, detail) => chrome.scripting.executeScript({ target: { tabId }, args: [detail],
+    func: (d) => { document.dispatchEvent(new CustomEvent('vivaldi-fpip-collapse', { detail: d })); } })
+    .catch((e) => LOG('could not tell the page:', e && e.message));
+
   async function leaveSmall(pause) {
     const id = await myWindowId;
     if (!small) return;
@@ -257,9 +263,7 @@
       const { left, top, width, height, state } = await chrome.windows.get(id);
       if (state === 'normal') await chrome.storage.local.set({ [SMALL_PLACE_KEY]: { left, top, width, height } });
     }
-    await chrome.scripting.executeScript({ target: { tabId }, args: [pause ? 'pause' : 'keep'],
-      func: (detail) => { document.dispatchEvent(new CustomEvent('vivaldi-fpip-collapse', { detail })); } })
-      .catch((e) => LOG('could not tell the page:', e && e.message));
+    await collapse(tabId, pause ? 'pause' : 'keep');
     if (await chrome.windows.get(origWindowId).catch(() => null)) {
       // This window and this copy of the helper close with it; the original window's helper does the rest (onAttached).
       await chrome.tabs.move(tabId, { windowId: origWindowId, index: origIndex });
@@ -290,7 +294,10 @@
       b.addEventListener('click', () => leaveSmall(pause).catch((e) => LOG('could not go back:', e && e.message)));
       return b;
     };
-    const title = make('span', { textContent: (await chrome.tabs.get(entry.tabId)).title || '' });
+    // The address bar is hidden, so the site comes first, and stays right when the page changes.
+    const site = make('b'), title = make('span');
+    showSite = (t) => { try { site.textContent = new URL(t.url).host; } catch (_) { site.textContent = ''; } title.textContent = t.title || ''; };
+    showSite(await chrome.tabs.get(entry.tabId));
     const css = make('style', { textContent: `
       #header,.mainbar,#panels-container,#tabs-container,#tabs-tabbar-container,.bookmark-bar,#footer{display:none!important}
       #browser{padding-top:${SMALL_BAR}px!important;box-sizing:border-box!important}
@@ -299,11 +306,14 @@
       #fpip-bar{position:fixed;inset:0 0 auto;height:${SMALL_BAR}px;z-index:100;display:flex;align-items:center;background:#16161c;color:#ddd;
         font:12px system-ui,"Segoe UI",sans-serif;-webkit-app-region:drag;user-select:none}
       #fpip-bar span{flex:1;min-width:0;padding:0 10px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+      #browser.fullscreen{padding-top:0!important}
+      body:has(#browser.fullscreen) #fpip-bar{display:none}
+      #fpip-bar b{flex:none;max-width:50%;padding-left:10px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;direction:rtl} /* cut at the front: the end tells whose site it is */
       #fpip-bar button{all:unset;box-sizing:border-box;height:100%;padding:0 12px;display:flex;align-items:center;cursor:default;
         -webkit-app-region:no-drag}
       #fpip-bar button:hover,#fpip-bar button:focus-visible{background:rgba(255,255,255,.14)}
       #fpip-bar button[data-do=close]:hover{background:#c42b1c;color:#fff}` });
-    bar = [css, make('div', { id: 'fpip-bar' }, title, button('back', 'Back to tab', false), button('close', 'Close', true))];
+    bar = [css, make('div', { id: 'fpip-bar' }, site, title, button('back', 'Back to tab', false), button('close', 'Close', true))];
     document.head.append(css);
     document.body.append(bar[1]);
     if (entry.fit) {
@@ -317,6 +327,7 @@
   const dress = () => dressSmall().catch((e) => LOG('small window:', e && e.message));
   chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes[SMALL_KEY]) dress(); });
   chrome.windows.onRemoved.addListener((id) => { forgetSmall(id); });
+  chrome.tabs.onUpdated.addListener((id, _, t) => { if (small && bar && id === small.tabId) showSite(t); });
   (async () => { // entries left by a crash
     const open = new Set((await chrome.windows.getAll()).map((w) => String(w.id)));
     for (const id of Object.keys((await stored(SMALL_KEY)) || {})) if (!open.has(id)) await forgetSmall(id);
@@ -329,7 +340,10 @@
       await chrome.windows.get(origWindowId);
       await chrome.tabs.move(t.id, { windowId: origWindowId, index: -1 });
       await chrome.tabs.update(tabId, { active: true });
-    } catch (_) { await forgetSmall(await myWindowId); } // no main window any more: show the interface again
+    } catch (_) { // no main window any more: this becomes one
+      await collapse(tabId, 'keep');
+      await forgetSmall(await myWindowId);
+    }
   });
 
   // —— Extension pages ——
@@ -419,7 +433,7 @@
       if (sender.tab.windowId !== id) return;
       if (msg.fpip === 'exitFullscreen' || msg.fpip === 'closeSmall') {
         // Moving the tab out closes this (temporary) window and this copy of the helper with it, so answer first.
-        reply({ ok: true });
+        reply({ ok: msg.fpip === 'exitFullscreen' || !!small });
         handle(msg, sender.tab).catch((e) => LOG(msg.fpip, 'failed:', e && e.message));
         return;
       }
@@ -475,15 +489,15 @@
 
       // Live mirror: a player's frame leaves a one-time code, and the top page's script fetches it to prove to the
       // frame who it is. Pages can't talk to this helper, and only the site that left the code can be asked for.
-      case 'mirrorOffer': {
+      case 'offer': {
         const origin = originOf(sender);
         if (!origin || !sender.frameId || typeof msg.code !== 'string' || msg.code.length !== 32) return { ok: false };
-        offers.set(tab.id, { code: msg.code, origin, until: Date.now() + 10000 });
+        offers.set(tab.id, { code: msg.code, mode: msg.mode, origin, until: Date.now() + 10000 });
         return { ok: true };
       }
-      case 'mirrorTake': {
+      case 'take': {
         const o = offers.get(tab.id);
-        if (!o || sender.frameId || o.origin !== msg.origin || Date.now() > o.until) return { ok: false };
+        if (!o || sender.frameId || o.origin !== msg.origin || o.mode !== msg.mode || Date.now() > o.until) return { ok: false };
         offers.delete(tab.id);
         return { ok: true, code: o.code };
       }
