@@ -1241,7 +1241,7 @@
       if (this.mo) this.mo.disconnect();
       this.mo = null;
       this.lastKey = '';
-      if (this.s.capEl) this.s.capEl.replaceChildren();
+      this.showLines([]);
     }
 
     schedule() {
@@ -1279,13 +1279,98 @@
 
   // Mirror: the captions of a player in a frame, as seen from the top page.
   class RemoteCaptions {
-    constructor(session, video) { this.s = session; this.video = video; this.on = false; this.core = null; }
-    available() { return false; }
+    constructor(session, video) {
+      this.s = session;
+      this.video = video;
+      this.on = false;
+      this.found = false;
+      this.core = null; // the subtitle bridge runs in the frame
+      video.captions = this;
+      this.refresh();
+    }
+
+    receive(m) {
+      if (Array.isArray(m.cap)) {
+        const lines = m.cap.filter((l) => typeof l === 'string').slice(0, 12).map((l) => l.slice(0, 500));
+        this.s.capEl.replaceChildren(...lines.map((l) => h(this.s.doc, 'div', null, h(this.s.doc, 'span', { text: l }))));
+      } else if (m.cc) {
+        this.on = m.cc.on === true;
+        this.found = m.cc.found === true;
+        this.s.updateCC();
+      } else if (typeof m.toast === 'string') {
+        this.s.toast(m.toast.slice(0, 120));
+      }
+    }
+
+    available() { return this.found; }
     initialState() { return false; }
-    set() { this.s.updateCC(); }
-    setOffset() {}
-    refresh() {}
-    teardown() {}
+    // The frame decides how captions start (they may be on in the player) and says so; here only the user switches.
+    set(on, { user = false } = {}) {
+      if (!user) return;
+      this.on = on;
+      this.video.port.postMessage({ cc: on });
+      this.s.updateCC();
+    }
+    setOffset() { this.refresh(); }
+    refresh() { this.video.port.postMessage({ subs: { subOffset: S.subOffset, subsBridge: S.subsBridge } }); }
+    teardown() { this.video.captions = null; }
+  }
+
+  // Mirror: finds the captions in the player's frame and sends their text. The pictures don't include them.
+  class FrameCaptions extends Captions {
+    constructor(source) {
+      const say = (m) => source.port.postMessage(m);
+      super({
+        capEl: true, // "there is a place to show them"
+        placeholder: null,
+        restored: false,
+        // This tab is usually hidden, where animation frames stop.
+        win: { setTimeout: (f, ms) => setTimeout(f, ms), requestAnimationFrame: (f) => queueMicrotask(f) },
+        updateCC: () => say({ cc: { on: this.on, found: this.available() } }),
+        toast: (toast) => say({ toast })
+      }, source.video);
+      this.say = say;
+      this.onCue = () => this.showCues();
+      this.onTrack = () => { if (this.core) this.refresh(); else this.s.updateCC(); };
+      if (this.video.textTracks) this.video.textTracks.addEventListener('addtrack', this.onTrack);
+    }
+
+    showLines(lines) { this.say({ cap: lines }); }
+
+    // A native track is read, not shown: the page keeps looking the way it does.
+    set(on, opts) {
+      if (this.source() !== 'native') { super.set(on, opts); return; }
+      this.stopBridge();
+      this.on = on;
+      this.stopTrack();
+      if (on) {
+        const pick = this.track = this.pickTrack(this.nativeTracks());
+        if (!this.savedModes) this.savedModes = new Map();
+        if (!this.savedModes.has(pick)) this.savedModes.set(pick, pick.mode);
+        if (pick.mode === 'disabled') pick.mode = 'hidden'; // loads its cues
+        pick.addEventListener('cuechange', this.onCue);
+        this.showCues();
+      }
+      this.s.updateCC();
+    }
+
+    showCues() {
+      const lines = Array.from(this.track.activeCues || []).flatMap((c) =>
+        (c.getCueAsHTML ? c.getCueAsHTML().textContent : c.text || '').split('\n')).map((l) => l.trim()).filter(Boolean);
+      this.showLines(lines);
+    }
+
+    stopTrack() {
+      if (this.track) this.track.removeEventListener('cuechange', this.onCue);
+      this.showLines([]);
+    }
+
+    teardown() {
+      this.s.restored = true;
+      if (this.video.textTracks) this.video.textTracks.removeEventListener('addtrack', this.onTrack);
+      if (this.track) this.track.removeEventListener('cuechange', this.onCue);
+      super.teardown();
+    }
   }
 
   // —— Player stylesheet (PiP window document, or the fullscreen-window overlay's shadow root) ——
@@ -3013,6 +3098,8 @@
         if (m.n === this.sent) this.merge(m.s);
         const all = m.ev === 'sync' ? ['timeupdate', 'play', 'volumechange', 'ratechange'] : [m.ev];
         all.forEach((t) => this.dispatchEvent(new Event(t)));
+      } else if (this.captions && (m.cap || m.cc || typeof m.toast === 'string')) {
+        this.captions.receive(m);
       } else if (m.gone) {
         this.lost();
       } else if (m.close && !this.stopped) {
@@ -3092,6 +3179,8 @@
       this.pump(track);
       this.still();
       this.report('sync');
+      this.captions = new FrameCaptions(this);
+      this.captions.set(this.captions.initialState());
     }
 
     report(ev) { this.port.postMessage({ ev, n: this.n, s: Mirror.state(this.video) }); }
@@ -3145,6 +3234,13 @@
       if (!m || typeof m !== 'object') return;
       if (m.ack) { this.inFlight--; return; }
       if (m.do === 'stop') { this.stop(false); return; }
+      if (typeof m.cc === 'boolean') { this.captions.set(m.cc, { user: true }); return; }
+      if (m.subs) { // the PiP window's subtitle settings; this site's own stay as they are
+        S = normalize({ ...S, ...m.subs });
+        this.captions.setOffset(S.subOffset);
+        if (this.captions.core ? !S.subsBridge : this.captions.on) this.captions.refresh();
+        return;
+      }
       if (!m.set) return;
       const v = this.video;
       this.n = m.n;
@@ -3166,7 +3262,10 @@
 
     // `hangUp` false: the top page may still have a last word (pause).
     stop(hangUp = true) {
+      if (this.stopped) return;
+      this.stopped = true;
       this.endTrack();
+      this.captions.teardown();
       this.listeners.forEach((t) => this.video.removeEventListener(t, this.onEvent));
       window.removeEventListener('pagehide', this.onLeave);
       if (Mirror.source === this) Mirror.source = null;

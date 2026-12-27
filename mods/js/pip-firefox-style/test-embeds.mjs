@@ -45,8 +45,12 @@ const server = http.createServer((q, r) => {
     return r.end(clip.subarray(a, b + 1));
   }
   r.setHeader('content-type', 'text/html');
+  if (u.pathname === '/cues.vtt') { r.setHeader('content-type', 'text/vtt'); return r.end('WEBVTT\n\n00:02.000 --> 00:06.000\n<i>Cue</i> at two seconds\n\n00:20.000 --> 00:38.000\nLater cue'); }
+  const cc = u.searchParams.get('cc') === 'track' ? '<track kind=subtitles srclang=en label=English src=/cues.vtt>' : '';
+  const draw = u.searchParams.get('cc') === 'drawn' ? `<div style="position:absolute;bottom:40px;left:0;right:0;text-align:center;color:#fff;pointer-events:none"><span class="vp-cue"></span></div>
+    <script>document.querySelector('video').ontimeupdate = e => { const t = e.target.currentTime, s = t < 2 ? '' : t < 8 ? 'Drawn line' : t < 14 ? 'Another one' : 'Second line', c = document.querySelector('.vp-cue'); if (c.textContent !== s) c.textContent = s; }</script>` : '';
   if (u.pathname === '/embed') return r.end(`<!doctype html><title>player</title><script>window.born = performance.timeOrigin</script><body style="margin:0;background:#000">
-    <video src="${u.searchParams.get('src') || '/wide.mp4'}" style="width:100%;height:100vh;display:block" loop onclick="this.paused ? this.play() : this.pause()"></video>`);
+    <video src="${u.searchParams.get('src') || '/wide.mp4'}" style="width:100%;height:100vh;display:block" loop onclick="this.paused ? this.play() : this.pause()">${cc}</video>${draw}`);
   if (u.pathname === '/') return r.end(`<!doctype html><title>Host page</title><body style="margin:20px;height:2000px"><p>before</p>
     <iframe id=f src="${PLAYER}/embed${u.search}" style="width:800px;height:450px;border:0" allow="autoplay; picture-in-picture"></iframe><p>after</p>`);
   r.end('<title>other</title>other');
@@ -138,7 +142,7 @@ const play = async () => { await input({ action: 'click', ...await at(300, 250) 
 // Real keys and clicks in the PiP window.
 async function inPip(events) {
   const c = await attach((await list()).find(t => t.type === 'page' && t.url === 'about:blank'));
-  try { for (const [method, params] of events) await within(c.send(method, params), 5000, method); } finally { c.close(); }
+  try { for (const [method, params] of events) await within(c.send(method, params), 5000, method); } catch (e) { if (e.message !== 'connection closed') throw e; /* the click closed the window */ } finally { c.close(); }
 }
 const VK = { ' ': 32, ArrowRight: 39, ArrowLeft: 37, ArrowDown: 40 };
 const key = async (k, code = k) => { const e = { key: k, code, windowsVirtualKeyCode: VK[k] || k.toUpperCase().charCodeAt(0), ...(k.length === 1 ? { text: k } : {}) };
@@ -287,6 +291,37 @@ try {
     await pipButton('Close');
     await sleep(500);
     check('X pauses and closes', (await videoState()).paused && (await pipWindow()) === null);
+  });
+
+  await part('6 captions', async () => {
+    const shown = () => inShadow('about:blank', n => n.attributes?.some((a, i) => a === 'class' && n.attributes[i + 1] === 'captions'), e => e.innerText);
+    const seek = t => inFrame(t => { document.querySelector('video').currentTime = t; }, t);
+    const modes = () => inFrame(() => [...document.querySelector('video').textTracks].map(t => t.mode).join());
+    const tip = () => inShadow('about:blank', n => n.nodeName === 'BUTTON' && n.attributes.some((a, i) => a === 'class' && /^cc\b/.test(n.attributes[i + 1])), b => b.dataset.tip);
+    await openMirror('?cc=track');
+    check('captions the page doesn\'t show start off', await tip() === 'Captions off', await tip());
+    await key('c', 'KeyC'); await seek(3);
+    check('track captions show in PiP', await until(async () => await shown() === 'Cue at two seconds'), await shown());
+    check('but not twice in the page', !/showing/.test(await modes()));
+    await key('c', 'KeyC');
+    check('C hides them', await shown() === '' && await tip() === 'Captions off');
+    await key('c', 'KeyC');
+    const other = await ui(async url => (await chrome.tabs.create({ url, active: true })).id, HOST + '/other');
+    await seek(21);
+    check('they change in a hidden tab', await until(async () => await shown() === 'Later cue'), await shown());
+    await ui(id => chrome.tabs.remove(id), other);
+    await pipButton('Back to tab'); await sleep(400);
+    check('the track is left as it was', await modes() === 'disabled', await modes());
+
+    await openMirror('?cc=drawn');
+    await seek(0.5);
+    check('captions the player draws show in PiP', await until(async () => await shown() === 'Drawn line', 9000), await shown());
+    await seek(15);
+    check('and change with it', await until(async () => await shown() === 'Second line', 4000), await shown());
+    await shut();
+    await openMirror();
+    check('no captions: the button says so', await tip() === 'No captions found', await tip());
+    await shut();
   });
 
   await part('5 opening and closing', async () => {
