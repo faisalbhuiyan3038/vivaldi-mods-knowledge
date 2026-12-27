@@ -57,8 +57,8 @@
     //   "*.x.com",
     // ],
     autoOpenList: [
-      "pin",
-      "*.google.com",
+      // "pin",
+      // "*.google.com",
     ],
   };
 

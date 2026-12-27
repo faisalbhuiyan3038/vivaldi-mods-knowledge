@@ -1,0 +1,33 @@
+Title: Vivaldi mods you can install with one line
+
+Hi everyone,
+
+I've been working on improving the Vivaldi experience, and I've put it all in one place: https://github.com/faisalbhuiyan3038/vivaldi-mods-knowledge
+
+Mods normally mean hand-editing files inside Vivaldi, and every update removes them. Here you paste one line, tick the mods you want on a page and press **Apply**. After an update, one button brings them back. Each mod is separate, so you only install what you like, and you can remove everything from the same page.
+
+**Windows** (PowerShell):
+
+```
+irm https://raw.githubusercontent.com/faisalbhuiyan3038/vivaldi-mods-knowledge/main/install.ps1 | iex
+```
+
+**macOS and Linux** (Terminal):
+
+```
+curl -fsSL https://raw.githubusercontent.com/faisalbhuiyan3038/vivaldi-mods-knowledge/main/install.sh | sh
+```
+
+A few to try first:
+
+- **Adaptive Accent:** the tab bar and toolbars take the colour you actually see at the top of the page.
+- **Auto Stack:** one click sorts your loose tabs into stacks, with a preview first.
+- **Tab Shelf:** tabs you haven't used for 12 hours close into a searchable archive.
+
+There are also themes, guides and tips. Many of the mods come from this community, especially Tam710562 and PaRr0tBoY's Awesome-Vivaldi, and each mod's page names its authors.
+
+Most mods were checked on Vivaldi 8.3 on Windows 11. Snap and Flatpak versions won't work because they're read-only. You can read both install scripts in the repo before you run them.
+
+I also have one for Firefox, if anyone's interested: https://github.com/faisalbhuiyan3038/firefox-mods-knowledge
+
+If something breaks, or you have a mod or tip to share, let me know here or on GitHub.
