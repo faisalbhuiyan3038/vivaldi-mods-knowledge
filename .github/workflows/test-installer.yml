@@ -2,9 +2,9 @@ name: Installer
 
 on:
   push:
-    paths: [install.ps1, install.sh, 'tools/patcher/**', 'mods/**', 'themes/**', .github/workflows/test-installer.yml]
+    paths: [install.ps1, install.sh, dev/install.ps1, 'tools/patcher/**', 'mods/**', 'themes/**', .github/workflows/test-installer.yml]
   pull_request:
-    paths: [install.ps1, install.sh, 'tools/patcher/**', 'mods/**', 'themes/**', .github/workflows/test-installer.yml]
+    paths: [install.ps1, install.sh, dev/install.ps1, 'tools/patcher/**', 'mods/**', 'themes/**', .github/workflows/test-installer.yml]
   workflow_dispatch:
 
 permissions:
@@ -112,6 +112,14 @@ jobs:
         run: |
           & "${{ runner.temp }}\vm\python\python.exe" "${{ runner.temp }}\vm\repo\tools\patcher\smoke_test.py" --expect-install --roundtrip tab-shelf,diabar
           if ($LASTEXITCODE -ne 0) { throw "smoke test failed ($LASTEXITCODE)" }
+      - name: Dev installer (this checkout)
+        shell: powershell
+        env:
+          VIVALDI_MODS_NO_UI: '1'
+        run: |
+          .\dev\install.ps1
+          if (-not (Test-Path "$env:LOCALAPPDATA\vivaldi-mods-dev\repo\tools\patcher\vivaldi_patcher.py")) { throw 'project not set up' }
+          if ($env:VIVALDI_MODS_HOME -or $env:VIVALDI_MODS_SOURCE) { throw 'left its settings behind' }
       - name: One-line installer with the installed Python
         shell: powershell
         env:

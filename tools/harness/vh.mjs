@@ -11,7 +11,8 @@
 //   node vh.mjs key <Key|Ctrl+Key>         key press inside the UI or focused page
 //   node vh.mjs cmd <COMMAND_NAME|guid|label>    run any Vivaldi command (no key press, no focus)
 //   node vh.mjs cmds [filter]              list Vivaldi commands
-// target = "ui" (window.html, default), "main" (main.html) or a substring of a target URL. Env: VH_PORT (9333), VIVALDI_EXE.
+// target = "ui" (window.html, default), "main" (main.html) or a substring of a target URL. Env: VH_PORT (9333), VIVALDI_EXE,
+// VH_EXT (an unpacked extension folder to load).
 import { readFileSync, writeFileSync, mkdirSync, rmSync, statSync, utimesSync } from 'node:fs';
 import { spawn, execFileSync } from 'node:child_process';
 import { join, resolve, basename, dirname, extname } from 'node:path';
@@ -110,6 +111,7 @@ export async function launch({ mode = 'hidden', profile = 'sandbox', fresh = fal
   const args = [`--remote-debugging-port=${PORT}`, `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check', '--window-size=1400,900',
     // Keep drawing when covered: an occluded window reports "hidden" and Vivaldi stops rendering tabs.
     '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding',
+    ...(process.env.VH_EXT ? [`--load-extension=${resolve(process.env.VH_EXT)}`] : []),
     `--vh-mode=${mode}`]; // ignored by Vivaldi; lets status() and later launches see the mode
   // Never --enable-automation: it sets navigator.webdriver and shows the "controlled by automated software" bar.
   if (mode === 'hidden') ps('-File', join(HERE, 'vhdesk.ps1'), '-Launch', '-Exe', EXE, '-Desktop', DESKTOP,
@@ -369,6 +371,6 @@ if (isCli) {
     case 'key': out(await input({ action: 'key', key: a1 })); break;
     case 'cmd': out(await runCommand(a1)); break;
     case 'cmds': for (const c of await listCommands(a1 || '')) console.log(c.name.padEnd(44), c.label || ''); break;
-    default: console.log(readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(1, 15).join('\n'));
+    default: console.log(readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(1, 16).join('\n'));
   }
 }

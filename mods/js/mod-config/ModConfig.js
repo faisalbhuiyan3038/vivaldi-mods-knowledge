@@ -62,7 +62,7 @@
         { key: "longPressButtons", label: "Long Press Buttons", type: "multiSelect", options: ["middle", "right"], defaultValue: ["middle"], help: "Mouse buttons that open Peek after a long press." },
         { key: "longPressHoldTime", label: "Hold Time", type: "number", min: 0, step: 10, defaultValue: 400, unit: "ms", help: "How long the button must be held before Peek opens." },
         { key: "longPressHoldDelay", label: "Hold Delay", type: "number", min: 0, step: 10, defaultValue: 200, unit: "ms", help: "Delay before the hold feedback animation starts." },
-        { key: "autoOpenList", label: "Auto Open List", type: "list", defaultValue: ["pin", "*.google.com"], placeholder: "pin, *.google.com, *.example.com", help: "Comma-separated rules that auto-open normal left-click links in Peek. Use pin for pinned tabs or domain patterns like *.google.com." },
+        { key: "autoOpenList", label: "Auto Open List", type: "list", defaultValue: ["pin"], placeholder: "pin", help: "Comma-separated rules that auto-open normal left-click links in Peek. Use pin for pinned tabs or domain patterns like *.google.com." },
         { key: "scaleBackgroundPage", label: "Scale Background", type: "boolean", defaultValue: true, help: "Scale and sink the background webpage while Peek is open." },
       ],
     },

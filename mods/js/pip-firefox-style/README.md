@@ -6,7 +6,7 @@ Firefox / Yandex-style picture-in-picture: videos keep playing in PiP when you s
 |---|---|
 | **Type** | Replacement for Vivaldi's own PiP script (`picture-in-picture.js`) + JS mod (`pip-window-helper.js`, the UI helper) |
 | **Category** | Pages and media |
-| **Tested on** | Vivaldi 8.3.4191.47 (Chromium 156), Windows 11 (see *Tested*) |
+| **Tested on** | Vivaldi 8.3.4191.64 (Chromium 156), Windows 11 (see *Tested*) |
 | **Author** | [faisalbhuiyan3038](https://github.com/faisalbhuiyan3038) |
 | **Upstream** | PiP Plus player ported from the Firefox mod `firefox-pip-fix` in faisalbhuiyan3038's own Firefox repo `firefox-mods-knowledge` |
 | **Optional** | [vivid-menu](../vivid-menu/README.md), so **Back to tab** from fullscreen switches to the video's workspace |
@@ -59,13 +59,22 @@ Firefox / Yandex-style picture-in-picture: videos keep playing in PiP when you s
   - **Page subtitles in PiP:** sites with no subtitle tracks and no built-in rule get PiP Plus's subtitle core. It finds captions the player draws in HTML (JW Player, Playerjs, Kodik, custom players) or the `.vtt`/`.srt`/`.ass` files the page downloaded. A sync offset is available when the file could be read. Real subtitle tracks and the YouTube/Netflix/Prime/Disney+ rules still come first.
     - Subtitles show up as soon as PiP opens. A caption element whose class or id says so (`subtitle`, `caption`, `cue`, e.g. movy's `span.vp-cue`) is used right away. If the page shows nothing in HTML, the downloaded subtitle file takes over after 1.5 s.
     - Subtitle files are read without cookies first, so CDNs that allow any origin work. Seek-preview sprites (`thumbs.vtt`) are skipped.
-- **Players embedded from another site** (arrowtv.net plays inside `player.cinezo.live`): Chromium only lets the top-level page open the enhanced window. By default these players use native PiP: the hover button, `Alt+P` and the site's own PiP button all give the same native window. **Turn on "Players embedded from other sites: reload into the enhanced window"** (right-click the hover button on the player) to get the enhanced window instead:
-  - The top page opens the window and moves the whole player frame into it.
-  - That reloads the player. The mod waits for the same film to load (skipping pre-roll ads by their length), seeks back to where you were, resumes, and puts the enhanced controls over it. Closing the window does the same in reverse.
-  - Volume, mute and subtitles carry over. Players that draw their own subtitles (arrowtv's) turn them off when they reload, so the enhanced window shows the same subtitle file itself.
-  - The reloaded player has no click to start it with sound, so Chromium may only let it play muted. The first click or key press in the window then brings the sound back; that click only unmutes.
-  - Prefer the site's own player? Turn on **Embedded players: keep the site's own player and controls in the PiP window**: the frame still moves into the PiP window (position, sound and native subtitle tracks carry over), but without the enhanced controls on top. Subtitles the player draws itself stay off there; pick them again in the player.
-  - Expect a few seconds of rebuffering each way. The player may also forget the server or subtitle language you picked.
+- **Players embedded from another site** (a YouTube or Vimeo player on a blog, or arrowtv.net playing inside `player.cinezo.live`): Chromium only lets the top-level page open the enhanced window. Right-click the hover button **on the player** and choose what **Players embedded from other sites** should do:
+
+  | Choice | Reloads the player | Always on top | |
+  |---|---|---|---|
+  | **Native PiP** (default) | no | yes | Chromium's plain PiP window. |
+  | **Live mirror in the enhanced window** | no | yes | The enhanced window shows a live copy of the picture. Nothing moves or reloads, and all controls and captions work except fullscreen. |
+  | **Small window** | no | **no** | The tab moves into a small window that shows only the player, with the site's own controls. |
+  | **Reload into the enhanced window** | yes | yes | The player moves into the enhanced window. |
+  | **Reload, keep the site's player** | yes | yes | The same, without the enhanced controls on top. |
+
+  - **Live mirror:** the sound keeps coming from the tab, so the volume and mute buttons change the player there. The picture is at most 1920 pixels wide. If Chromium doesn't let the mod read the video (DRM, or a video file from another server that doesn't allow it), the same click opens native PiP instead. Needs the UI helper.
+  - **Small window:** Vivaldi's interface is hidden, with a slim bar that names the site and has room to drag the window, **Back to tab** and **Close** (which also pauses). `Alt+P` goes back too, as long as the tab is still on that page. The tab returns to its window, place, workspace and stack. The window opens where you last left it. Tabs that the player opens (ads) go to your main window in the background. Vivaldi doesn't make windows much smaller than about 660 × 400. Needs the UI helper.
+  - **Reload:** the mod waits for the same film to load (skipping pre-roll ads by their length), seeks back to where you were, resumes, and puts the enhanced controls over it. Closing the window does the same in reverse.
+    - Volume, mute and subtitles carry over. Players that draw their own subtitles (arrowtv's) turn them off when they reload, so the enhanced window shows the same subtitle file itself. If you keep the site's player, pick them again there.
+    - The reloaded player has no click to start it with sound, so Chromium may only let it play muted. The first click or key press in the window then brings the sound back; that click only unmutes.
+    - Expect a few seconds of rebuffering each way. The player may also forget the server or subtitle language you picked.
 - A hover button on videos, like stock Vivaldi. **Right-click it for settings.** `Alt+P` toggles PiP for the best video on the page.
 - **⚙ settings panel** inside the PiP window. Changes apply right away and reach other tabs' PiP windows (see *Settings*).
 - **Works in extension pages too.** Some extensions play video in their own tab (a `chrome-extension://` page). Vivaldi never injects its PiP component there, so those videos normally get no PiP at all. The UI helper injects the mod into those pages itself, once a page has a video, so you get the same button, auto-PiP on tab switch, captions and fullscreen. Needs the UI helper.
@@ -149,7 +158,7 @@ There are two places, and both save to the same settings.
 **Right-click the hover button** (page and behaviour options):
 - Auto-PiP on tab switch, close on return, only for videos with sound, fallback delay
 - Enhanced window on/off. Off means native PiP, as before.
-- Players embedded from other sites: reload into the enhanced window (off by default; see above). Set it from the hover button on the player itself, since settings can be per site.
+- Players embedded from other sites: native PiP (default), live mirror, small window, or one of the two reload modes (see above). Set it from the hover button on the player itself, since settings can be per site. The old reload checkboxes carry over.
 - Open PiP where you last left it (on by default; needs the UI helper)
 - Pause when the PiP window is closed, captions on by default, seek step
 - Minimum video duration and size for the button and auto-PiP
@@ -190,10 +199,28 @@ Streaming sites, tested 26 November 2026 on Vivaldi 8.3.4191.47 (a separate copy
 | --- | --- | --- |
 | movy.sx | top-level page | Alt+P opens the enhanced window. Subtitles (`span.vp-cue`) on the first check, under 1 s; before this they needed three caption lines. Its `eng.vtt` loads and matches. Auto-PiP on tab switch works when Chromium offers it. |
 | vivarium.st | top-level page | The site's own PiP button and auto-PiP (the fallback, after an ad popup hid the tab) open the enhanced window. That source had no subtitles to check. |
-| arrowtv.net | `player.cinezo.live` frame | Default: native PiP. With the frame option on: the enhanced window, resumed at 5:13 after starting at 5:00, and moved back to the page at the right time when closed. Auto-PiP: see the limitation below. |
+| arrowtv.net | `player.cinezo.live` frame | Default: native PiP. With the reload option on: the enhanced window, resumed at 5:13 after starting at 5:00, and moved back to the page at the right time when closed. Auto-PiP: see the limitation below. |
 | rivestream.app | — | Not testable under automation: it uses `disable-devtool`, which closes the tab as soon as DevTools is attached. |
 
 Fixtures (the `firefox-pip-fix` pages with LF line endings): Playerjs DOM captions and the canvas SRT reach PiP in about 1.9 s, including about 1 s of measuring overhead (before: 6 s). Note: the fixtures' `subs.vtt` checked out with CRLF line endings breaks the fixture's own parser, so those pages then show no captions at all.
+
+Embedded players without a reload, tested 27 December 2026 on Vivaldi 8.3.4191.64 (a separate copy and profile, hidden, driven over DevTools):
+
+| Player | Live mirror | Small window |
+| --- | --- | --- |
+| YouTube embed (720p, 24 fps) | ✅ 24 pictures a second, also with the tab in the background; captions, seeking, closing | ✅ there and back without a reload |
+| Vimeo embed, unprotected (720p, 24 fps) | ✅ the same; that video has no captions | ✅ there and back without a reload |
+| Vimeo embed, DRM | not tested: Vimeo refused to play it in that run. A local player set up for DRM falls back to native PiP | ✅ there and back without a reload |
+| arrowtv.net | not tested: its player didn't start in the test profile | not tested |
+
+Processor load of the whole browser, with the video's tab in the background, as a share of one core of a laptop with Intel UHD 620 graphics (one 12-second measurement each, so only a rough guide):
+
+| Video | Native PiP | Live mirror |
+| --- | --- | --- |
+| 1080p, 24 fps | 67 % | 59 % |
+| 1080p, 60 fps | 58 % | 163 % |
+
+`test-embeds.mjs` repeats the checks that need no real site; how to run it is at the top of the file. It needs a copy of Vivaldi and refuses the installed one.
 
 ## Notes and limitations
 
@@ -202,6 +229,9 @@ Fixtures (the `firefox-pip-fix` pages with LF line endings): Playerjs DOM captio
 - While a video is fullscreen on another monitor, its tab lives in that fullscreen window. Leave with F, Esc or the buttons. Closing that window with Alt+F4 closes the tab, just like closing any window.
 - Caption mirroring depends on each site's markup. YouTube is the most reliable. The other sites are best effort and may break when a site changes its player. Crunchyroll draws subtitles on a canvas, so they can't be mirrored.
 - Videos inside closed shadow DOMs or cross-origin iframes are only handled when the script runs in that frame.
+- **Small window:** it can't stay on top of other windows. Chromium has no such option for ordinary windows, only for PiP, so that would need a separate app. If you close your main window meanwhile, **Back to tab** turns the small window into a normal one. Closing it with Alt+F4 closes the tab.
+- **Live mirror:** if the player swaps its whole video element (some do for the next episode), the PiP window closes; open it again. 60 fps video costs clearly more processor time than native PiP (see *Tested*). Opening by itself on a tab switch has the limit described next. With **Small window** chosen, auto-PiP uses native PiP.
+- **Live mirror and small window** don't work for players in a fully sandboxed frame (one without an address of its own). Those get native PiP.
 - **Auto-PiP for players embedded from another site (arrowtv):** Chromium never offers auto-PiP to a player inside a cross-origin frame. It didn't ask either the frame's handler or the top page's, even with the site allowed and `#browser-initiated-automatic-picture-in-picture` on. So auto-PiP there only works through the `visibilitychange` fallback, within a few seconds of clicking in the player. Native PiP has the same limit.
 - The site's own PiP button opens the enhanced window: the mod catches the page's `requestPictureInPicture()` calls. A page whose CSP blocks inline scripts keeps its native PiP.
 - Uninstall: with the patcher, run `python tools/patcher/vivaldi_patcher.py unpatch` (or switch the mod off on the installer page and press Apply). By hand, put your backed-up original `picture-in-picture.js` back and remove the `pip-window-helper.js` line from `window.html`.

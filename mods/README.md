@@ -12,6 +12,8 @@ Switch any of these on in the [Vivaldi Mods installer](../README.md#install-mods
 |---|---|
 | [Auto Stack](js/auto-stack/README.md) | One click sorts loose tabs into stacks, by site or by topic with AI, after a preview |
 | [Compact Tabs](css/compact-tabs/README.md) | Shorter tabs with less space between them |
+| [Container Windows](js/container-windows/README.md) | A separate window for each account; move tabs to it from the tab menu |
+| [Containers](js/containers/README.md) | Several accounts of the same site, side by side in one window, in coloured tabs. Needs a small helper extension |
 | [Interaction Feedback](js/interaction-feedback/README.md) | An auto-hidden tab bar peeks out when you open, close or switch tabs. By PaRr0tBoY |
 | [Smart Throbber](js/smart-throbber/README.md) | The tab's icon pops when a page finishes loading and gets a red ring when loading failed |
 | [Stack Tools](js/stack-tools/README.md) | Move a tab to any stack from its menu, and open a bookmark folder or a pasted list of links as a stack |

@@ -18,6 +18,7 @@ Machine-specific setup, such as running commands on another host, lives in `CLAU
 | `tools/harness/` | Node tool that drives a sandboxed Vivaldi for live mod tests. Has its own `AGENTS.md`. Read it before you launch or change the harness |
 | `install.ps1`, `install.sh` | one-line installers: download the repo, find or fetch Python, then run `vivaldi_patcher.py ui` |
 | `docs/` | getting-started, tips, troubleshooting, reference. `docs/README.md` indexes them |
+| `dev/install.ps1` | runs `install.ps1` on this checkout, or on a pushed branch with `-Branch`, in its own data folder |
 | `dev/screenshots/` | takes the installer's card screenshots in the harness sandbox. See its `README.md` |
 | `dev/live-load/` | bundles every mod with its helpers and loads them in the harness sandbox to catch load errors |
 | `_template/README.md` | starting point for a new mod's README |
@@ -62,7 +63,7 @@ These change the user's real Vivaldi install, not the repo:
 
 - `vivaldi_patcher.py patch`, `unpatch`, or `ui` with Apply
 - `smoke_test.py --roundtrip ...` or `--expect-install`. CI runs these on throwaway runners. Locally they patch whatever Vivaldi is found
-- `install.ps1` or `install.sh`
+- `install.ps1`, `install.sh` or `dev/install.ps1`
 - any `mods/bundle-patches/*` script pointed at a real `bundle.js`
 
 Never kill `vivaldi.exe` by name, and never touch the user's everyday Vivaldi profile.
