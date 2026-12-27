@@ -53,6 +53,15 @@
   const SKIPS = [5, 10, 15, 30];
   const SIZE_PRESETS = [['S', 0.25], ['M', 0.35], ['L', 0.45], ['XL', 0.6]];
 
+  // What the PiP button does for a player embedded from another site.
+  const EMBED_MODES = [
+    ['native', 'Native PiP'],
+    ['mirror', 'Live mirror in the enhanced window'],
+    ['window', 'Small window (not always on top)'],
+    ['reload', 'Reload into the enhanced window'],
+    ['reload-own', 'Reload, keep the site’s player']
+  ];
+
   // —— Settings schema (defaults + validation) ——
   const SCHEMA = {
     autoPip:             { type: 'bool', def: true },
@@ -60,8 +69,7 @@
     requireAudio:        { type: 'bool', def: true },
     autoDelay:           { type: 'num', min: 0, max: 10000, step: 100, def: 300 },
     preferDocumentPip:   { type: 'bool', def: true },
-    iframeReload:        { type: 'bool', def: false },
-    iframeNativePlayer:  { type: 'bool', def: false },
+    embedMode:           { type: 'enum', values: EMBED_MODES.map((m) => m[0]), def: 'native' },
     rememberPlacement:   { type: 'bool', def: true },
     pauseOnClose:        { type: 'bool', def: true },
     captionsOnByDefault: { type: 'bool', def: false },
@@ -99,6 +107,8 @@
     const src = raw && typeof raw === 'object' ? { ...raw } : {};
     // v1.0 stored the caption size as a factor (1 = 100 %).
     if (src.subSize === undefined && Number.isFinite(Number(src.captionScale))) src.subSize = Number(src.captionScale) * 100;
+    // Up to v1.1 embedded players had two checkboxes.
+    if (src.embedMode === undefined && src.iframeReload === true) src.embedMode = src.iframeNativePlayer === true ? 'reload-own' : 'reload';
     for (const [k, s] of Object.entries(SCHEMA)) {
       const has = Object.prototype.hasOwnProperty.call(src, k);
       const v = has ? src[k] : undefined;
@@ -124,6 +134,7 @@
   }
 
   let S = normalize(null);
+  const embedReloads = () => S.embedMode === 'reload' || S.embedMode === 'reload-own';
   let scaleCache = null;
 
   // —— Storage: chrome.storage.local (shared by all sites) → localStorage (per site) → memory ——
@@ -1619,7 +1630,7 @@
         return sah.call(this, action, handler);
       };
       // Subtitle files the player loads (by content type: their URLs often say nothing), for the Frame route.
-      if (${IN_FRAME && S.iframeReload}) {
+      if (${IN_FRAME && embedReloads()}) {
         const SUB_CT = /(vtt|subrip|x-srt|x-ssa|x-ass)/i;
         const subFile = (url, ct) => { if (url && SUB_CT.test(ct || '')) document.dispatchEvent(new CustomEvent('vivaldi-fpip-subfile', { detail: String(url) })); };
         const f = window.fetch;
@@ -1638,9 +1649,8 @@
     (document.head || document.documentElement).appendChild(s);
     s.remove();
     document.addEventListener('vivaldi-fpip-native', (e) => {
-      // In a frame the enhanced window only exists through the (opt-in) Frame route; otherwise the site's own
-      // native PiP call goes through untouched.
-      if (!S.preferDocumentPip || !('documentPictureInPicture' in window) || isBlacklisted() || (IN_FRAME && !S.iframeReload)) return;
+      // In a frame the site's own native PiP call goes through untouched, unless another way was chosen.
+      if (!S.preferDocumentPip || !('documentPictureInPicture' in window) || isBlacklisted() || (IN_FRAME && S.embedMode === 'native')) return;
       if (e.detail === 'request') {
         const v = e.composedPath()[0];
         if (!v || v.tagName !== 'VIDEO') return;
@@ -2427,7 +2437,7 @@
         h(d, 'div', { class: 'foot' },
           h(d, 'button', { text: 'Reset', onclick: () => {
             const keep = {};
-            for (const k of ['autoPip', 'exitOnReturn', 'requireAudio', 'autoDelay', 'preferDocumentPip', 'iframeReload', 'iframeNativePlayer', 'rememberPlacement',
+            for (const k of ['autoPip', 'exitOnReturn', 'requireAudio', 'autoDelay', 'preferDocumentPip', 'embedMode', 'rememberPlacement',
               'pauseOnClose', 'captionsOnByDefault', 'minDuration', 'minWidth', 'minHeight', 'position', 'opacity',
               'shortcut', 'blacklist']) keep[k] = S[k];
             S = normalize(keep);
@@ -2955,7 +2965,7 @@
       Hover.hide();
       // Chromium opens document PiP only from the top-level page. In a frame: native PiP, or (opt-in) ask the top
       // page to move the whole player frame into the enhanced window (see Frame).
-      if (IN_FRAME && S.preferDocumentPip && S.iframeReload) {
+      if (IN_FRAME && S.preferDocumentPip && embedReloads()) {
         if (await Frame.request(video, auto)) return true;
       } else if (!IN_FRAME && S.preferDocumentPip && 'documentPictureInPicture' in window) {
         try {
@@ -2974,7 +2984,7 @@
   }
 
   // —— Players in frames from other sites (arrowtv.net → player.cinezo.live) ——
-  // Opt-in (iframeReload). The frame's copy of this script asks the top page's copy to open the document PiP window
+  // Opt-in (embedMode 'reload' or 'reload-own'). The frame's copy of this script asks the top page's copy to open the document PiP window
   // and move the whole player <iframe> into it. Moving an iframe reloads it, so the frame's new copy asks where
   // playback was ('hello' → 'resume'), seeks there and shows the enhanced controls over the player ('frame' mode).
   // Closing the window moves the iframe back, which reloads it again and resumes the same way.
@@ -3083,12 +3093,12 @@
       });
       else v.pause(); // the player may autoplay after its reload; closed with X means paused
       LOG('Frame route: resumed at', fmtTime(state.t), inPip ? 'in the PiP window' : 'in the page');
-      const native = !inPip || S.iframeNativePlayer;
+      const native = !inPip || S.embedMode === 'reload-own';
       if (inPip && !session) {
-        if (!S.iframeNativePlayer) PlayerSession.openFrame(v);
+        if (!native) PlayerSession.openFrame(v);
         else this.nativeInPip = true;
         const report = () => this.post({ type: 'state', state: this.state(v) });
-        const live = () => (S.iframeNativePlayer ? v.isConnected : session && session.video === v);
+        const live = () => (native ? v.isConnected : session && session.video === v);
         const timer = setInterval(() => { if (live()) report(); else clearInterval(timer); }, 1000);
       }
       // In our overlay "showing" hands the track to Captions; elsewhere the player gets back the mode it had.
@@ -3458,6 +3468,13 @@
         return h(d, 'label', { class: 'field' }, h(d, 'span', { text: label }), inp);
       };
 
+      const choice = (key, label, options) => {
+        const sel = h(d, 'select', { 'aria-label': label }, options.map(([v, text]) => h(d, 'option', { value: v, text })));
+        sel.value = S[key];
+        getters[key] = () => sel.value;
+        return h(d, 'label', { class: 'choice' }, h(d, 'span', { text: label }), sel);
+      };
+
       // Position grid
       let selectedPos = S.position;
       const cells = [];
@@ -3531,8 +3548,7 @@
                 num('autoDelay', 'Fallback delay (ms)'),
                 h(d, 'div', { class: 'title', text: 'PiP window' }),
                 check('preferDocumentPip', 'Enhanced window (captions & fullscreen controls)'),
-                check('iframeReload', 'Players embedded from other sites: reload into the enhanced window (off: native PiP)'),
-                check('iframeNativePlayer', 'Embedded players: keep the site’s own player and controls in the PiP window'),
+                choice('embedMode', 'Players embedded from other sites', EMBED_MODES),
                 check('rememberPlacement', 'Open PiP where I last left it (any monitor; needs UI helper)'),
                 check('pauseOnClose', 'Pause the video when the PiP window is closed'),
                 check('captionsOnByDefault', 'Turn captions on by default'),
@@ -3596,16 +3612,17 @@
     .row{display:flex;align-items:center;gap:8px;margin-bottom:10px;cursor:pointer}
     .field{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
     .field > span:first-child{color:#ccc}
+    .choice{display:flex;flex-direction:column;gap:5px;margin-bottom:10px;color:#ccc}
     .slider input{flex:1;min-width:80px}
     .val{width:32px;text-align:right;color:#aaa;font-variant-numeric:tabular-nums}
     input[type=checkbox]{width:15px;height:15px;margin:0;accent-color:var(--accent,#8b7cff);cursor:pointer;flex:none}
     input[type=range]{accent-color:var(--accent,#8b7cff)}
-    input[type=number],input[type=text],textarea{background:#2a2a2a;border:1px solid #444;color:#fff;padding:6px 8px;border-radius:4px;
+    input[type=number],input[type=text],select,textarea{background:#2a2a2a;border:1px solid #444;color:#fff;padding:6px 8px;border-radius:4px;
       font:inherit;box-sizing:border-box}
     input[type=number]{width:90px}
     input[type=text]{width:150px}
     textarea{width:100%;resize:vertical;font-family:ui-monospace,Consolas,monospace}
-    input:focus,textarea:focus{outline:none;border-color:var(--accent,#8b7cff)}
+    input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent,#8b7cff)}
     .shortcut{text-align:center;font-weight:600;color:var(--accent,#8b7cff);cursor:pointer}
     .shortcut.recording{background:var(--accent,#8b7cff);color:#fff;border-color:var(--accent,#8b7cff)}
     .grid{display:grid;grid-template-columns:repeat(3,26px);grid-template-rows:repeat(3,18px);gap:5px;background:#2a2a2a;padding:8px;
