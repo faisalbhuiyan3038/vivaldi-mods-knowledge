@@ -1,4 +1,4 @@
-// PiP window helper for Vivaldi's UI (window.html)  v1.1.0
+// PiP window helper for Vivaldi's UI (window.html)  v1.2.0
 //
 // Companion to the Firefox-style picture-in-picture mod (picture-in-picture.js in
 // resources\vivaldi\components\picture-in-picture\). Web pages can't move windows between monitors or make a
@@ -7,7 +7,9 @@
 //                     that window fullscreen (your browsing window on the other monitor is left alone);
 //   exitFullscreen  → move the tab back to its original window and position;
 //   pipOpened/pipClosed → remember where you leave PiP windows (monitor, corner, size — for all sites) and open
-//                     new ones there, like Firefox.
+//                     new ones there, like Firefox;
+//   openSmall/closeSmall → move a tab with an embedded player into a small window that shows only the player, and back;
+//   mirrorOffer/mirrorTake → prove to the page that a request for a live mirror comes from this mod in the player's frame.
 // It also injects the PiP mod into extensions' own pages (chrome-extension://), which Vivaldi skips.
 //
 // Install: copy this file into resources\vivaldi\custom-js\ (or wherever your other window.html mods live)
@@ -18,7 +20,7 @@
   if (window.__vivaldiPipHelper) return;
   window.__vivaldiPipHelper = true;
 
-  const VERSION = 2;
+  const VERSION = 3;
   const PIP_COMPONENT_ID = 'jffbochibkahlbbmanpmndnhmeliecah'; // Vivaldi's internal picture-in-picture component
   const LOG = (...a) => console.debug('[FPiP helper]', ...a);
   // The site a message comes from, as the browser reports it. "null" (a sandboxed frame) says nothing.

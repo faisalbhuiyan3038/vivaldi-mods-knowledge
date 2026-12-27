@@ -52,7 +52,7 @@ const server = http.createServer((q, r) => {
   if (u.pathname === '/embed') return r.end(`<!doctype html><title>player</title><script>window.born = performance.timeOrigin</script><body style="margin:0;background:#000">
     <video src="${u.searchParams.get('src') || '/wide.mp4'}" style="width:100%;height:100vh;display:block" loop onclick="this.paused ? this.play() : this.pause()">${cc}</video>${draw}`);
   if (u.pathname === '/') return r.end(`<!doctype html><title>Host page</title><body style="margin:20px;height:2000px"><p>before</p>
-    <iframe id=f src="${PLAYER}/embed${u.search}" style="width:800px;height:450px;border:0" allow="autoplay; picture-in-picture"></iframe><p>after</p>`);
+    <iframe id=f src="${PLAYER}/embed${u.search}" style="width:800px;height:450px;border:0" allow="autoplay; picture-in-picture; encrypted-media"></iframe><p>after</p>`);
   r.end('<title>other</title>other');
 }).listen(P);
 
@@ -234,6 +234,18 @@ try {
     await clickButton();
     check('unreadable video opens native PiP', await until(() => inFrame(() => !!document.pictureInPictureElement)));
     check('and no enhanced window', (await pipWindow()) === null);
+    await open('', 'mirror');
+    await inFrame(async () => { // a player set up for DRM
+      const access = await navigator.requestMediaKeySystemAccess('org.w3.clearkey', [{ initDataTypes: ['cenc'], videoCapabilities: [{ contentType: 'video/mp4; codecs="avc1.640028"' }] }]);
+      const v = document.querySelector('video');
+      v.removeAttribute('src'); v.load();
+      await v.setMediaKeys(await access.createMediaKeys());
+      v.src = '/wide.mp4';
+    });
+    await until(() => inFrame(() => document.querySelector('video').readyState >= 2));
+    await play();
+    await clickButton();
+    check('a DRM player opens native PiP', await until(() => inFrame(() => !!document.pictureInPictureElement)) && (await pipWindow()) === null);
     await open('', 'mirror');
     await play();
     // The page answers the player before the mod does, asks for a mirror through a frame of its own, and listens everywhere.
@@ -452,6 +464,33 @@ try {
     await ui(id => chrome.tabs.update(id, { active: true }), tab);
     check('returning to the tab closes it', await until(async () => !(await pipWindow())));
     check('and keeps playing', !(await videoState()).paused);
+  });
+  await part('9 ordinary video', async () => { // not embedded: everything as before
+    await open();
+    await ui((id, url) => chrome.tabs.update(id, { url }), tab, PLAYER + '/embed');
+    await until(() => inTop(() => false).catch(() => true)); // the host page is gone
+    await until(() => inFrame(() => document.querySelector('video')?.readyState >= 2).catch(() => false), 10000);
+    await until(() => modInFrame(() => true).catch(() => false));
+    const w = await evaluate(`(() => { const r = document.querySelector('webview[tab_id="${tab}"]').getBoundingClientRect(); return { x: r.left, y: r.top, right: r.right }; })()`);
+    await input({ action: 'click', x: w.x + 300, y: w.y + 250 });
+    await until(async () => !(await videoState()).paused);
+    const inPage = () => inFrame(() => !!document.querySelector('video'));
+    const home = await place();
+    const toPip = async () => { await input({ action: 'move', x: w.right - 90, y: w.y + 90 }); await sleep(200); await input({ action: 'move', x: w.right - 31, y: w.y + 31 }); await sleep(150); await input({ action: 'click', x: w.right - 31, y: w.y + 31 }); };
+    await toPip();
+    check('the video itself moves into the PiP window', !!(await until(pipWindow)) && await until(async () => !(await inPage())));
+    const state = () => ui(async id => { const t = await chrome.tabs.get(id), v = await chrome.windows.get(t.windowId); return { state: v.state, windowId: t.windowId }; }, tab);
+    await sleep(500);
+    await key('f', 'KeyF');
+    const full = await until(async () => { const s = await state(); return s.state === 'fullscreen' && s; });
+    check('F goes fullscreen', !!full, await state());
+    await sleep(1000);
+    const c = await attach(await find(PLAYER));
+    try { for (const type of ['rawKeyDown', 'keyUp']) await c.send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); } finally { c.close(); }
+    check('Esc goes back to PiP and the tab to its window', !!(await until(async () => (await pipWindow()) && (await state()).windowId === home.windowId)));
+    await sleep(500);
+    await modInFrame(() => documentPictureInPicture.window.close());
+    check('closing puts the video back, paused', await until(async () => (await inPage()) && (await videoState()).paused));
   });
 } finally {
   if (tab) await ui(id => chrome.tabs.remove(id), tab).catch(() => {});

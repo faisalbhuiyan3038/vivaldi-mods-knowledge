@@ -1,4 +1,4 @@
-// Firefox-style Picture-in-Picture for Vivaldi  v1.0.0
+// Firefox-style Picture-in-Picture for Vivaldi  v1.2.0
 //
 // Drop-in replacement for Vivaldi's internal component script:
 //   <Vivaldi>\Application\<version>\resources\vivaldi\components\picture-in-picture\picture-in-picture.js
@@ -22,7 +22,7 @@
   if (window.__vivaldiFirefoxPip) return;
   window.__vivaldiFirefoxPip = true;
 
-  const VERSION = '1.1.0';
+  const VERSION = '1.2.0';
   const LOG = (...a) => console.debug('[FPiP]', ...a);
 
   // —— Constants ——
