@@ -3348,6 +3348,66 @@
     }
   };
 
+  // —— Small window for a player in a frame from another site (top page) ——
+  // Opt-in (embedMode 'window'). The UI helper moves this tab into a small window without Vivaldi's interface, while
+  // the player's <iframe> fills the page from the browser's top layer. Nothing moves in the document, so nothing
+  // reloads. The window can't be always on top: Chromium has no such option for windows other than PiP.
+  const SmallWindow = {
+    shown: null, // { iframe, source, attrs, overflow }
+
+    async toggle(iframe, source) {
+      const answer = (ok) => Frame.post({ type: 'opened', ok }, source);
+      if (this.shown) { answer(true); this.leave(); return; }
+      // Moving the tab needs the user's click, as opening a PiP window does.
+      if (!navigator.userActivation.isActive || !(await Helper.available())) { answer(false); return; }
+      answer(true);
+      this.fill(iframe, source);
+      const s = window.screen;
+      const r = await Helper.ask({ fpip: 'openSmall', remember: S.rememberPlacement,
+        screen: { left: s.availLeft, top: s.availTop, width: s.availWidth, height: s.availHeight } }, 6000);
+      if (r && r.ok) { LOG('Small window opened'); return; }
+      LOG('UI helper could not open the small window:', r && r.error);
+      this.restore();
+      Hover.toast('Could not open the small window');
+    },
+
+    leave() { Helper.ask({ fpip: 'closeSmall' }); },
+
+    fill(iframe, source) {
+      const root = document.documentElement;
+      this.shown = { iframe, source, root: root.getAttribute('style'),
+        attrs: ['style', 'popover'].map((name) => [name, iframe.getAttribute(name)]) };
+      iframe.setAttribute('popover', 'manual');
+      iframe.showPopover();
+      const css = { position: 'fixed', inset: '0', width: '100vw', height: '100vh', 'max-width': 'none', 'max-height': 'none', 'min-width': '0',
+        'min-height': '0', margin: '0', padding: '0', border: '0', transform: 'none', opacity: '1', background: '#000' };
+      for (const [k, v] of Object.entries(css)) iframe.style.setProperty(k, v, 'important');
+      root.style.setProperty('overflow', 'hidden', 'important');
+    },
+
+    restore() {
+      const o = this.shown;
+      if (!o) return;
+      this.shown = null;
+      const put = (el, name, value) => {
+        el.setAttribute(name, value || ''); // also before removing it: Chromium leaves style="" behind otherwise
+        if (value === null) el.removeAttribute(name);
+      };
+      try { o.iframe.hidePopover(); } catch (_) { /* the page removed it */ }
+      o.attrs.forEach(([name, value]) => put(o.iframe, name, value));
+      put(document.documentElement, 'style', o.root);
+    },
+
+    // The UI helper is taking the tab back.
+    init() {
+      document.addEventListener('vivaldi-fpip-collapse', (e) => {
+        if (!this.shown) return;
+        if (e.detail === 'pause' && S.pauseOnClose) Frame.post({ type: 'pause' }, this.shown.source);
+        this.restore();
+      });
+    }
+  };
+
   // —— Opening PiP (document PiP first, native video PiP as fallback) ——
   async function openNativePip(video) {
     try {
@@ -3387,6 +3447,8 @@
         if (await Frame.request(video, auto)) return true;
       } else if (IN_FRAME && S.preferDocumentPip && S.embedMode === 'mirror') {
         if (await Mirror.request(video, auto)) return true;
+      } else if (IN_FRAME && S.preferDocumentPip && S.embedMode === 'window' && !auto) {
+        if (await Frame.request(video, false, 'window')) return true;
       } else if (!IN_FRAME && S.preferDocumentPip && 'documentPictureInPicture' in window) {
         try {
           await PlayerSession.open(video, auto);
@@ -3467,8 +3529,8 @@
     },
 
     // —— frame side ——
-    request(video, auto) {
-      this.post({ type: 'open', auto, state: this.state(video) });
+    request(video, auto, mode) {
+      this.post({ type: 'open', mode, auto, state: this.state(video) });
       return new Promise((resolve) => {
         this.waiting = resolve;
         setTimeout(() => { if (this.waiting === resolve) { this.waiting = null; resolve(false); } }, 1500);
@@ -3617,6 +3679,7 @@
         if (!fromTop) return;
         if (msg.type === 'opened' && this.waiting) { const w = this.waiting; this.waiting = null; w(!!msg.ok); }
         else if (msg.type === 'mirror') Mirror.accept(msg, e.ports[0]);
+        else if (msg.type === 'pause') getVideos().filter((v) => !v.paused).forEach((v) => v.pause());
         else if (msg.type === 'resume' && msg.state) this.resume(msg);
         else if (msg.type === 'toggle' && e.source === window.parent) togglePipForPage();
         return;
@@ -3634,6 +3697,7 @@
           return;
         }
         if (msg.mode === 'mirror') { Mirror.open(msg, e); return; }
+        if (msg.mode === 'window') { SmallWindow.toggle(iframe, e.source); return; }
         this.open(iframe, msg, e.source);
       } else if (msg.type === 'hello') {
         const p = this.pending;
@@ -3665,6 +3729,7 @@
   function togglePipForPage() {
     if (session) { session.close('toggle'); return; }
     if (Mirror.source) { Mirror.close(); return; }
+    if (SmallWindow.shown) { SmallWindow.leave(); return; }
     if (document.pictureInPictureElement) { document.exitPictureInPicture().catch(() => {}); return; }
     const v = findBestVideo();
     if (v) { openPip(v); return; }
@@ -4085,6 +4150,7 @@
     uiPrefs = prefs && typeof prefs === 'object' ? { remaining: !!prefs.remaining } : {};
     patchPagePip();
     Frame.init();
+    if (!IN_FRAME) SmallWindow.init();
 
     let lastMove = 0;
     document.addEventListener('mousemove', (e) => {

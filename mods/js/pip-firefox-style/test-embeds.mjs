@@ -59,6 +59,7 @@ const server = http.createServer((q, r) => {
 // ---------- driving it ----------
 // HOST and PLAYER mean the two pages, not other tabs of those sites.
 const find = async target => {
+  if (typeof target !== 'string') return target;
   const t = (await list()).find(x => target === HOST ? /^http:\/\/localhost:\d+\/(\?|$)/.test(x.url) : x.url.startsWith(target));
   if (!t) throw new Error(`no target ${target}`);
   return t;
@@ -107,7 +108,8 @@ async function inShadow(target, test, fn, ...args) {
   } finally { c.close(); }
 }
 
-const ui = (fn, ...a) => evaluate(`(${fn})(...${JSON.stringify(a)})`);
+// main.html outlives every window.
+const ui = (fn, ...a) => evaluate(`(${fn})(...${JSON.stringify(a)})`, 'main.html');
 const activeTab = () => ui(async () => (await chrome.tabs.query({ active: true })).find(t => /^http|^about/.test(t.url || t.pendingUrl))?.id);
 let tab = 0;
 // Open the host page with the player in it, and wait until the video can play.
@@ -120,7 +122,7 @@ async function open(query = '', mode = '') {
 }
 // Page coordinates inside the player -> window coordinates.
 async function at(x, y) {
-  const w = await ui(id => { const r = document.querySelector(`webview[tab_id="${id}"]`).getBoundingClientRect(); return { x: r.left, y: r.top }; }, tab);
+  const w = await evaluate(`(() => { const r = document.querySelector('webview[tab_id="${tab}"]').getBoundingClientRect(); return { x: r.left, y: r.top }; })()`);
   const f = await inTop(() => { const r = document.querySelector('#f').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width }; });
   return { x: w.x + f.x + (x < 0 ? f.w + x : x), y: w.y + f.y + y };
 }
@@ -322,6 +324,96 @@ try {
     await openMirror();
     check('no captions: the button says so', await tip() === 'No captions found', await tip());
     await shut();
+  });
+
+  // The small window and its own copy of Vivaldi's UI.
+  const place = () => ui(async id => { const t = await chrome.tabs.get(id).catch(() => null); if (!t) return null; const e = JSON.parse(t.vivExtData || '{}'), w = await chrome.windows.get(t.windowId);
+    return { windowId: t.windowId, index: t.index, active: t.active, workspace: e.workspaceId || 0, group: e.group || null, left: w.left, top: w.top, width: w.width, height: w.height }; }, tab);
+  const spot = p => JSON.stringify([p.windowId, p.index, p.active, p.workspace, p.group]);
+  const inSmall = async (fn, ...a) => { // window.html of the window that shows the bar
+    for (const t of (await list()).filter(t => t.url.includes('/window.html'))) { const v = await run(t, () => !!document.querySelector('#fpip-bar')).catch(() => false); if (v) return run(t, fn, a); }
+    return undefined;
+  };
+  const press = name => inSmall(n => { document.querySelector(`#fpip-bar [data-do="${n}"]`).click(); }, name).catch(() => {});
+  const openSmall = async () => {
+    const home = await place();
+    await clickButton();
+    await until(async () => (await place()).windowId !== home.windowId);
+    await until(() => inSmall(() => true));
+    await sleep(700);
+    return home;
+  };
+  const isHome = home => until(async () => { const p = await place(); return p && p.windowId === home.windowId && p.active && p; });
+  const clean = f => f(() => { const c = document.documentElement.cloneNode(true); c.querySelector('#vivaldi-fpip-host')?.remove(); return c.outerHTML; });
+
+  await part('7 small window', async () => {
+    await open('', 'window');
+    await play();
+    const html = await clean(inTop), before = await videoState();
+    const home = await openSmall(), small = await place();
+    check('the tab moved to its own small window', small.windowId !== home.windowId && small.width <= 700 && small.height <= 440, small);
+    const view = await inTop(() => { const r = document.querySelector('#f').getBoundingClientRect(); return [r.left, r.top, r.width - innerWidth, r.height - innerHeight].map(Math.round).join() + ' ' + (innerWidth / innerHeight).toFixed(2); });
+    check('the player fills the page in the shape of a film', /^0,0,0,0 1\.7[5-9]$/.test(view), view);
+    const left = await inSmall(() => { const w = document.querySelector('webview').getBoundingClientRect(); return [w.left, w.top, innerWidth - w.right, innerHeight - w.bottom].map(Math.round).join(); });
+    check('only the bar is left of Vivaldi\'s interface', left === '0,28,0,0', left);
+    // An ad opening a tab must not cover the player.
+    await ui((url, windowId) => chrome.tabs.create({ url, windowId, active: true }), HOST + '/other', small.windowId);
+    await sleep(800);
+    check('a new tab goes to the main window', await ui(async (tab, homeId) => { const t = await chrome.tabs.get(tab), o = (await chrome.tabs.query({ windowId: homeId })).find(t => t.url.endsWith('/other')); if (o) await chrome.tabs.remove(o.id); return t.active && !!o; }, tab, home.windowId));
+    await press('back');
+    check('Back to tab: same window and place', !!(await isHome(home)) && spot(await place()) === spot(home), [home, await place()]);
+    await sleep(500);
+    const after = await videoState();
+    check('the player did not reload and still plays', after.born === before.born && !after.paused);
+    const now = await clean(inTop);
+    check('the page is unchanged', now === html, [html, now]);
+    await openSmall();
+    await press('close');
+    check('Close goes back and pauses', !!(await isHome(home)) && await until(async () => (await videoState()).paused));
+  });
+
+  await part('8 small window, more', async () => {
+    await open('', 'window');
+    // Two tabs in a stack, in a workspace.
+    const mate = await ui(async (url, id) => { const t = await chrome.tabs.create({ url, active: false }); await vivaldi.tabsPrivate.move({ tabIds: [id, t.id], target: id, tweaks: ['do-not-reparent', 'create-new-group'] }); return t.id; }, HOST + '/other', tab);
+    await sleep(500);
+    const home = await openSmall();
+    await ui(async id => { const w = (await chrome.tabs.get(id)).windowId; await chrome.windows.update(w, { left: 120, top: 90, width: 760, height: 470 }); }, tab);
+    await sleep(500);
+    const moved = await place();
+    await modInFrame(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', code: 'KeyP', altKey: true, bubbles: true })); });
+    check('Alt+P in the player goes back', !!(await isHome(home)));
+    await sleep(500);
+    const back = await place();
+    check('into its stack', !!back.group && await ui(async (id, g) => JSON.parse((await chrome.tabs.get(id)).vivExtData).group === g, mate, back.group), [home, back]);
+    await openSmall();
+    const again = await place();
+    check('it reopens where it was left', ['left', 'top', 'width', 'height'].every(k => Math.abs(again[k] - moved[k]) <= 12), [moved, again]);
+    await press('back');
+    await isHome(home);
+    // By itself, on a tab switch, only native PiP.
+    await play();
+    const other = await ui(async url => (await chrome.tabs.create({ url, active: true })).id, HOST + '/other');
+    check('switching tabs uses native PiP', await until(() => inFrame(() => !!document.pictureInPictureElement)) && (await place()).windowId === home.windowId);
+    await ui(id => chrome.tabs.remove(id), other);
+    await ui(id => chrome.tabs.update(id, { active: true }), tab);
+    await sleep(500);
+    await openSmall();
+    // The original window goes away.
+    await ui(homeId => chrome.windows.remove(homeId), home.windowId);
+    await sleep(1500);
+    const stay = await place();
+    await press('back');
+    await sleep(800);
+    const now = await place();
+    check('original window gone: the tab stays, with Vivaldi\'s interface back', now?.windowId === stay.windowId && !(await inSmall(() => true)), now);
+    // The only tab of a window.
+    await ui(async id => { for (const t of await chrome.tabs.query({ windowId: (await chrome.tabs.get(id)).windowId })) if (t.id !== id) await chrome.tabs.remove(t.id); }, tab);
+    const alone = await openSmall();
+    await press('back');
+    check('a lone tab can go and come back', !!(await isHome(alone)));
+    await sleep(600);
+    check('and is alone again', await ui(async id => (await chrome.tabs.query({ windowId: (await chrome.tabs.get(id)).windowId })).length, tab) === 1);
   });
 
   await part('5 opening and closing', async () => {
